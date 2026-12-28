@@ -10,7 +10,7 @@ browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQ
 | Service | Public | Job |
 |---|---|---|
 | web | yes | Pages. Forwards `/api` to the API over the private network |
-| api | no | All business rules, one NestJS app split into modules |
+| api | no | All business rules, one NestJS app split into modules; answers WhatsApp in the background |
 | worker | no | Email, reading documents, making images and videos, scheduled cleanup |
 
 `packages/shared` holds validation, permissions and email templates. `packages/database` holds the schema, migrations,
@@ -108,6 +108,35 @@ Remove background, variations and enlarge are instructions to an image model, no
 change, and the page says so. Nothing is ever sent that loosens a provider's safety filter, and only Google and OpenAI models start switched on.
 Limits: 4 image requests and 2 videos at a time per person, 5 GB per workspace.
 
+## WhatsApp
+
+Only Meta's official Cloud API. Each workspace brings its own Meta app, so every business has its own number, quality rating and bill, and one
+customer's trouble with Meta cannot touch another's. From an access token and an app secret, OmniAI finds the account and its numbers and sets the
+webhook itself (`modules/whatsapp/meta.ts` is the only code that talks to Meta).
+
+1. **Receive.** `/whatsapp/webhook/:connection` checks the signature over the raw body, stores the event and answers at once.
+2. **Work through.** A queue in the API process turns events into contacts, conversations, messages and delivery states. Repeated and unordered
+   deliveries change nothing. Every minute a sweep picks up what a crash or a Redis outage left behind.
+3. **Decide.** STOP and START, welcome, opening hours, who is in charge, limits (30 answers an hour per conversation, credits per day per number).
+4. **Answer.** Quick messages are answered together, one answer at a time. If a person writes meanwhile, the assistant's text is dropped.
+
+| Risk | What stops it |
+|---|---|
+| Forged messages | HMAC signature with the app secret, compared in constant time |
+| Strangers steering the assistant | It has no tools. It reads only documents shared with the workspace and can only write text |
+| Double answers after a crash | What has been answered is noted before anything is sent |
+| Spam complaints | Free text only within 24 hours of the customer's last message; templates only with recorded permission and never after STOP |
+| Runaway costs | Daily credit limit per number; then people take over and are told |
+| Stolen keys | Encrypted with `AI_ENCRYPTION_KEY`, tied to their row, sent with `appsecret_proof`, deleted on disconnect |
+| Dangerous files | Only pictures, sound and video open in the page; everything else is a download |
+
+People can hide their number behind a WhatsApp username (since 2026). Then Meta sends only a user id for that business. Contacts therefore have a phone,
+a user id, or both, and are joined when the missing one shows up.
+
+Not built: the unofficial Evolution API adapter (it breaks WhatsApp's terms for most uses), Meta's embedded signup (needs Meta's approval as a
+provider), bulk campaigns, voice transcription, and templates with pictures or special buttons. The CRM is the contact list with tags and notes;
+links to outside systems come in phase 6.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
@@ -130,9 +159,10 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
    says a SaaS where customers build their own automations with n8n as the backend is not allowed under the free licence, even
    if they never see n8n. Workflows *you* built and customers only trigger are allowed. So either buy a commercial licence, or
    run customer workflows on OmniAI's own engine (BullMQ) and use n8n only for your own workflows. The second is the default plan.
-2. **WhatsApp AI policy (phase 5).** Since 15 January 2026 Meta bars general-purpose AI assistants from the Business API.
-   Customer-service bots for a specific business are allowed. WhatsApp agents therefore need a business purpose and must
-   decline unrelated topics. The Personal Assistant cannot be offered on WhatsApp.
+2. **WhatsApp AI policy.** Since 15 January 2026 Meta bars general-purpose AI assistants from the Business API, except in countries where the law
+   forces it to allow them. Customer-service assistants of a business are allowed, with a clear way to reach a person. The assistant's rules say both.
+   Meta decides who counts as an "AI provider", so read its [terms](https://www.whatsapp.com/legal/business-solution-terms) before selling this widely.
+   The Personal Assistant (phase 7) cannot be offered on WhatsApp.
 3. **Stripe and Sri Lanka (phase 8).** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. A Sri Lankan
    company needs PayHere or another local gateway, or a merchant-of-record service for foreign cards. Confirm before phase 8.
 4. **Video cost.** One clip can cost more than a month of chat. The 500 free credits pay for about 12 images or 3 short silent clips, and every credit

@@ -41,6 +41,8 @@ const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     S3_REGION: z.string().default('auto'),
     S3_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+    /** Tests only: address of a stand-in for Meta's Graph API. */
+    META_GRAPH_URL: z.url().default('https://graph.facebook.com/v26.0'),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })
   .superRefine((env, ctx) => {

@@ -23,6 +23,11 @@ be available too.
 For the studios, start the API and worker with `S3_ENDPOINT=http://localhost:4555/s3 S3_BUCKET=test-media S3_ACCESS_KEY_ID=test-key
 S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true` and the web app with `MEDIA_ORIGIN=http://localhost:4555`.
 
+`tests/fake-meta.mjs` stands in for Meta; start the API with `META_GRAPH_URL=http://localhost:4555/graph`. `POST http://localhost:4555/customer` with
+`{"from":"94771234567","text":"Hi"}` lets a customer write to the connected number.
+
+The whole browser suite signs up more accounts than one address may in a short time. Run `whatsapp` separately, after emptying the test Redis.
+
 Browser tests need `PRIVATE_FETCH_HOSTS=localhost:4555`, `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
 once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with
 `docker compose exec redis redis-cli flushdb`.

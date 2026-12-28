@@ -27,6 +27,8 @@
   --code-text: #9adbb0;
   --code-number: #ffa36c;
   --code-name: #f0e2a8;
+  --chart-received: #3987e5;
+  --chart-sent: #bd8e00;
 }
 [data-theme='light'] {
   color-scheme: light;
@@ -45,6 +47,8 @@
   --code-text: #14703f;
   --code-number: #a8420a;
   --code-name: #4a4524;
+  --chart-received: #2a78d6;
+  --chart-sent: #a87f00;
 }
 
 @theme inline {

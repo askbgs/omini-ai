@@ -12,12 +12,19 @@ export function useFormat() {
     // Chrome ships no Sinhala date names and would fall back to English, so use 2026-12-28 08:30 there.
     const supported = Intl.DateTimeFormat.supportedLocalesOf(locale).length > 0;
     const date = new Intl.DateTimeFormat(supported ? `${locale}-LK` : 'sv-SE', { dateStyle: supported ? 'medium' : 'short', timeStyle: 'short' });
+    const of = supported ? `${locale}-LK` : 'sv-SE';
+    const clock = new Intl.DateTimeFormat(of, { timeStyle: 'short' });
+    const day = new Intl.DateTimeFormat(of, { dateStyle: supported ? 'full' : 'short' });
+    const dayShort = new Intl.DateTimeFormat(of, supported ? { day: 'numeric', month: 'short' } : { day: '2-digit', month: '2-digit' });
     return {
       number: (n: number) => number.format(n),
       signed: (n: number) => signed.format(n),
       money: (cents: number, currency: 'LKR' | 'USD') =>
         new Intl.NumberFormat('en-LK', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100),
       date: (iso: string) => date.format(new Date(iso)),
+      time: (iso: string) => clock.format(new Date(iso)),
+      day: (iso: string) => day.format(new Date(iso)),
+      dayShort: (iso: string) => dayShort.format(new Date(iso)),
       ago: (iso: string) => {
         const minutes = (new Date(iso).getTime() - Date.now()) / 60_000;
         const size = Math.abs(minutes);

@@ -52,10 +52,21 @@
 - [ ] Joining the scenes of a storyboard into one film
 - [ ] Move chat images from the database to file storage
 
+## Phase 5: WhatsApp ✅ (28 December 2026)
+
+- [x] Connection to Meta's Cloud API with a guide; webhook set up automatically; asks before replacing another system
+- [x] Signed webhooks, stored events, repeats and wrong order handled, recovery after crashes
+- [x] Inbox: search, needs a person, mine, closed; assign, take over, hand back; pictures, sound, video and PDF; delivery and read marks
+- [x] AI answers from a shared agent and shared documents, in the customer's language; hand-over to people
+- [x] Welcome and away messages, opening hours, daily credit limit
+- [x] Contacts with tags, notes and permission; STOP and START in three languages; people who hide their number
+- [x] Templates: list, create, send; figures for 7, 30 and 90 days
+- [ ] First run with a real number (everything so far used a stand-in for Meta)
+- [ ] Voice messages as text; templates with pictures; bulk campaigns; one-click signup through Meta
+
 ## Later
 
-- [ ] Phase 5 (next): WhatsApp Cloud API, limited to business-purpose agents
-- [ ] Phase 6: workflow editor and engine, integrations. **Decide the n8n licence question first**
+- [ ] Phase 6 (next): workflow editor and engine, integrations. **Decide the n8n licence question first**
 - [ ] Phase 7: personal assistant
 - [ ] Phase 8: plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**
 - [ ] Phase 9: admin panel, two-step login, custom roles, audit viewer

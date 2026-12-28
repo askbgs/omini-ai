@@ -17,7 +17,7 @@ export function buildOpenApi(app: INestApplication) {
 }
 
 export async function createApp(): Promise<NestExpressApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, abortOnError: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, abortOnError: false, rawBody: true });
   const env = app.get<Env>(ENV);
   const logger = app.get<Logger>(LOGGER);
   app.useLogger(new NestLogger(logger));
@@ -26,7 +26,7 @@ export async function createApp(): Promise<NestExpressApplication> {
   app.use(contextMiddleware(logger));
   app.use(helmet());
   app.use(cookieParser());
-  app.useBodyParser('json', { limit: '1mb' }); // 100,000 Tamil letters are about 300 KB
+  app.useBodyParser('json', { limit: '3mb' }); // the most Meta sends in one webhook call
   // No CORS: the browser only ever talks to the web app, which forwards /api to this service.
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/live', 'health/ready'] });
   app.enableShutdownHooks();

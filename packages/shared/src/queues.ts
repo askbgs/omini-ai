@@ -1,6 +1,6 @@
 import type { EmailMessage } from './emails.js';
 
-export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', deadLetter: 'dead-letter' } as const;
+export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', whatsapp: 'whatsapp', deadLetter: 'dead-letter' } as const;
 
 /** One id follows a request from the API into the worker logs. */
 export type EmailJob = EmailMessage & { requestId: string };
@@ -10,6 +10,9 @@ export interface KnowledgeJob { organizationId: string; documentId: string; revi
 
 /** `start` asks the provider, `check` looks after a running video. */
 export interface MediaJob { organizationId: string; generationId: string; requestId: string }
+
+/** `event` works through one webhook call, `reply` answers a conversation, `sweep` picks up what was left behind. */
+export type WhatsappJob = { eventId: string } | { organizationId: string; conversationId: string; messageId: string } | Record<string, never>;
 
 export const JOB_DEFAULTS = {
   attempts: 5,

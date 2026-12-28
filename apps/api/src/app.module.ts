@@ -32,6 +32,11 @@ import { StoryboardsService } from './modules/media/storyboards.service.js';
 import { NotificationsController } from './modules/notifications/notifications.controller.js';
 import { OrganizationsController } from './modules/organizations/organizations.controller.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
+import { ChannelService } from './modules/whatsapp/channel.service.js';
+import { ConnectionsService } from './modules/whatsapp/connections.service.js';
+import { InboxService } from './modules/whatsapp/inbox.service.js';
+import { IncomingService } from './modules/whatsapp/incoming.service.js';
+import { WhatsappController, WhatsappWebhookController } from './modules/whatsapp/whatsapp.controller.js';
 import { UsersController } from './modules/users/users.controller.js';
 
 /** Identity and tenancy: the core every later module depends on. */
@@ -61,5 +66,8 @@ export class AgentsModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [ImagesController, VideosController, MediaController], providers: [MediaService, StoryboardsService] })
 export class MediaModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule] })
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService] })
+export class WhatsappModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule] })
 export class AppModule {}

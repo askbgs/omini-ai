@@ -7,7 +7,7 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const PERMISSIONS = [
   'org.read', 'org.update', 'members.read', 'members.invite', 'members.manage', 'billing.read', 'billing.manage', 'audit.read', 'chat.use',
-  'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage', 'media.use',
+  'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage', 'media.use', 'whatsapp.use', 'whatsapp.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -23,6 +23,8 @@ export const ERROR_CODES = [
   'PAGE_BLOCKED', 'PAGE_UNREACHABLE', 'PAGE_UNSUPPORTED', 'PAGE_TOO_LARGE', 'LIMIT_REACHED',
   'MODEL_NO_TOOLS', 'AGENT_BUSY', 'AGENT_COST_LIMIT', 'AGENT_TIMEOUT', 'APPROVAL_CLOSED',
   'STORAGE_NOT_CONFIGURED', 'STORAGE_FULL', 'PICTURE_UNSUPPORTED', 'MEDIA_BUSY', 'MEDIA_NO_REFERENCES', 'MEDIA_LOST', 'PRICE_UNKNOWN',
+  'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
+  'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -176,6 +178,43 @@ export interface CharacterItem { id: string; name: string; description: string; 
 export interface Scene { id: string; title: string; prompt: string; characterIds: string[]; generationId: string | null }
 export interface StoryboardItem { id: string; title: string; scenes: number; updatedAt: string }
 export interface StoryboardDetail { id: string; title: string; idea: string; scenes: Scene[]; generations: GenerationItem[]; updatedAt: string }
+
+// --- WhatsApp ---
+export interface WaHours { open: string; close: string }
+export interface WaSettings {
+  /** When the assistant answers. Outside these times a person does. */
+  aiWhen: 'ALWAYS' | 'OPEN' | 'CLOSED'; useHours: boolean; timezone: string;
+  /** Monday first. Null means closed all day. */
+  hours: (WaHours | null)[];
+  welcome: string; away: string; handover: string; dailyCredits: number;
+}
+export interface WaNumberItem {
+  id: string; connectionId: string; displayNumber: string; name: string; quality: string | null; isRegistered: boolean; agentId: string | null; agentName: string | null; settings: WaSettings; creditsToday: number;
+}
+export type WaConnectionStatus = 'PENDING' | 'CONNECTED' | 'ERROR' | 'DISCONNECTED';
+export interface WaConnectionItem {
+  id: string; name: string; wabaId: string; status: WaConnectionStatus; lastError: string | null; tokenExpiresAt: string | null; lastWebhookAt: string | null; webhookUrl: string; verifyToken: string | null; numbers: WaNumberItem[];
+}
+export type WaMessageStatus = 'RECEIVED' | 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+export interface WaContactItem {
+  id: string; phone: string | null; username: string | null; name: string; email: string | null; notes: string; tags: string[]; optedInAt: string | null; optInSource: string | null; optedOutAt: string | null; createdAt: string; conversationId: string | null;
+}
+export interface WaConversationItem {
+  id: string; contact: { id: string; name: string; phone: string | null; username: string | null }; numberId: string; numberName: string; handler: 'AI' | 'PERSON'; isClosed: boolean; needsPerson: boolean; unread: number; preview: string;
+  assignedTo: { id: string; name: string } | null; lastMessageAt: string;
+}
+export interface WaConversationDetail extends Omit<WaConversationItem, 'contact'> { contact: WaContactItem; /** Until when free text may be sent. */ windowEndsAt: string | null; hasAgent: boolean; connected: boolean }
+export interface WaMessageItem {
+  id: string; direction: 'IN' | 'OUT'; author: 'CUSTOMER' | 'AI' | 'PERSON' | 'AUTO'; userName: string | null; kind: string; text: string; media: { url: string; downloadUrl: string; type: string; name: string | null } | null; mediaMissing: boolean;
+  templateName: string | null; status: WaMessageStatus; errorCode: number | null; errorText: string | null; credits: number; sentAt: string;
+}
+export interface WaTemplateItem { id: string; connectionId: string; name: string; language: string; category: string; status: string; reason: string | null; header: string | null; body: string; footer: string | null; /** How many blanks the body has. */ blanks: number; /** Why it cannot be sent from here, for example a picture in its header. */ sendable: boolean }
+export interface WaAnalytics {
+  received: number; sentByAi: number; sentByPerson: number; sentAuto: number; failed: number; delivered: number; read: number; conversations: number; newContacts: number; needsPerson: number; credits: number; billable: number;
+  /** Middle value, in seconds, from a customer's message to the next answer. */
+  answerSeconds: number | null; days: { date: string; received: number; sent: number }[];
+}
+export const WA_TEMPLATE_CATEGORIES = ['UTILITY', 'MARKETING'] as const;
 
 // --- Platform administration ---
 export interface AdminAiOverview {

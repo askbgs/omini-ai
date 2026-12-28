@@ -67,6 +67,11 @@ omniai-web needs `MEDIA_ORIGIN`, the address the signed links start with (scheme
 load them. Set `S3_PATH_STYLE=true` if the storage puts the bucket name in the path instead of the host name; then `MEDIA_ORIGIN` is the endpoint itself.
 Without these variables the studios say that storage is not set up, and everything else works. Cloudflare R2 works too.
 
+## WhatsApp
+
+Needs no variables, only `AI_ENCRYPTION_KEY` on omniai-api and a public https address in `APP_URL`, because Meta calls
+`APP_URL/api/v1/whatsapp/webhook/<id>`. If the address changes, every workspace has to press **New keys** once, which registers the new one.
+
 ## Without the CLI
 
 Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:

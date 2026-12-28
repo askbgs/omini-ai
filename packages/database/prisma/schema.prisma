@@ -102,6 +102,8 @@ model User {
   notifications       Notification[]
   conversations       Conversation[]
   conversationFolders ConversationFolder[]
+  waConversations     WhatsappConversation[]
+  waMessages          WhatsappMessage[]
 
   @@map("users")
 }
@@ -672,6 +674,7 @@ model Agent {
   versions     AgentVersion[]
   executions   AgentExecution[]
   memories     AgentMemory[]
+  waNumbers    WhatsappPhoneNumber[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -910,4 +913,211 @@ model StorageTrash {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("storage_trash")
+}
+
+enum WaConnectionStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+enum WaHandler {
+  AI
+  PERSON
+}
+
+enum WaDirection {
+  IN
+  OUT
+}
+
+enum WaAuthor {
+  CUSTOMER
+  AI
+  PERSON
+  AUTO
+}
+
+enum WaStatus {
+  RECEIVED
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model WhatsappConnection {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  name String 
+  wabaId String @map("waba_id")
+  appId String @map("app_id")
+  accessToken String? @map("access_token")
+  appSecret String? @map("app_secret")
+  verifyToken String @map("verify_token")
+  tokenExpiresAt DateTime? @map("token_expires_at") @db.Timestamptz(3)
+  status WaConnectionStatus @default(PENDING)
+  lastError String? @map("last_error")
+  lastWebhookAt DateTime? @map("last_webhook_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  numbers   WhatsappPhoneNumber[]
+  templates WhatsappTemplate[]
+  events    WhatsappWebhookEvent[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@map("whatsapp_connections")
+}
+
+model WhatsappPhoneNumber {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  connectionId String @map("connection_id") @db.Uuid
+  agentId String? @map("agent_id") @db.Uuid
+  metaId String @map("meta_id")
+  displayNumber String @map("display_number")
+  name String 
+  quality String? 
+  isRegistered Boolean @default(false) @map("is_registered")
+  settings Json @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  connection    WhatsappConnection     @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  agent         Agent?                 @relation(fields: [agentId], references: [id])
+  conversations WhatsappConversation[]
+
+  @@unique([id, organizationId])
+  @@unique([connectionId, metaId])
+  @@map("whatsapp_phone_numbers")
+}
+
+model WhatsappContact {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  phone String? 
+  waUserId String? @map("wa_user_id")
+  username String? 
+  name String 
+  email String? 
+  notes String @default("")
+  tags String[] @default([])
+  optedInAt DateTime? @map("opted_in_at") @db.Timestamptz(3)
+  optInSource String? @map("opt_in_source")
+  optedOutAt DateTime? @map("opted_out_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  conversations WhatsappConversation[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, phone])
+  @@unique([organizationId, waUserId])
+  @@map("whatsapp_contacts")
+}
+
+model WhatsappConversation {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  numberId String @map("number_id") @db.Uuid
+  contactId String @map("contact_id") @db.Uuid
+  assignedToId String? @map("assigned_to_id") @db.Uuid
+  handler WaHandler @default(PERSON)
+  isClosed Boolean @default(false) @map("is_closed")
+  needsPerson Boolean @default(false) @map("needs_person")
+  unread Int @default(0)
+  preview String @default("")
+  lastCustomerAt DateTime? @map("last_customer_at") @db.Timestamptz(3)
+  lastMessageAt DateTime @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  awaySentAt DateTime? @map("away_sent_at") @db.Timestamptz(3)
+  answeredUntil DateTime? @map("answered_until") @db.Timestamptz(3)
+  busyUntil DateTime? @map("busy_until") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  number     WhatsappPhoneNumber @relation(fields: [numberId], references: [id], onDelete: Cascade)
+  contact    WhatsappContact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedTo User?               @relation(fields: [assignedToId], references: [id])
+  messages   WhatsappMessage[]
+
+  @@unique([id, organizationId])
+  @@unique([numberId, contactId])
+  @@index([organizationId, lastMessageAt(sort: Desc)])
+  @@map("whatsapp_conversations")
+}
+
+model WhatsappMessage {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  conversationId String @map("conversation_id") @db.Uuid
+  direction WaDirection 
+  author WaAuthor 
+  userId String? @map("user_id") @db.Uuid
+  metaId String? @map("meta_id")
+  kind String 
+  text String @default("")
+  mediaId String? @map("media_id")
+  mediaKey String? @map("media_key")
+  mediaType String? @map("media_type")
+  mediaName String? @map("media_name")
+  mediaSize Int? @map("media_size")
+  templateName String? @map("template_name")
+  status WaStatus 
+  errorCode Int? @map("error_code")
+  errorText String? @map("error_text")
+  isBillable Boolean? @map("is_billable")
+  millicredits BigInt @default(0)
+  sentAt DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation WhatsappConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User?                @relation(fields: [userId], references: [id])
+
+  @@unique([organizationId, metaId])
+  @@index([conversationId, sentAt(sort: Desc)])
+  @@index([organizationId, sentAt])
+  @@map("whatsapp_messages")
+}
+
+model WhatsappTemplate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  connectionId String @map("connection_id") @db.Uuid
+  metaId String @map("meta_id")
+  name String 
+  language String 
+  category String 
+  status String 
+  reason String? 
+  components Json 
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  connection WhatsappConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, metaId])
+  @@map("whatsapp_templates")
+}
+
+model WhatsappWebhookEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  connectionId String @map("connection_id") @db.Uuid
+  hash String 
+  payload Json 
+  attempts Int @default(0)
+  error String? 
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  connection WhatsappConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, hash])
+  @@index([processedAt, createdAt])
+  @@map("whatsapp_webhook_events")
 }

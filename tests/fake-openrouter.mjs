@@ -5,6 +5,7 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { handleMedia } from './fake-media.mjs';
+import { handleMeta, incoming, newMetaState, sign } from './fake-meta.mjs';
 import { handleStorage } from './fake-storage.mjs';
 
 const model = (id, name, input, output, extra = {}) => ({
@@ -36,10 +37,19 @@ export const EMBEDDINGS = [
 export const RESEND_OWNER = /^boss\./;
 
 export function startFakeOpenRouter(port = 4555) {
-  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map() };
+  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map(), meta: newMetaState() };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
+    if (url.pathname.startsWith('/graph/')) return handleMeta(req, res, url, state.meta, json);
+    if (url.pathname === '/customer') { // browser tests: a customer writes to the shop, and what the shop sent back
+      if (req.method === 'GET') return json(200, state.meta.sent);
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      const payload = JSON.stringify(incoming(JSON.parse(raw)));
+      const answer = await fetch(state.meta.accountWebhook, { method: 'POST', body: payload, headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(payload) } });
+      return json(answer.status, {});
+    }
     if (url.pathname.startsWith('/s3/')) return handleStorage(req, res, url, state.files);
     if (/^\/api\/v1\/(images|videos)/.test(url.pathname) && (await handleMedia(req, res, url, state, json))) return;
     if (url.pathname === '/resend/emails') { // also stands in for Resend, with its real error texts
@@ -139,6 +149,7 @@ export function startFakeOpenRouter(port = 4555) {
       const system = body.messages[0].role === 'system' ? JSON.stringify(body.messages[0].content) : '';
       const scenes = Number(/exactly (\d+) scenes/.exec(system)?.[1]);
       const reply = scenes ? (prompt.includes('[nojson]') ? 'Sorry, no.' : `Here it is:\n${JSON.stringify({ title: 'A morning at the harbour', scenes: Array.from({ length: scenes }, (_, i) => ({ title: ['The boats return', 'The first buyers', 'Tea by the water', 'The market fills'][i % 4], prompt: `Scene ${i + 1}: a fishing harbour at sunrise, warm light on wet nets, the camera moves slowly forward.` })) })}`)
+        : system.includes('customer service assistant of the business') ? (prompt.includes('[person]') ? '[[PERSON]] I am passing you to a colleague, who will reply here.' : process.env.FAKE_WA_REPLY ?? `**Thank you!** You asked: ${prompt.slice(-300)}`)
         : system.includes('You improve prompts') ? 'A clay cup of milk tea on a wooden table by the sea, warm morning light, soft steam, shallow depth of field.'
         : process.env.FAKE_REPLY ?? `You said: **${prompt.slice(-200)}**\n\n\`\`\`js\nconst total = 1500;\n\`\`\`\n`;
       for (const part of reply.match(/[\s\S]{1,12}/gu)) { say(part); await new Promise((r) => setTimeout(r, Number(process.env.FAKE_DELAY ?? 1))); }

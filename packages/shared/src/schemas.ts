@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AGENT_AVATARS, AGENT_TOOLS, IMAGE_OPERATIONS, LOCALES, MAX_IMAGES, MAX_SCENES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, MEDIA_STYLES, SHARE_ACCESS, VISIBILITIES, type MediaStyle } from './domain.js';
+import { AGENT_AVATARS, AGENT_TOOLS, IMAGE_OPERATIONS, LOCALES, MAX_IMAGES, MAX_SCENES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, MEDIA_STYLES, SHARE_ACCESS, VISIBILITIES, WA_TEMPLATE_CATEGORIES, type MediaStyle } from './domain.js';
 
 // Messages are translation keys, so the web form and the API reject input with the same localized text.
 const email = z.string().trim().toLowerCase().max(254, 'tooLong').pipe(z.email('email'));
@@ -100,6 +100,49 @@ export const storyboardCreateSchema = z.object({ idea: z.string().trim().min(1, 
 export const storyboardSchema = z.object({
   title: name, scenes: z.array(z.object({ id: z.uuid(), title: z.string().trim().max(120), prompt: mediaPrompt, characterIds: z.array(z.uuid()).max(4).default([]) })).max(MAX_SCENES),
 });
+
+// --- WhatsApp ---
+export const waConnectSchema = z.object({
+  accessToken: z.string().trim().min(20, 'required').max(1000, 'tooLong'), appSecret: z.string().trim().regex(/^[0-9a-f]{32}$/i, 'appSecret'), wabaId: z.string().trim().regex(/^\d{5,30}$/, 'invalid').or(z.literal('')).default(''),
+  /** The person agreed that messages stop going to the system that receives them now. */
+  replace: z.boolean().default(false),
+});
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'invalid');
+const isTimezone = (v: string) => { try { new Intl.DateTimeFormat('en', { timeZone: v }); return true; } catch { return false; } };
+const autoText = z.string().trim().max(1000, 'tooLong');
+export const waSettingsSchema = z.object({
+  aiWhen: z.enum(['ALWAYS', 'OPEN', 'CLOSED']).default('ALWAYS'), useHours: z.boolean().default(false), timezone: z.string().max(60).refine(isTimezone, 'invalid').default('Asia/Colombo'),
+  hours: z.array(z.object({ open: time, close: time }).refine((h) => h.open < h.close, { path: ['close'], message: 'invalid' }).nullable()).length(7).default(() => Array.from({ length: 7 }, (_, i) => (i < 5 ? { open: '09:00', close: '17:00' } : null))),
+  welcome: autoText.default(''), away: autoText.default('Thank you for your message. We are closed now and will reply when we open.'), handover: autoText.default('Thank you. A member of our team will reply to you here.'),
+  dailyCredits: whole(1, 100_000).default(300),
+});
+export const waNumberSchema = z.object({ agentId: z.uuid().nullable(), settings: waSettingsSchema });
+export const waRegisterSchema = z.object({ pin: z.string().trim().regex(/^\d{6}$/, 'pin') });
+/** Digits with country code. A Sri Lankan number may be written the local way, 077 123 4567. */
+export const waPhone = z.string().trim().transform((v) => v.replace(/[^\d]/g, '').replace(/^00/, '').replace(/^0(?=\d{9}$)/, '94')).pipe(z.string().regex(/^[1-9]\d{7,14}$/, 'phone'));
+const tags = z.array(z.string().trim().min(1).max(30)).max(20).transform((v) => [...new Set(v)]);
+export const waContactSchema = z.object({ phone: waPhone, name, email: z.email('email').or(z.literal('')).default(''), notes: z.string().trim().max(2000, 'tooLong').default(''), tags: tags.default([]), optIn: z.boolean().default(false), optInSource: z.string().trim().max(200, 'tooLong').default('') })
+  .refine((v) => !v.optIn || v.optInSource, { path: ['optInSource'], message: 'required' });
+export const waContactUpdateSchema = z.object({ name: name.optional(), email: z.email('email').or(z.literal('')).optional(), notes: z.string().trim().max(2000, 'tooLong').optional(), tags: tags.optional(), optIn: z.boolean().optional(), optInSource: z.string().trim().max(200, 'tooLong').optional() })
+  .refine((v) => !v.optIn || v.optInSource, { path: ['optInSource'], message: 'required' });
+export const waContactListSchema = pageSchema.extend({ q: z.string().trim().max(100).optional(), tag: z.string().trim().max(30).optional() });
+export const waInboxSchema = pageSchema.extend({ view: z.enum(['open', 'needsPerson', 'mine', 'closed']).default('open'), q: z.string().trim().max(100).optional() });
+const waParams = z.array(z.string().trim().min(1, 'required').max(1000, 'tooLong')).max(20).default([]);
+export const waSendSchema = z.union([
+  z.object({ conversationId: z.uuid(), text: z.string().trim().min(1, 'required').max(4096, 'tooLong') }),
+  z.object({ conversationId: z.uuid(), templateId: z.uuid(), params: waParams }),
+  z.object({ contactId: z.uuid(), numberId: z.uuid(), templateId: z.uuid(), params: waParams }),
+]);
+export const waConversationUpdateSchema = z.object({ handler: z.enum(['AI', 'PERSON']).optional(), assignedToId: z.uuid().nullable().optional(), isClosed: z.boolean().optional() });
+export const waTemplateSchema = z.object({
+  connectionId: z.uuid(), name: z.string().trim().regex(/^[a-z][a-z0-9_]{2,100}$/, 'templateName'), language: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'invalid'), category: z.enum(WA_TEMPLATE_CATEGORIES),
+  body: z.string().trim().min(1, 'required').max(1024, 'tooLong'), footer: z.string().trim().max(60, 'tooLong').default(''), examples: z.array(z.string().trim().min(1, 'required').max(200, 'tooLong')).max(10).default([]),
+}).superRefine((v, c) => {
+  const blanks = [...v.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
+  if (/^\{\{|\}\}$/.test(v.body) || new Set(blanks).size !== blanks.length || blanks.some((n, i) => n !== i + 1)) c.addIssue({ code: 'custom', path: ['body'], message: 'templateBlanks' });
+  if (v.examples.length !== blanks.length) c.addIssue({ code: 'custom', path: ['examples'], message: 'required' });
+});
+export const waAnalyticsSchema = z.object({ days: z.coerce.number().pipe(z.union([z.literal(7), z.literal(30), z.literal(90)])).default(7) });
 
 export const providerKeySchema = z.object({ apiKey: z.string().trim().min(10, 'required').max(500, 'tooLong') });
 export const emailSettingsSchema = z.object({
