@@ -7,8 +7,7 @@ themselves have not been built, because the build machine had no Docker. Expect 
 
 Create one project from the GitHub repository with:
 
-1. **PostgreSQL with pgvector.** Use a pgvector template. Railway's standard Postgres may lack the extension, phase 3 needs it,
-   and changing later means moving data.
+1. **PostgreSQL**, the standard Railway database. Its image already includes pgvector, which phase 3 needs.
 2. **Redis**, with the eviction policy `noeviction`.
 3. **omniai-api**, **omniai-worker** and **omniai-web**, all from the same repository with root directory `/`. In each service's
    settings, set the config file path to `/infrastructure/railway/api.json`, `worker.json` or `web.json`.
@@ -21,7 +20,7 @@ Give a public domain to **omniai-web only**. Never expose the API: it trusts the
 |---|---|---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | same | |
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` | same | |
-| `APP_URL` | public web address, `https://…` | same | |
+| `APP_URL` | `https://${{omniai-web.RAILWAY_PUBLIC_DOMAIN}}` | same | |
 | `EMAIL_TRANSPORT` | `resend` | `resend` | |
 | `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM` | from Resend | same | |
 | `AI_ENCRYPTION_KEY` | `openssl rand -base64 32` | same value | |
@@ -39,8 +38,10 @@ migrations before merging. Back up the database before any that drops or rewrite
 
 ## After the first deploy
 
-To become the platform administrator, sign up on the live site, then run this on your computer with the database's public address:
-`DATABASE_URL=<DATABASE_PUBLIC_URL from Railway> pnpm admin:grant you@example.com`. Then add the OpenRouter key under
+To become the platform administrator, sign up on the live site, then run this SQL against the Railway database:
+`UPDATE users SET platform_role = 'ADMIN' WHERE email = 'you@example.com';`
+Or use `pnpm admin:grant` from your computer. Railway databases are private by default, so that needs Public Access (service Settings,
+Networking), which creates `DATABASE_PUBLIC_URL`. Remove Public Access afterwards. Then add the OpenRouter key under
 **AI settings (platform)**. Set a spending limit on that key at OpenRouter as a last line of defence.
 
 Checks:
