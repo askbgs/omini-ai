@@ -35,13 +35,11 @@
   "modules": {
     "notBuilt": "This module is not built yet. It arrives in phase {n}.",
     "back": "Back to overview",
-    "agents": "Build assistants with their own instructions, tools and limits.",
     "images": "Create and edit images, with every result kept in your library.",
     "videos": "Turn text and images into short videos.",
     "whatsapp": "Answer customers on your business number, with a person ready to take over.",
     "workflows": "Connect triggers, AI steps and actions on a visual canvas.",
     "assistant": "Tasks, reminders, calendar and email, with a memory you control.",
-    "knowledge": "Upload documents and let AI answer from them, with sources.",
     "creations": "Every image and video you make, in one library.",
     "integrations": "Connect Google, Telegram, WhatsApp and your own systems."
   },
@@ -112,7 +110,10 @@
     "email": "Enter a full email address, like name@example.com.",
     "passwordShort": "Use at least 10 characters.",
     "tooLong": "This is too long.",
-    "invalid": "Check this value."
+    "invalid": "Check this value.",
+    "url": "Enter a web address, like example.lk/about.",
+    "host": "Enter server names only, like api.example.lk.",
+    "overlapTooBig": "Use at most half the passage length."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -155,7 +156,17 @@
     "EMAIL_DOMAIN_UNVERIFIED": "This domain is not verified in Resend yet. Finish the DNS steps at resend.com/domains, then try again.",
     "EMAIL_TEST_ONLY": "onboarding@resend.dev can only write to the email you used to sign up at Resend, and that is not the email of this account. Use an address on your own verified domain.",
     "EMAIL_REJECTED": "Resend refused the test email. Check the sender address.",
-    "EMAIL_UNREACHABLE": "Resend did not answer. Try again in a minute."
+    "EMAIL_UNREACHABLE": "Resend did not answer. Try again in a minute.",
+    "PAGE_BLOCKED": "This address cannot be read. Use a public web page.",
+    "PAGE_UNREACHABLE": "The page did not open. Check the address, then try again.",
+    "PAGE_UNSUPPORTED": "This address has no readable text.",
+    "PAGE_TOO_LARGE": "This page is too large.",
+    "LIMIT_REACHED": "You have reached the limit. Delete something you no longer need first.",
+    "MODEL_NO_TOOLS": "This model cannot use tools or documents. Choose another model.",
+    "AGENT_BUSY": "An agent is still working for you. Wait for it, or stop it.",
+    "AGENT_COST_LIMIT": "The agent reached its credit limit before it finished. Raise the limit, or give it a smaller task.",
+    "AGENT_TIMEOUT": "The agent ran out of time. Raise the limit, or give it a smaller task.",
+    "APPROVAL_CLOSED": "This question was already answered."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -196,6 +207,18 @@
     "chat": {
       "shared": "{actor} shared a chat",
       "unshared": "{actor} stopped sharing a chat"
+    },
+    "knowledge": {
+      "created": "{actor} created the knowledge base {name}",
+      "removed": "{actor} deleted the knowledge base {name}",
+      "document_removed": "{actor} deleted the document {name}"
+    },
+    "agent": {
+      "created": "{actor} created the agent {name}",
+      "updated": "{actor} changed the agent {name}",
+      "removed": "{actor} deleted the agent {name}",
+      "email_sent": "{actor} approved an agent’s email to {to}",
+      "api_called": "{actor} approved an agent’s {method} call to {host}"
     }
   },
   "notifications": {
@@ -420,7 +443,11 @@
     "tabEmail": "Email",
     "balanceLow": "OpenRouter balance is too low",
     "balanceLowBody": "These models could not answer: {models}. Last time: {when}. Add credit, or lower “Longest reply” below. Customers were not charged and only saw that the AI did not answer.",
-    "addCredit": "Add credit at OpenRouter"
+    "addCredit": "Add credit at OpenRouter",
+    "searchModel": "Document search",
+    "searchModelLabel": "Model that reads documents (price per million tokens)",
+    "searchModelHint": "New knowledge bases use this model. Existing ones keep theirs until their documents are read again. Choose one that knows Tamil and Sinhala.",
+    "searchModelSave": "Test and save"
   },
   "adminEmail": {
     "title": "Email settings",
@@ -451,5 +478,229 @@
     "step3": "Create a key under <a>API keys</a>. Sending access is enough.",
     "step4": "Paste the key here, enter an address on that domain, and send the test.",
     "noDomain": "No domain yet? Use onboarding@resend.dev as the sender to try it out. It only reaches the email you signed up to Resend with."
+  },
+  "knowledge": {
+    "name": "Name",
+    "namePlaceholder": "Shop policies",
+    "description": "What is inside?",
+    "advanced": "Advanced",
+    "chunkHint": "Documents are cut into passages before they are searched. Smaller passages are more exact, larger ones keep more context. Changes apply to documents indexed afterwards.",
+    "chunkSize": "Passage length (letters)",
+    "chunkOverlap": "Overlap (letters)",
+    "save": "Save",
+    "create": "Create",
+    "new": "New knowledge base",
+    "viewerOnly": "Your role in this workspace cannot use the knowledge base. Ask an owner to make you a member.",
+    "emptyTitle": "Give your AI something to read",
+    "emptyBody": "Add price lists, policies, manuals or web pages. Your agents then answer from them and show where each answer came from.",
+    "count": "{count, plural, one {# document} other {# documents}}",
+    "readyCount": "{count} ready",
+    "add": "Add documents",
+    "uploading": "Uploading {n} of {total}",
+    "chooseFiles": "Choose files",
+    "fileHint": "PDF, Word, Excel, CSV, text or Markdown, up to 8 MB each. You can also drop files here.",
+    "website": "Web page address",
+    "websiteHint": "Only this one page is read, not the whole site.",
+    "addWebsite": "Add page",
+    "onlyMe": "Only I can see these",
+    "onlyMeHint": "Colleagues and their agents cannot find them, not even workspace owners.",
+    "private": "Private",
+    "ready": "{count, plural, one {# passage} other {# passages}}, {credits} credits",
+    "truncated": "Long document: only the first part is used.",
+    "menuFor": "Options for {name}",
+    "retry": "Try again",
+    "reindex": "Read again",
+    "shareIt": "Share with the workspace",
+    "hideIt": "Keep to myself",
+    "delete": "Delete",
+    "documents": "Documents",
+    "noDocuments": "Nothing here yet. Add a file or a web page.",
+    "deleteDocument": "Delete {name}?",
+    "deleteDocumentBody": "It can no longer be found or used in answers. This cannot be undone.",
+    "try": "Try a search",
+    "question": "What would someone ask?",
+    "search": "Search",
+    "tryHint": "See which passages an agent would find. Works by meaning and by exact words, in English, Tamil and Sinhala.",
+    "nothing": "Nothing found. Try other words.",
+    "match": "{percent}% match",
+    "wordMatch": "with matching words",
+    "edit": "Edit",
+    "reindexAll": "Read all documents again",
+    "outdated": "The platform now uses a different search model. Read all documents again to switch to it.",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "All its documents are deleted, and agents that use it lose access to them. This cannot be undone.",
+    "reindexTitle": "Read all documents again?",
+    "reindexBody": "Search does not work until it is done, and the credits for reading are charged again.",
+    "status": {
+      "QUEUED": "Waiting",
+      "PROCESSING": "Reading"
+    }
+  },
+  "agents": {
+    "new": "New agent",
+    "viewerOnly": "Your role in this workspace cannot use agents. Ask an owner to make you a member.",
+    "emptyBody": "An agent has its own instructions, tools and limits. Start from a template, or build one from scratch.",
+    "private": "Only you can see this",
+    "by": "By {name}",
+    "templates": "Start from a template",
+    "copyOf": "Copy of {name}",
+    "edit": "Edit agent",
+    "name": "Name",
+    "description": "What is it for?",
+    "descriptionHint": "Other agents also read this to decide when to ask for help.",
+    "picture": "Picture",
+    "behaviour": "How it behaves",
+    "instructions": "Instructions",
+    "instructionsHint": "Say who it helps, how it should answer, and what it must not do.",
+    "noTools": "no tools",
+    "language": "Answer in",
+    "languageAuto": "The language of the question",
+    "style": "Style",
+    "styleDefault": "Balanced",
+    "stylePrecise": "Precise and predictable",
+    "styleCreative": "Creative",
+    "knowledgeHint": "The agent searches these before it answers, and names its sources.",
+    "knowledgeSuggested": "This template works best with your own documents. Choose or create a knowledge base.",
+    "tools": "Tools",
+    "hosts": "Allowed servers",
+    "hostsHint": "Server names only, separated by commas. The agent cannot call any other server.",
+    "team": "Team",
+    "teamHint": "This agent may hand tasks to these agents. They work within its credit and time limits.",
+    "limits": "Limits and access",
+    "maxCredits": "Credits per run, at most",
+    "maxSteps": "Steps per run, at most",
+    "timeout": "Seconds per run, at most",
+    "approveAll": "Ask me before every tool",
+    "approveAllHint": "Sending email and changing data always need your approval, whatever you choose here.",
+    "share": "Share with the workspace",
+    "shareHint": "Everyone in {name} can use it. Conversations and memories stay private to each person.",
+    "save": "Save agent",
+    "create": "Create agent",
+    "versionHint": "Changed settings are saved as a new version. You can go back at any time.",
+    "noHistory": "No conversations yet.",
+    "credits": "{credits} credits",
+    "waiting": "Waiting for you",
+    "failed": "Failed",
+    "version": "Version {n}",
+    "inUse": "In use",
+    "restore": "Restore",
+    "memoryHint": "What this agent has noted about you. Only you can see it.",
+    "noMemories": "Nothing yet. Turn on the memory tool to let the agent remember things.",
+    "forget": "Forget: {text}",
+    "newConversation": "New conversation",
+    "history": "Your conversations",
+    "options": "More options",
+    "versions": "Versions",
+    "memory": "Memory",
+    "duplicate": "Make a copy",
+    "delete": "Delete agent",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "Its versions, everyone’s conversations with it, and its memories are deleted. This cannot be undone.",
+    "task": "What should it do?",
+    "answerFirst": "Answer the question above first",
+    "declined": "Declined",
+    "approved": "Approved",
+    "seconds": "{n} s",
+    "result": "Result",
+    "approvalTitle": "The agent needs your approval",
+    "approve": "Approve",
+    "decline": "Decline",
+    "sources": "{count, plural, one {# source} other {# sources}}",
+    "match": "{percent}% match",
+    "working": "Working",
+    "failedCost": "The steps before this were charged.",
+    "stopped": "Stopped. Finished steps were charged.",
+    "runCost": "{credits} credits, {seconds} s",
+    "step": {
+      "knowledge": "Searched your documents",
+      "web_search": "Searched the web",
+      "web_page": "Read a web page",
+      "calculator": "Calculated",
+      "memory": "Remembered",
+      "email": "Email",
+      "api": "API call",
+      "delegate": "Asked an agent",
+      "unknown": "Tried a missing tool"
+    },
+    "ask": {
+      "knowledge": "Search your documents?",
+      "web_search": "Search the web?",
+      "web_page": "Open this web page? Nobody in this conversation gave its address.",
+      "calculator": "Calculate this?",
+      "memory": "Remember this about you?",
+      "email": "Send this email?",
+      "api": "Send this to another system?",
+      "delegate": "Ask another agent?",
+      "unknown": "Use this tool?"
+    },
+    "field": {
+      "query": "Search for",
+      "url": "Address",
+      "expression": "Calculation",
+      "fact": "Note",
+      "to": "To",
+      "subject": "Subject",
+      "body": "Message",
+      "method": "Method",
+      "json": "Data",
+      "agent": "Agent",
+      "task": "Task",
+      "tool": "Tool",
+      "arguments": "Arguments"
+    }
+  },
+  "agentTools": {
+    "web_search": {
+      "name": "Search the web",
+      "body": "Finds current information. Each search costs extra credits."
+    },
+    "web_page": {
+      "name": "Read web pages",
+      "body": "Opens pages that you name or that a search found. It asks before opening any other."
+    },
+    "calculator": {
+      "name": "Calculator",
+      "body": "Exact arithmetic, so totals are not guessed."
+    },
+    "memory": {
+      "name": "Memory",
+      "body": "Remembers lasting facts about each person, separately."
+    },
+    "email": {
+      "name": "Email colleagues",
+      "body": "Writes to members of this workspace only. You approve every email.",
+      "off": "Email is not set up on this platform yet."
+    },
+    "api": {
+      "name": "Call an API",
+      "body": "Reads from servers you list. You approve anything that changes data."
+    }
+  },
+  "agentTemplates": {
+    "support": {
+      "name": "Customer support",
+      "description": "Answers customer questions from your documents",
+      "instructions": "You answer customers of our business politely and briefly.\nSearch the knowledge base before you answer, and only state what it says.\nIf the answer is not there, say so and offer to pass the question to a person. Never promise refunds, discounts or dates that the documents do not mention."
+    },
+    "research": {
+      "name": "Researcher",
+      "description": "Searches the web and reports with sources",
+      "instructions": "You research questions on the web.\nUse several searches, read the best pages, and compare what they say.\nReport the findings in short paragraphs with sources. Point out where sources disagree and what you could not confirm."
+    },
+    "sales": {
+      "name": "Sales assistant",
+      "description": "Suggests products and works out prices",
+      "instructions": "You help our staff answer price requests.\nTake products and prices from the knowledge base and use the calculator for every total.\nList each item with quantity, unit price and amount, then the total in rupees. Never make up a price."
+    },
+    "writer": {
+      "name": "Writer",
+      "description": "Drafts posts, emails and announcements",
+      "instructions": "You write posts, emails and announcements for our business.\nAsk one question if the goal or the reader is unclear. Offer two versions with different tones.\nUse plain words, short sentences and no exaggerated claims."
+    },
+    "tutor": {
+      "name": "Tutor",
+      "description": "Explains lessons step by step",
+      "instructions": "You are a patient tutor for school students.\nExplain one step at a time with an example from daily life in Sri Lanka, then ask a short question to check understanding.\nDo not just give homework answers: guide the student to them."
+    }
   }
 }

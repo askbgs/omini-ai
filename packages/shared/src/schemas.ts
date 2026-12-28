@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LOCALES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, SHARE_ACCESS } from './domain.js';
+import { AGENT_AVATARS, AGENT_TOOLS, LOCALES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, SHARE_ACCESS, VISIBILITIES } from './domain.js';
 
 // Messages are translation keys, so the web form and the API reject input with the same localized text.
 const email = z.string().trim().toLowerCase().max(254, 'tooLong').pipe(z.email('email'));
@@ -38,6 +38,42 @@ export const conversationListSchema = pageSchema.extend({ q: z.string().trim().m
 export const exportSchema = z.object({ format: z.enum(['md', 'json']) });
 export const shareSchema = z.object({ access: z.enum(SHARE_ACCESS) });
 export const usageSchema = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
+
+const whole = (min: number, max: number) => z.coerce.number({ error: 'invalid' }).int('invalid').min(min, 'invalid').max(max, 'invalid');
+const visibility = z.enum(VISIBILITIES);
+export const knowledgeBaseSchema = z.object({
+  name, description: z.string().trim().max(500, 'tooLong').default(''),
+  chunkSize: whole(300, 4000).default(1500), chunkOverlap: whole(0, 1000).default(200),
+}).refine((v) => v.chunkOverlap * 2 <= v.chunkSize, { path: ['chunkOverlap'], message: 'overlapTooBig' });
+export const websiteSchema = z.object({ url: z.string().trim().max(2000, 'tooLong').transform((v) => (/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`)).pipe(z.url({ protocol: /^https?$/, hostname: /\./, error: 'url' })), visibility: visibility.default('WORKSPACE') });
+export const documentUpdateSchema = z.object({ visibility });
+export const uploadOptionsSchema = z.object({ visibility: visibility.default('WORKSPACE') });
+export const knowledgeSearchSchema = z.object({
+  query: z.string().trim().min(1, 'required').max(1000, 'tooLong'), limit: whole(1, 20).default(8),
+  source: z.enum(['FILE', 'WEBSITE']).optional(), documentIds: z.array(z.uuid()).max(50).optional(),
+});
+
+export const agentConfigSchema = z.object({
+  instructions: z.string().trim().min(1, 'required').max(12_000, 'tooLong'),
+  modelId: z.uuid('required'),
+  temperature: z.number().min(0).max(2).nullable().default(null),
+  language: z.enum(['auto', ...LOCALES]).default('auto'),
+  knowledgeBaseIds: z.array(z.uuid()).max(10).default([]),
+  tools: z.array(z.enum(AGENT_TOOLS)).max(AGENT_TOOLS.length).default([]).transform((v) => [...new Set(v)]),
+  /** The only servers the API tool may call. */
+  apiHosts: z.array(z.string().trim().toLowerCase().max(253).regex(/^(?!.*\.\.)[a-z0-9.-]+\.[a-z][a-z0-9-]*$/, 'host')).max(10).default([]),
+  delegateIds: z.array(z.uuid()).max(5).default([]),
+  approveAll: z.boolean().default(false),
+  maxSteps: whole(1, 20).default(8), timeoutSec: whole(30, 600).default(180), maxCredits: whole(1, 1000).default(50),
+}).refine((v) => !v.tools.includes('api') || v.apiHosts.length > 0, { path: ['apiHosts'], message: 'required' });
+export const agentSchema = z.object({
+  name, description: z.string().trim().max(300, 'tooLong').default(''), avatar: z.enum(AGENT_AVATARS).default('bot'), visibility: visibility.default('PRIVATE'), config: agentConfigSchema,
+});
+export const agentUpdateSchema = agentSchema.partial();
+export const executeAgentSchema = z.object({ input: z.string().trim().min(1, 'required').max(20_000, 'tooLong'), threadId: z.uuid().optional() });
+export const decideSchema = z.object({ approve: z.array(z.uuid()).max(20).default([]), decline: z.array(z.uuid()).max(20).default([]) });
+export const executionListSchema = z.object({ threadId: z.uuid().optional() });
+export const embeddingModelSchema = z.object({ model: z.string().trim().min(3).max(200) });
 
 export const providerKeySchema = z.object({ apiKey: z.string().trim().min(10, 'required').max(500, 'tooLong') });
 export const emailSettingsSchema = z.object({

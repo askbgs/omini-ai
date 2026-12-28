@@ -1,8 +1,8 @@
-import type { ChatStreamEvent, ErrorCode } from '@omniai/shared';
+import type { ErrorCode } from '@omniai/shared';
 import { ApiError } from './api';
 
-/** Posts a message and hands each event to `onEvent`. Throws an ApiError if the reply never started. */
-export async function streamReply(path: string, org: string, body: unknown, onEvent: (event: ChatStreamEvent) => void): Promise<void> {
+/** Posts something that answers with a stream (a chat message, an agent run) and hands each event to `onEvent`. Throws an ApiError if the reply never started. */
+export async function streamReply<E>(path: string, org: string, body: unknown, onEvent: (event: E) => void): Promise<void> {
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-organization-id': org }, body: JSON.stringify(body) });
@@ -22,6 +22,6 @@ export async function streamReply(path: string, org: string, body: unknown, onEv
     buffer += value;
     const parts = buffer.split('\n\n');
     buffer = parts.pop()!;
-    for (const part of parts) if (part.startsWith('data: ')) onEvent(JSON.parse(part.slice(6)) as ChatStreamEvent);
+    for (const part of parts) if (part.startsWith('data: ')) onEvent(JSON.parse(part.slice(6)) as E);
   }
 }

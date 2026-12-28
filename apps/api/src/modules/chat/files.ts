@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { MAX_FILE_BYTES } from '@omniai/shared';
 import { AppError } from '../../common/errors.js';
 
-const MAX_TEXT = 200_000;
+const CHAT_TEXT = 200_000;
 const TIMEOUT_MS = 20_000;
 
 export type ReadFile =
@@ -18,7 +18,7 @@ const IMAGES: [string, (b: Buffer) => boolean][] = [
 const TEXT_TYPES: Record<string, string> = { txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json' };
 
 /** Decides by content, not by the name or type the browser claims. */
-export async function readFile(name: string, bytes: Buffer): Promise<ReadFile> {
+export async function readFile(name: string, bytes: Buffer, maxText = CHAT_TEXT): Promise<ReadFile> {
   if (bytes.length > MAX_FILE_BYTES) throw new AppError(413, 'FILE_TOO_LARGE');
   const image = IMAGES.find(([, test]) => test(bytes));
   if (image) return { kind: 'IMAGE', mimeType: image[0], data: new Uint8Array(bytes) };
@@ -38,7 +38,7 @@ export async function readFile(name: string, bytes: Buffer): Promise<ReadFile> {
   text = text.replaceAll('\0', '').trim();
   // Typical for a scanned PDF: pages of pictures with no text in them.
   if (!text) throw new AppError(422, 'FILE_UNREADABLE');
-  return { kind: 'DOCUMENT', mimeType, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
+  return { kind: 'DOCUMENT', mimeType, text: text.slice(0, maxText), truncated: text.length > maxText };
 }
 
 function extract(kind: 'pdf' | 'docx' | 'xlsx', bytes: Buffer): Promise<string> {

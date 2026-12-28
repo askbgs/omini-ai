@@ -1,5 +1,6 @@
 // OmniAI schema. Phase 1: identity, tenancy, credit ledger, notifications, audit.
 // Phase 2: AI providers, model registry, usage, chat.
+// Phase 3: knowledge bases, agents.
 // Later phases add their own models in their own migrations (see docs/DATABASE.md).
 
 generator client {
@@ -154,6 +155,9 @@ model Organization {
   folders       ConversationFolder[]
   conversations Conversation[]
   attachments   ConversationAttachment[]
+
+  knowledgeBases KnowledgeBase[]
+  agents         Agent[]
 
   @@map("organizations")
 }
@@ -542,4 +546,214 @@ model ConversationShare {
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@map("conversation_shares")
+}
+
+enum DocumentSource {
+  FILE
+  WEBSITE
+}
+
+enum DocumentStatus {
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum Visibility {
+  PRIVATE
+  WORKSPACE
+}
+
+enum RunStatus {
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETE
+  STOPPED
+  FAILED
+}
+
+enum StepStatus {
+  RUNNING
+  WAITING_APPROVAL
+  COMPLETE
+  DENIED
+  FAILED
+}
+
+model KnowledgeBase {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdById    String?  @map("created_by_id") @db.Uuid
+  name           String
+  description    String   @default("")
+  chunkSize      Int      @default(1500) @map("chunk_size")
+  chunkOverlap   Int      @default(200) @map("chunk_overlap")
+  embeddingModel String   @map("embedding_model")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  documents    KnowledgeDocument[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@map("knowledge_bases")
+}
+
+/// Keeps the extracted text, so it can be indexed again without a new upload. `revision` goes up each time.
+model KnowledgeDocument {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String         @map("organization_id") @db.Uuid
+  knowledgeBaseId String         @map("knowledge_base_id") @db.Uuid
+  createdById     String?        @map("created_by_id") @db.Uuid
+  source          DocumentSource
+  visibility      Visibility     @default(WORKSPACE)
+  name            String
+  url             String?
+  mimeType        String         @map("mime_type")
+  size            Int            @default(0)
+  text            String?
+  truncated       Boolean        @default(false)
+  status          DocumentStatus @default(QUEUED)
+  errorCode       String?        @map("error_code")
+  revision        Int            @default(1)
+  chunkCount      Int            @default(0) @map("chunk_count")
+  millicredits    BigInt         @default(0)
+  indexedAt       DateTime?      @map("indexed_at") @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  knowledgeBase KnowledgeBase    @relation(fields: [knowledgeBaseId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  chunks        KnowledgeChunk[]
+
+  @@unique([id, organizationId])
+  @@index([knowledgeBaseId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@map("knowledge_documents")
+}
+
+/// A searchable passage. Vectors of one knowledge base always come from the same embedding model.
+model KnowledgeChunk {
+  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String                  @map("organization_id") @db.Uuid
+  knowledgeBaseId String                  @map("knowledge_base_id") @db.Uuid
+  documentId      String                  @map("document_id") @db.Uuid
+  position        Int
+  location        String?
+  content         String
+  embedding       Unsupported("vector")
+  words           Unsupported("tsvector")
+
+  document KnowledgeDocument @relation(fields: [documentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([documentId, position])
+  @@index([knowledgeBaseId])
+  @@map("knowledge_chunks")
+}
+
+/// `version` is the number of the version in use.
+model Agent {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  createdById    String?    @map("created_by_id") @db.Uuid
+  name           String
+  description    String     @default("")
+  avatar         String
+  visibility     Visibility @default(PRIVATE)
+  version        Int        @default(1)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  versions     AgentVersion[]
+  executions   AgentExecution[]
+  memories     AgentMemory[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@map("agents")
+}
+
+/// Append-only. Restoring an old version writes a new one.
+model AgentVersion {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  agentId        String   @map("agent_id") @db.Uuid
+  number         Int
+  config         Json
+  createdByName  String   @map("created_by_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  agent Agent @relation(fields: [agentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([agentId, number])
+  @@map("agent_versions")
+}
+
+/// Private to the person who ran it. `state` holds the model conversation while a run is unfinished.
+model AgentExecution {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  agentId        String    @map("agent_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  threadId       String    @map("thread_id") @db.Uuid
+  parentId       String?   @map("parent_id") @db.Uuid
+  version        Int
+  modelName      String    @map("model_name")
+  input          String
+  output         String    @default("")
+  sources        Json      @default("[]")
+  state          Json?
+  status         RunStatus @default(RUNNING)
+  errorCode      String?   @map("error_code")
+  inputTokens    Int       @default(0) @map("input_tokens")
+  outputTokens   Int       @default(0) @map("output_tokens")
+  millicredits   BigInt    @default(0)
+  durationMs     Int       @default(0) @map("duration_ms")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agent Agent                @relation(fields: [agentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  steps AgentExecutionStep[]
+
+  @@unique([id, organizationId])
+  @@index([agentId, userId, createdAt(sort: Desc)])
+  @@index([threadId, createdAt])
+  @@index([status, updatedAt])
+  @@map("agent_executions")
+}
+
+/// One tool call: what the agent asked for and what came back.
+model AgentExecutionStep {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  executionId    String     @map("execution_id") @db.Uuid
+  position       Int
+  tool           String
+  input          Json
+  output         String?
+  status         StepStatus @default(RUNNING)
+  durationMs     Int        @default(0) @map("duration_ms")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  execution AgentExecution @relation(fields: [executionId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([executionId, position])
+  @@map("agent_execution_steps")
+}
+
+/// What an agent remembers about one person.
+model AgentMemory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  agentId        String   @map("agent_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  agent Agent @relation(fields: [agentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([agentId, userId])
+  @@map("agent_memories")
 }

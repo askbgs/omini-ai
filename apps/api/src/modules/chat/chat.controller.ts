@@ -3,13 +3,13 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiHeader, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
   conversationListSchema, createConversationSchema, exportSchema, MAX_FILE_BYTES, organizationSchema, regenerateSchema, sendMessageSchema, shareSchema, tokenSchema, updateConversationSchema,
-  type ChatStreamEvent,
 } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { Ctx, OptionalUser, RateLimit, RequirePermission, type OrgContext, type RequestContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
+import { stream } from '../../common/sse.js';
 import { ChatService } from './chat.service.js';
 import { GenerationService } from './generation.service.js';
 
@@ -154,16 +154,4 @@ export class SharedChatController {
   open(@Ctx() ctx: RequestContext, @Body(new ZodPipe(tokenSchema)) { token }: { token: string }) {
     return this.chat.shared(ctx, token);
   }
-}
-
-async function stream(res: Response, reply: { event: ChatStreamEvent; run: (emit: (e: ChatStreamEvent) => void) => Promise<void> }) {
-  // no-transform and x-accel-buffering stop proxies from collecting the stream into one lump.
-  res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
-  const write = (chunk: string) => { if (!res.destroyed && !res.writableEnded) res.write(chunk); };
-  const emit = (e: ChatStreamEvent) => write(`data: ${JSON.stringify(e)}\n\n`);
-  const keepAlive = setInterval(() => write(': waiting\n\n'), 15_000);
-  emit(reply.event);
-  await reply.run(emit);
-  clearInterval(keepAlive);
-  if (!res.destroyed) res.end();
 }

@@ -6,7 +6,8 @@ export type AuditAction =
   | 'user.registered' | 'user.logged_in' | 'user.login_failed' | 'user.email_verified' | 'user.password_reset' | 'user.password_changed' | 'user.session_revoked'
   | 'org.created' | 'org.updated' | 'member.invited' | 'member.invite_revoked' | 'member.joined' | 'member.role_changed' | 'member.removed' | 'member.left'
   | 'credits.granted' | 'admin.ai_key_saved' | 'admin.ai_key_removed' | 'admin.ai_settings_changed' | 'admin.ai_model_changed' | 'admin.email_saved' | 'admin.email_removed'
-  | 'chat.shared' | 'chat.unshared';
+  | 'knowledge.created' | 'knowledge.removed' | 'knowledge.document_removed' | 'agent.created' | 'agent.updated' | 'agent.removed' | 'agent.email_sent' | 'agent.api_called'
+  | 'admin.embedding_changed' | 'chat.shared' | 'chat.unshared';
 
 @Injectable()
 export class AuditService {

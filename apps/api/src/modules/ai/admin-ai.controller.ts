@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { createProvider, credentialContext, encryptSecret, syncModels } from '@omniai/ai';
-import { adminModelsSchema, aiSettingsInputSchema, providerKeySchema, updateModelSchema, type AdminAiOverview, type AdminModelItem } from '@omniai/shared';
+import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, getEmbeddingSettings, syncModels } from '@omniai/ai';
+import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, updateModelSchema, type AdminAiOverview, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
 import { aiConfig, type Env } from '@omniai/shared/server';
 import type { z } from 'zod';
 import { Ctx, PlatformAdmin, RateLimit, type AuthedContext } from '../../common/context.js';
@@ -29,8 +29,8 @@ export class AdminAiController {
   @Get()
   async overview(): Promise<AdminAiOverview> {
     const since = new Date(Date.now() - 86_400_000);
-    const [row, settings, [health], unpaid] = await Promise.all([
-      this.row(), this.ai.settings(),
+    const [row, settings, embedding, [health], unpaid] = await Promise.all([
+      this.row(), this.ai.settings(), getEmbeddingSettings(this.db.system),
       this.db.system.$queryRaw<{ requests: number; failed: number; median: number | null; cost: number; credits: number }[]>`
         SELECT count(*)::int AS requests, (count(*) FILTER (WHERE status = 'FAILED'))::int AS failed,
           (percentile_cont(0.5) WITHIN GROUP (ORDER BY first_token_ms))::float8 AS median,
@@ -49,7 +49,7 @@ export class AdminAiController {
         name: row.name, keySource: row.credential ? 'saved' : this.env.OPENROUTER_API_KEY ? 'environment' : null, keyHint: row.credential?.hint ?? null,
         encryptionReady: !!this.env.AI_ENCRYPTION_KEY, lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null, lastError: row.lastError,
       },
-      settings,
+      settings, embedding,
       balanceLow: unpaid[0] ? { models: unpaid.map((m) => m.name), at: unpaid[0].at.toISOString() } : null,
       health: { requests: health!.requests, failed: health!.failed, medianFirstTokenMs: health!.median && Math.round(health!.median), costUsd: health!.cost, creditsCharged: health!.credits },
     };
@@ -127,6 +127,28 @@ export class AdminAiController {
         await tx.aiModel.update({ where: { id }, data: { isEnabled: body.isEnabled, ...(!body.isEnabled && { isDefault: false }) } });
       }
       await this.audit.record(tx, ctx, 'admin.ai_model_changed', null, { model: model.externalId, change: JSON.stringify(body) });
+    });
+  }
+
+  @Get('embedding-models')
+  async embeddingModels(): Promise<EmbeddingModelItem[]> {
+    return (await (await this.ai.provider()).listEmbeddingModels()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Used by new knowledge bases. Existing ones keep their model until they are indexed again. */
+  @Put('embedding')
+  @HttpCode(204)
+  @RateLimit(20, 900)
+  @DocBody(embeddingModelSchema)
+  async saveEmbedding(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(embeddingModelSchema)) { model }: z.output<typeof embeddingModelSchema>) {
+    const [provider, settings] = await Promise.all([this.ai.provider(), this.ai.settings()]);
+    const found = (await provider.listEmbeddingModels()).find((m) => m.externalId === model);
+    if (!found) throw new AppError(409, 'MODEL_UNAVAILABLE');
+    await provider.embed(model, ['test'], { allowDataCollection: settings.allowDataCollection }); // fails here, not on the first upload
+    const value = { model, usdPerMillion: found.usdPerMillion };
+    await this.db.system.$transaction(async (tx) => {
+      await tx.systemSetting.upsert({ where: { key: EMBEDDING_SETTING }, create: { key: EMBEDDING_SETTING, value }, update: { value } });
+      await this.audit.record(tx, ctx, 'admin.embedding_changed', null, { model });
     });
   }
 

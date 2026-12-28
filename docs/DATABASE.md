@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 16 or newer. `packages/database/prisma/schema.prisma` describes the tables; `prisma/migrations` creates them.
+PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third migration creates. `packages/database/prisma/schema.prisma` describes the tables; `prisma/migrations` creates them.
 
 | Area | Tables |
 |---|---|
@@ -9,6 +9,8 @@ PostgreSQL 16 or newer. `packages/database/prisma/schema.prisma` describes the t
 | Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions |
 | AI | model_providers, provider_credentials, ai_models, usage_records |
 | Chat | conversations, conversation_folders, conversation_messages, conversation_attachments, conversation_shares |
+| Knowledge | knowledge_bases, knowledge_documents, knowledge_chunks |
+| Agents | agents, agent_versions, agent_executions, agent_execution_steps, agent_memories |
 | System | notifications, audit_logs, system_settings |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.
@@ -25,6 +27,16 @@ author; a test checks every chat route. Connections run in UTC whatever the serv
 
 Documents attached to a chat are stored as extracted text only. Images are stored in the database, up to 8 MB each, until object
 storage arrives in phase 4.
+
+## Knowledge
+
+A document keeps its extracted text, so it can be indexed again without a new upload; original files are not kept. Every knowledge base
+remembers the embedding model its vectors came from. Vectors have no fixed length in the schema, because models differ.
+
+Search compares vectors exactly, within the chosen knowledge bases. That is fast up to roughly 100,000 passages per base. An approximate
+index would filter by workspace only after searching and could miss results, so add one only when a base outgrows this, and measure it.
+
+Words for exact matching are split in the application, not by PostgreSQL, whose parser breaks Tamil and Sinhala words at vowel signs.
 
 ## Credit rules
 

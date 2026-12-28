@@ -4,6 +4,9 @@ import { AccessGuard } from './common/access.guard.js';
 import { ErrorFilter } from './common/http.js';
 import { InfraModule } from './common/infra.module.js';
 import { RateLimiter } from './common/rate-limiter.js';
+import { AgentRunner } from './modules/agents/agent-runner.js';
+import { AgentExecutionsController, AgentsController } from './modules/agents/agents.controller.js';
+import { AgentsService } from './modules/agents/agents.service.js';
 import { AdminAiController } from './modules/ai/admin-ai.controller.js';
 import { AiController } from './modules/ai/ai.controller.js';
 import { AiService } from './modules/ai/ai.service.js';
@@ -18,6 +21,8 @@ import { BillingController } from './modules/credits/billing.controller.js';
 import { CreditsService } from '@omniai/database';
 import { DashboardController } from './modules/dashboard/dashboard.controller.js';
 import { HealthController } from './modules/health/health.controller.js';
+import { KnowledgeController } from './modules/knowledge/knowledge.controller.js';
+import { KnowledgeService } from './modules/knowledge/knowledge.service.js';
 import { AdminEmailController } from './modules/mail/admin-email.controller.js';
 import { MailService } from './modules/mail/mail.service.js';
 import { NotificationsController } from './modules/notifications/notifications.controller.js';
@@ -43,5 +48,11 @@ export class AiModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [ChatController, SharedChatController], providers: [ChatService, GenerationService] })
 export class ChatModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule] })
+@Module({ imports: [CoreModule, AiModule], controllers: [KnowledgeController], providers: [KnowledgeService], exports: [KnowledgeService] })
+export class KnowledgeModule {}
+
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner] })
+export class AgentsModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule] })
 export class AppModule {}

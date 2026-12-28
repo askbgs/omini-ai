@@ -5,6 +5,8 @@ import { z } from 'zod';
 export * from './emails.js';
 export * from './mailer.js';
 export * from './queues.js';
+export * from './safe-fetch.js';
+export * from './web-page.js';
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 export const randomToken = () => randomBytes(32).toString('base64url');
@@ -28,6 +30,8 @@ const envSchema = z
     AI_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64 (openssl rand -base64 32)').optional(),
     OPENROUTER_API_KEY: z.string().optional(),
     OPENROUTER_BASE_URL: z.url().optional(),
+    /** Tests only: comma-separated host:port pairs that agents and knowledge bases may read although they are private. */
+    PRIVATE_FETCH_HOSTS: z.string().default('').transform((v) => v.split(',').filter(Boolean)),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })
   .superRefine((env, ctx) => {
@@ -37,6 +41,7 @@ const envSchema = z
       if (!env.EMAIL_FROM) fail('EMAIL_FROM', 'required when EMAIL_TRANSPORT=resend');
     }
     if (env.NODE_ENV === 'production') {
+      if (env.PRIVATE_FETCH_HOSTS.length) fail('PRIVATE_FETCH_HOSTS', 'is for tests only');
       if (env.EMAIL_TRANSPORT === 'file') fail('EMAIL_TRANSPORT', 'file writes sign-in links to disk and is for development only');
       if (!env.APP_URL.startsWith('https://') && !env.APP_URL.startsWith('http://localhost')) fail('APP_URL', 'must use https in production');
     }

@@ -62,6 +62,41 @@ export function Field({ label, error, hint, trailing, className, ...props }: Fie
   );
 }
 
+type AreaProps = Omit<ComponentProps<'textarea'>, 'ref'> & { label: string; error?: string; hint?: string; ref?: React.Ref<HTMLTextAreaElement> };
+export function TextArea({ label, error, hint, className, ...props }: AreaProps) {
+  const t = useTranslations('validation');
+  const id = useId();
+  const message = error && (t.has(error as 'invalid') ? t(error as 'invalid') : t('invalid'));
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <textarea id={id} className={cn(controlStyles, 'leading-relaxed [field-sizing:content]', className)} aria-invalid={!!error} aria-describedby={message || hint ? `${id}-note` : undefined} {...props} />
+      {(message || hint) && <p id={`${id}-note`} className={cn('text-sm', message ? 'text-bad' : 'text-muted')}>{message || hint}</p>}
+    </div>
+  );
+}
+
+export function SelectField({ label, hint, className, children, ...props }: ComponentProps<'select'> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <select id={id} className={cn(controlStyles, className)} aria-describedby={hint ? `${id}-note` : undefined} {...props}>{children}</select>
+      {hint && <p id={`${id}-note`} className="text-sm text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+/** A tick box with a title and an explanation, as one large target. */
+export function CheckRow({ title, body, className, ...props }: ComponentProps<'input'> & { title: string; body?: ReactNode }) {
+  return (
+    <label className={cn('flex cursor-pointer items-start gap-3 rounded-2xl p-3 text-sm hover:bg-raised has-disabled:cursor-default has-disabled:opacity-60', className)}>
+      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-fill" {...props} />
+      <span className="min-w-0"><span className="block font-medium [overflow-wrap:anywhere]">{title}</span>{body && <span className="block text-muted">{body}</span>}</span>
+    </label>
+  );
+}
+
 export function Card({ title, action, className, children, ...props }: ComponentProps<'section'> & { title?: string; action?: ReactNode }) {
   return (
     <section className={cn('rounded-3xl bg-panel p-5 sm:p-7', className)} {...props}>
@@ -74,6 +109,10 @@ export function Card({ title, action, className, children, ...props }: Component
       {children}
     </section>
   );
+}
+
+export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  return <div className="max-w-xl py-6"><h2 className="text-2xl font-bold tracking-tight">{title}</h2><p className="mt-2 text-muted">{body}</p>{action && <div className="mt-6">{action}</div>}</div>;
 }
 
 export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('animate-pulse rounded-lg bg-raised', className)} />;

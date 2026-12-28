@@ -1,9 +1,9 @@
 'use client';
-import { aiSettingsInputSchema, providerKeySchema, type AdminAiOverview, type AdminModelItem, type AiSettingsInput } from '@omniai/shared';
+import { aiSettingsInputSchema, providerKeySchema, type AdminAiOverview, type AdminModelItem, type AiSettingsInput, type EmbeddingModelItem } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useDeferredValue, useState } from 'react';
-import { Button, Card, ConfirmDialog, controlStyles, ErrorNote, Field, PageTitle, Skeleton, useErrorText } from '@/components/ui';
+import { Button, Card, ConfirmDialog, controlStyles, ErrorNote, Field, PageTitle, SelectField, Skeleton, useErrorText } from '@/components/ui';
 import { AdminTabs } from './tabs';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -99,6 +99,27 @@ function Pricing({ settings }: { settings: AiSettingsInput }) {
   );
 }
 
+function SearchModel({ current }: { current: AdminAiOverview['embedding'] }) {
+  const t = useTranslations();
+  const toast = useToast();
+  const reload = useReload();
+  const { data, error } = useQuery({ queryKey: [...KEY, 'embedding-models'], queryFn: () => api<EmbeddingModelItem[]>('/admin/ai/embedding-models'), retry: false });
+  const [model, setModel] = useState(current.model);
+  const save = useMutation({ mutationFn: () => api('/admin/ai/embedding', { method: 'PUT', body: { model } }), onSuccess: async () => { toast(t('common.saved')); await reload(); } });
+  const options = data?.some((m) => m.externalId === current.model) === false ? [{ externalId: current.model, name: current.model, usdPerMillion: current.usdPerMillion }, ...data] : (data ?? [{ externalId: current.model, name: current.model, usdPerMillion: current.usdPerMillion }]);
+  return (
+    <Card title={t('admin.searchModel')}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        {(save.error ?? error) && <ErrorNote error={save.error ?? error} />}
+        <SelectField label={t('admin.searchModelLabel')} hint={t('admin.searchModelHint')} value={model} onChange={(e) => setModel(e.target.value)}>
+          {options.map((m) => <option key={m.externalId} value={m.externalId}>{m.name} (${Number(m.usdPerMillion.toFixed(4))})</option>)}
+        </SelectField>
+        <Button type="submit" busy={save.isPending} disabled={model === current.model}>{t('admin.searchModelSave')}</Button>
+      </form>
+    </Card>
+  );
+}
+
 function Models() {
   const t = useTranslations();
   const toast = useToast();
@@ -174,6 +195,7 @@ export function AiAdmin() {
           <div className="lg:col-span-2"><ProviderCard provider={data.provider} /></div>
           <Health health={data.health} />
           <div className="lg:col-span-3"><Pricing settings={data.settings} /></div>
+          <div className="lg:col-span-3"><SearchModel key={data.embedding.model} current={data.embedding} /></div>
           <div className="lg:col-span-3"><Models /></div>
         </div>
       )}

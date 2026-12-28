@@ -5,11 +5,12 @@
 import { createServer } from 'node:http';
 import { AiError, resolveProvider, syncModels } from '@omniai/ai';
 import { createPrisma } from '@omniai/database';
-import { aiConfig, EMAIL_SETTING, loadEnv, QUEUES, readEmailSettings, type EmailJob, type Env } from '@omniai/shared/server';
+import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettings, type EmailJob, type Env, type KnowledgeJob } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { deliverEmail } from './email.js';
+import { indexDocument } from './knowledge.js';
 import { runMaintenance } from './maintenance.js';
 
 let env: Env;
@@ -27,6 +28,7 @@ connection.on('error', (error: Error) => logger.error({ err: error.message }, 'r
 
 const deadLetter = new Queue(QUEUES.deadLetter, { connection });
 const maintenance = new Queue(QUEUES.maintenance, { connection });
+const knowledge = new Queue<KnowledgeJob>(QUEUES.knowledge, { connection, defaultJobOptions: JOB_DEFAULTS });
 await maintenance.upsertJobScheduler('hourly', { every: 3_600_000 }, { name: 'cleanup', opts: { removeOnComplete: true, removeOnFail: 20 } });
 // Keeps prices current: charges are based on them when the provider reports no cost.
 await maintenance.upsertJobScheduler('models', { every: 6 * 3_600_000 }, { name: 'sync-models', opts: { removeOnComplete: true, removeOnFail: 20 } });
@@ -46,7 +48,11 @@ const workers = [
     const row = await prisma.systemSetting.findUnique({ where: { key: EMAIL_SETTING } });
     await deliverEmail(env, readEmailSettings(row?.value), job.data, job.id!);
   }, { connection, concurrency: env.WORKER_CONCURRENCY }),
-  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : await runMaintenance(prisma), `${job.name} done`), { connection }),
+  new Worker<KnowledgeJob>(QUEUES.knowledge, async (job) => {
+    const result = await indexDocument(prisma, env, job.data, { number: job.attemptsMade, last: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
+    logger['failed' in result ? 'warn' : 'info']({ documentId: job.data.documentId, requestId: job.data.requestId, ...result }, 'document processed');
+  }, { connection, concurrency: Math.max(1, Math.ceil(env.WORKER_CONCURRENCY / 2)), lockDuration: 120_000 }),
+  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
 ];
 
 const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;
@@ -75,7 +81,7 @@ logger.info({ transport: env.EMAIL_TRANSPORT }, 'worker ready');
 
 async function stop() {
   await Promise.allSettled(workers.map((w) => w.close())); // lets running jobs finish
-  await Promise.allSettled([deadLetter.close(), maintenance.close()]);
+  await Promise.allSettled([deadLetter.close(), maintenance.close(), knowledge.close()]);
   await Promise.allSettled([prisma.$disconnect(), connection.quit()]);
   health.close();
   process.exit(0);

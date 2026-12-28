@@ -28,10 +28,20 @@
 - [ ] First run with a real OpenRouter key (everything so far used a stand-in server)
 - [ ] Direct connections to OpenAI, Anthropic and Gemini (optional: OpenRouter already offers their models)
 
+## Phase 3: knowledge and agents ✅ (28 December 2026)
+
+- [x] Knowledge bases: PDF, Word, Excel, CSV, text, Markdown and single web pages; status, errors, read again, delete
+- [x] Hybrid search with scores and sources, in English, Tamil and Sinhala; filters by document and kind (API)
+- [x] Private documents, workspace isolation in the database
+- [x] Agent builder: templates, model, language, style, documents, tools, limits, sharing, copies, versions
+- [x] Tools: knowledge, web search, web pages, calculator, memory, email to members, API calls, other agents
+- [x] Approval of sensitive actions; limits on steps, time and credits; history of every step
+- [ ] First run with real models. OpenRouter's web search tool is in beta and was only tested against a stand-in
+- [ ] Follow links and read whole websites; structured (JSON) answers; tools for databases, calendar and workflows
+
 ## Later
 
-- [ ] Phase 3 (next): knowledge base (pgvector), agents, tools, approvals
-- [ ] Phase 4: image and video studios, media library, R2 storage
+- [ ] Phase 4 (next): image and video studios, media library, R2 storage
 - [ ] Phase 5: WhatsApp Cloud API, limited to business-purpose agents
 - [ ] Phase 6: workflow editor and engine, integrations. **Decide the n8n licence question first**
 - [ ] Phase 7: personal assistant

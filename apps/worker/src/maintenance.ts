@@ -1,8 +1,10 @@
-import { CreditsService, withTenant, type PrismaClient } from '@omniai/database';
+import { CreditsService, Prisma, withTenant, type PrismaClient } from '@omniai/database';
+import type { KnowledgeJob } from '@omniai/shared/server';
+import type { Queue } from 'bullmq';
 
 const DAY = 86_400_000;
 
-export async function runMaintenance(prisma: PrismaClient, now = new Date()) {
+export async function runMaintenance(prisma: PrismaClient, knowledge?: Pick<Queue<KnowledgeJob>, 'add'>, now = new Date()) {
   const sessions = await prisma.session.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: new Date(now.getTime() - 30 * DAY) } }] } });
   const tokens = await prisma.verificationToken.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - DAY) } } });
 
@@ -15,10 +17,23 @@ export async function runMaintenance(prisma: PrismaClient, now = new Date()) {
     where: { status: 'STREAMING', updatedAt: { lt: new Date(now.getTime() - 10 * 60_000) } }, data: { status: 'FAILED', errorCode: 'AI_UNAVAILABLE' },
   });
 
+  // Agent runs whose process died, and approvals nobody answered for a week.
+  const runs = await prisma.agentExecution.updateMany({
+    where: { status: 'RUNNING', updatedAt: { lt: new Date(now.getTime() - 20 * 60_000) } }, data: { status: 'FAILED', errorCode: 'INTERNAL', state: Prisma.DbNull },
+  });
+  const expired = { status: 'WAITING_APPROVAL' as const, updatedAt: { lt: new Date(now.getTime() - 7 * DAY) } };
+  await prisma.agentExecutionStep.updateMany({ where: { status: 'WAITING_APPROVAL', execution: expired }, data: { status: 'DENIED' } });
+  await prisma.agentExecution.updateMany({ where: expired, data: { status: 'STOPPED', state: Prisma.DbNull } });
+  // Documents whose job was lost, for example because Redis was down when they were uploaded.
+  const lost = await prisma.knowledgeDocument.findMany({
+    where: { status: { in: ['QUEUED', 'PROCESSING'] }, updatedAt: { lt: new Date(now.getTime() - 30 * 60_000) } }, take: 200, select: { id: true, organizationId: true, revision: true },
+  });
+  for (const d of lost) await knowledge?.add('index', { documentId: d.id, organizationId: d.organizationId, revision: d.revision, requestId: 'maintenance' }, { jobId: `${d.id}-${d.revision}` });
+
   // Holds whose job died without settling: give the credits back.
   const credits = new CreditsService();
   const stale = await prisma.creditReservation.findMany({ where: { status: 'HELD', expiresAt: { lt: now } }, take: 500, select: { id: true, organizationId: true } });
   for (const hold of stale) await withTenant(prisma, hold.organizationId, (tx) => credits.release(tx, hold.organizationId, hold.id));
 
-  return { sessions: sessions.count, tokens: tokens.count, reservations: stale.length, uploads: uploads.count, replies: replies.count };
+  return { sessions: sessions.count, tokens: tokens.count, reservations: stale.length, uploads: uploads.count, replies: replies.count, runs: runs.count, documents: lost.length };
 }

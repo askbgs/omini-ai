@@ -1,7 +1,7 @@
 'use client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useForm, type DefaultValues, type FieldValues, type Path } from 'react-hook-form';
+import { get, useForm, type DefaultValues, type FieldValues, type Path } from 'react-hook-form';
 import type { z } from 'zod';
 import { ApiError } from './api';
 
@@ -19,7 +19,7 @@ export function useApiForm<I extends FieldValues, R = void>(options: {
     onError: (error) => {
       if (!(error instanceof ApiError) || !Array.isArray(error.details)) return;
       for (const d of error.details as { field: string; message: string }[]) {
-        if (d.field in form.getValues()) form.setError(d.field as Path<I>, { message: d.message });
+        if (get(form.getValues(), d.field) !== undefined) form.setError(d.field as Path<I>, { message: d.message });
       }
     },
   });
@@ -28,12 +28,12 @@ export function useApiForm<I extends FieldValues, R = void>(options: {
     const { ref, ...rest } = form.register(name);
     return {
       ...rest,
-      ref: (el: HTMLInputElement | null) => {
-        const typed = el && el.type !== 'checkbox' ? el.value : '';
+      ref: (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null) => {
+        const typed = el && el.type !== 'checkbox' && el.type !== 'select-one' ? el.value : '';
         ref(el);
         if (el && typed && el.value !== typed) form.setValue(name, typed as never);
       },
-      error: form.formState.errors[name]?.message as string | undefined,
+      error: (get(form.formState.errors, name) as { message?: string } | undefined)?.message,
     };
   };
   return {

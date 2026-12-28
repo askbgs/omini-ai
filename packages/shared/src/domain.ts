@@ -7,6 +7,7 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const PERMISSIONS = [
   'org.read', 'org.update', 'members.read', 'members.invite', 'members.manage', 'billing.read', 'billing.manage', 'audit.read', 'chat.use',
+  'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -19,6 +20,8 @@ export const ERROR_CODES = [
   'AI_NOT_CONFIGURED', 'AI_UNAVAILABLE', 'AI_BALANCE_LOW', 'AI_BUSY', 'AI_REJECTED', 'MODEL_UNAVAILABLE', 'MODEL_NO_IMAGES', 'CONTEXT_TOO_LONG', 'GENERATION_RUNNING',
   'FILE_TOO_LARGE', 'FILE_UNSUPPORTED', 'FILE_UNREADABLE', 'ENCRYPTION_NOT_CONFIGURED',
   'EMAIL_KEY_INVALID', 'EMAIL_DOMAIN_UNVERIFIED', 'EMAIL_TEST_ONLY', 'EMAIL_REJECTED', 'EMAIL_UNREACHABLE',
+  'PAGE_BLOCKED', 'PAGE_UNREACHABLE', 'PAGE_UNSUPPORTED', 'PAGE_TOO_LARGE', 'LIMIT_REACHED',
+  'MODEL_NO_TOOLS', 'AGENT_BUSY', 'AGENT_COST_LIMIT', 'AGENT_TIMEOUT', 'APPROVAL_CLOSED',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -57,7 +60,7 @@ export const MAX_FILES_PER_MESSAGE = 5;
 export const FILE_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv', 'txt', 'md', 'json', 'png', 'jpg', 'jpeg', 'webp', 'gif'] as const;
 
 export interface ChatModel {
-  id: string; name: string; maker: string; contextWindow: number; vision: boolean; reasoning: boolean; isDefault: boolean;
+  id: string; name: string; maker: string; contextWindow: number; vision: boolean; tools: boolean; reasoning: boolean; isDefault: boolean;
   /** Credits per million tokens, margin included. */
   inputCredits: number; outputCredits: number;
 }
@@ -85,10 +88,64 @@ export type ChatStreamEvent =
 
 export interface UsageByModel { model: string; requests: number; inputTokens: number; outputTokens: number; credits: number }
 
+// --- Knowledge ---
+export const VISIBILITIES = ['PRIVATE', 'WORKSPACE'] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+export type DocumentStatus = 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED';
+export type DocumentSource = 'FILE' | 'WEBSITE';
+export const DOCUMENT_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv', 'txt', 'md'] as const;
+export const MAX_KNOWLEDGE_BASES = 50;
+export const MAX_DOCUMENTS = 300;
+
+export interface KnowledgeBaseItem { id: string; name: string; description: string; documents: number; ready: number; mine: boolean; canManage: boolean; updatedAt: string }
+export interface KnowledgeBaseDetail extends KnowledgeBaseItem { chunkSize: number; chunkOverlap: number; embeddingModel: string; /** The platform now uses another model; indexing everything again switches to it. */ outdated: boolean }
+export interface DocumentItem {
+  id: string; name: string; source: DocumentSource; url: string | null; size: number; status: DocumentStatus; errorCode: ErrorCode | null; truncated: boolean;
+  visibility: Visibility; chunks: number; credits: number; canManage: boolean; createdAt: string;
+}
+export interface PassageItem { documentId: string; documentName: string; url: string | null; location: string | null; content: string; similarity: number; wordMatch: boolean }
+
+// --- Agents ---
+export const AGENT_AVATARS = ['bot', 'headset', 'book', 'search', 'chart', 'pen', 'store', 'graduation', 'heart', 'compass', 'wrench', 'languages'] as const;
+export type AgentAvatar = (typeof AGENT_AVATARS)[number];
+/** Tools a person can switch on. Knowledge search and asking other agents switch on when one is chosen. */
+export const AGENT_TOOLS = ['web_search', 'web_page', 'calculator', 'memory', 'email', 'api'] as const;
+export type AgentTool = (typeof AGENT_TOOLS)[number];
+export type StepTool = AgentTool | 'knowledge' | 'delegate' | 'unknown';
+export type RunStatus = 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETE' | 'STOPPED' | 'FAILED';
+export type StepStatus = 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETE' | 'DENIED' | 'FAILED';
+
+export interface AgentConfig {
+  instructions: string; modelId: string; temperature: number | null; language: 'auto' | Locale;
+  knowledgeBaseIds: string[]; tools: AgentTool[]; apiHosts: string[]; delegateIds: string[];
+  approveAll: boolean; maxSteps: number; timeoutSec: number; maxCredits: number;
+}
+export interface AgentItem { id: string; name: string; description: string; avatar: AgentAvatar; visibility: Visibility; version: number; mine: boolean; canManage: boolean; creator: string | null; updatedAt: string }
+export interface AgentDetail extends AgentItem { config: AgentConfig; /** Set when the chosen model can no longer be used. */ modelProblem: 'MODEL_UNAVAILABLE' | 'MODEL_NO_TOOLS' | null }
+export interface AgentVersionItem { number: number; createdBy: string; createdAt: string; config: AgentConfig }
+export interface RunSource { n: number; title: string; url: string | null; documentId: string | null; location: string | null; similarity: number | null; excerpt: string }
+export interface RunStep { id: string; tool: StepTool; input: Record<string, unknown>; output: string | null; status: StepStatus; durationMs: number }
+export interface RunItem {
+  id: string; threadId: string; version: number; modelName: string; input: string; output: string; sources: RunSource[]; steps: RunStep[];
+  status: RunStatus; errorCode: ErrorCode | null; credits: number; inputTokens: number; outputTokens: number; durationMs: number; createdAt: string;
+}
+export interface ThreadItem { id: string; title: string; runs: number; credits: number; lastRunAt: string; status: RunStatus }
+export interface MemoryItem { id: string; content: string; createdAt: string }
+
+/** Server-sent events while an agent works. */
+export type AgentRunEvent =
+  | { type: 'start'; run: RunItem }
+  | { type: 'thinking' }
+  | { type: 'text'; text: string }
+  /** A tool call began, ended or needs approval. Text streamed before it was a remark, not the answer. */
+  | { type: 'step'; step: RunStep }
+  | { type: 'end'; run: RunItem };
+
 // --- Platform administration ---
 export interface AdminAiOverview {
   provider: { name: string; keySource: 'saved' | 'environment' | null; keyHint: string | null; encryptionReady: boolean; lastSyncedAt: string | null; lastError: string | null };
   settings: AiSettingsInput;
+  embedding: { model: string; usdPerMillion: number };
   /** Models OpenRouter refused in the last day for lack of money, and that have not answered since. */
   balanceLow: { models: string[]; at: string } | null;
   health: { requests: number; failed: number; medianFirstTokenMs: number | null; costUsd: number; creditsCharged: number };
@@ -102,6 +159,7 @@ export interface AdminEmailOverview {
   testOnly: boolean;
   encryptionReady: boolean;
 }
+export interface EmbeddingModelItem { externalId: string; name: string; usdPerMillion: number; maxTokens: number }
 export interface AdminModelItem {
   id: string; externalId: string; name: string; contextWindow: number; inputUsdPerMillion: number; outputUsdPerMillion: number;
   vision: boolean; tools: boolean; reasoning: boolean; isEnabled: boolean; isDefault: boolean; removed: boolean;

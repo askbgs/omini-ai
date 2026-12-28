@@ -211,7 +211,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const { me, can } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
-  const fullHeight = usePathname().startsWith('/chat');
+  const path = usePathname();
+  // Conversations scroll inside the page, with the text box always in view.
+  const fullHeight = path.startsWith('/chat') || /^\/agents\/[0-9a-f-]{36}$/.test(path);
   const refreshed = useRef(false);
   useEffect(() => {
     if (!me.session.shouldRefresh || refreshed.current) return;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { readSse } from './sse.js';
-import { AiError, type AiProvider, type CatalogModel, type StreamEvent, type TextRequest, type Usage } from './types.js';
+import { AiError, type AiProvider, type CatalogModel, type ChatMessage, type EmbeddingModel, type StreamEvent, type TextRequest, type ToolCall, type Usage } from './types.js';
 
 export interface OpenRouterOptions { apiKey: string; baseUrl?: string; appUrl?: string; fetch?: typeof fetch }
 
@@ -24,10 +24,19 @@ const chunkSchema = z.object({
   id: z.string().nullish(),
   error: errorSchema.nullish(),
   choices: z.array(z.object({
-    delta: z.object({ content: z.string().nullish(), reasoning: z.string().nullish() }).nullish(),
+    delta: z.object({
+      content: z.string().nullish(), reasoning: z.string().nullish(),
+      reasoning_details: z.array(z.looseObject({ type: z.string().optional(), index: z.number().nullish() })).nullish(),
+      tool_calls: z.array(z.object({ index: z.number().default(0), id: z.string().nullish(), function: z.object({ name: z.string().nullish(), arguments: z.string().nullish() }).nullish() })).nullish(),
+      annotations: z.array(z.looseObject({ type: z.string(), url_citation: z.object({ url: z.string(), title: z.string().nullish(), content: z.string().nullish() }).nullish() })).nullish(),
+    }).nullish(),
     finish_reason: z.string().nullish(),
   })).nullish(),
   usage: usageSchema.nullish(),
+});
+const embeddingSchema = z.object({
+  data: z.array(z.object({ index: z.number(), embedding: z.array(z.number()).min(1) })),
+  usage: z.object({ prompt_tokens: z.number().catch(0), cost: z.number().nullish() }).nullish(),
 });
 const generationSchema = z.object({
   data: z.object({
@@ -73,6 +82,25 @@ export class OpenRouterProvider implements AiProvider {
     });
   }
 
+  async listEmbeddingModels(): Promise<EmbeddingModel[]> {
+    const body = z.object({ data: z.array(z.unknown()) }).parse(await this.json('/embeddings/models'));
+    return body.data.flatMap((raw): EmbeddingModel[] => {
+      const m = modelSchema.safeParse({ pricing: { prompt: '0', completion: '0' }, ...(raw as object) });
+      const usd = m.success ? Number(m.data.pricing.prompt) : NaN;
+      if (!m.success || !(usd >= 0) || !(m.data.architecture?.input_modalities ?? ['text']).includes('text')) return [];
+      return [{ externalId: m.data.id, name: m.data.name, usdPerMillion: usd * 1e6, maxTokens: m.data.context_length ?? 0 }];
+    });
+  }
+
+  async embed(model: string, texts: string[], options: { allowDataCollection: boolean }) {
+    const body = JSON.stringify({ model, input: texts, encoding_format: 'float', provider: { data_collection: options.allowDataCollection ? 'allow' : 'deny' } });
+    const parsed = embeddingSchema.safeParse(await (await this.request('/embeddings', { method: 'POST', body }, undefined, 60_000)).json());
+    if (!parsed.success) throw new AiError('AI_UNAVAILABLE', 'unexpected embedding response');
+    const vectors = [...parsed.data.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
+    if (vectors.length !== texts.length || vectors.some((v) => v.length !== vectors[0]!.length)) throw new AiError('AI_UNAVAILABLE', 'embedding response does not match the request');
+    return { vectors, usage: { inputTokens: parsed.data.usage?.prompt_tokens ?? 0, outputTokens: 0, costUsd: parsed.data.usage?.cost ?? null } };
+  }
+
   async *streamText(request: TextRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> {
     const response = await this.open(request, signal);
     const headerId = response.headers.get('x-generation-id');
@@ -82,6 +110,8 @@ export class OpenRouterProvider implements AiProvider {
     const idle = new AbortController();
     let timer = setTimeout(() => idle.abort(), IDLE_MS);
     const events = readSse(response.body!);
+    const calls = new Map<number, ToolCall>();
+    const reasoning: Record<string, unknown>[] = [];
     const stopped = new Promise<never>((_, reject) => {
       const fail = () => reject(signal.aborted ? signal.reason : new AiError('AI_UNAVAILABLE', 'provider stopped sending data'));
       for (const s of [signal, idle.signal]) s.aborted ? fail() : s.addEventListener('abort', fail, { once: true });
@@ -93,7 +123,11 @@ export class OpenRouterProvider implements AiProvider {
           if (signal.aborted || e instanceof AiError) throw e;
           throw new AiError('AI_UNAVAILABLE', `connection lost: ${(e as Error).message}`);
         });
-        if (next.done || next.value === '[DONE]') return;
+        if (next.done || next.value === '[DONE]') {
+          // Calls arrive in fragments, so they are handed over only when complete.
+          if (calls.size) yield { type: 'tool_calls', calls: [...calls.values()].filter((c) => c.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` })), reasoning };
+          return;
+        }
         clearTimeout(timer);
         timer = setTimeout(() => idle.abort(), IDLE_MS);
 
@@ -106,6 +140,12 @@ export class OpenRouterProvider implements AiProvider {
         // After a 200, errors arrive inside the stream.
         if (chunk.error) throw toError(Number(chunk.error.code) || 502, chunk.error.message ?? 'stream failed');
         const choice = chunk.choices?.[0];
+        for (const part of choice?.delta?.tool_calls ?? []) {
+          const call = calls.get(part.index) ?? { id: '', name: '', arguments: '' };
+          calls.set(part.index, { id: call.id || (part.id ?? ''), name: call.name || (part.function?.name ?? ''), arguments: call.arguments + (part.function?.arguments ?? '') });
+        }
+        for (const part of choice?.delta?.reasoning_details ?? []) mergeReasoning(reasoning, part);
+        for (const { url_citation: c } of choice?.delta?.annotations ?? []) if (c) yield { type: 'source', source: { url: c.url, title: c.title || c.url, excerpt: c.content ?? '' } };
         if (choice?.delta?.content) yield { type: 'text', text: choice.delta.content };
         else if (choice?.delta?.reasoning) yield { type: 'thinking' };
         if (chunk.usage) yield { type: 'usage', usage: { inputTokens: chunk.usage.prompt_tokens, outputTokens: chunk.usage.completion_tokens, costUsd: chunk.usage.cost ?? null } };
@@ -139,12 +179,16 @@ export class OpenRouterProvider implements AiProvider {
       max_tokens: request.maxOutputTokens,
       user: request.endUser,
       provider: { data_collection: request.allowDataCollection ? 'allow' : 'deny' },
-      messages: request.messages.map((m) => ({
-        role: m.role,
-        content: m.content.every((p) => p.type === 'text')
-          ? m.content.map((p) => (p as { text: string }).text).join('\n\n')
-          : m.content.map((p) => p.type === 'text' ? p : { type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${Buffer.from(p.data).toString('base64')}` } }),
-      })),
+      ...(request.temperature !== undefined && { temperature: request.temperature }),
+      ...((request.tools?.length || request.webSearch) && {
+        tools: [
+          ...(request.tools ?? []).map((t) => ({ type: 'function', function: t })),
+          // A named engine has a published price per search and works the same for every model.
+          ...(request.webSearch ? [{ type: 'openrouter:web_search', parameters: { engine: 'exa', max_results: request.webSearch.maxResults, max_total_results: request.webSearch.maxResults } }] : []),
+        ],
+        ...(request.toolChoice && { tool_choice: request.toolChoice }),
+      }),
+      messages: request.messages.map(toWire),
     });
     for (let attempt = 1; ; attempt++) {
       try {
@@ -190,6 +234,29 @@ export class OpenRouterProvider implements AiProvider {
     const parsed = z.object({ error: errorSchema }).safeParse(await response.json().catch(() => null));
     const retryAfter = Number(response.headers.get('retry-after'));
     throw toError(response.status, parsed.data?.error.message ?? `HTTP ${response.status}`, retryAfter > 0 ? retryAfter * 1000 : undefined);
+  }
+}
+
+function toWire(m: ChatMessage) {
+  const text = m.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n\n');
+  if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: text };
+  return {
+    role: m.role,
+    content: m.content.every((p) => p.type === 'text')
+      ? (text || (m.toolCalls ? null : ''))
+      : m.content.map((p) => p.type === 'text' ? p : { type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${Buffer.from(p.data).toString('base64')}` } }),
+    ...(m.toolCalls && { tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) }),
+    ...(m.reasoning?.length && { reasoning_details: m.reasoning }),
+  };
+}
+
+/** Streamed reasoning blocks come in pieces with the same index and type. They must go back whole. */
+function mergeReasoning(blocks: Record<string, unknown>[], part: Record<string, unknown>) {
+  const last = blocks.at(-1);
+  if (!last || last.type !== part.type || last.index !== part.index) return void blocks.push({ ...part });
+  for (const [key, value] of Object.entries(part)) {
+    if (value == null) continue;
+    last[key] = ['text', 'summary', 'data'].includes(key) && typeof last[key] === 'string' ? `${last[key] as string}${value as string}` : value;
   }
 }
 

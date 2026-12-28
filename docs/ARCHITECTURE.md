@@ -10,7 +10,7 @@ browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQ
 |---|---|---|
 | web | yes | Pages. Forwards `/api` to the API over the private network |
 | api | no | All business rules, one NestJS app split into modules |
-| worker | no | Email, scheduled cleanup; later media, documents and agents |
+| worker | no | Email, reading documents, scheduled cleanup; later media |
 
 `packages/shared` holds validation, permissions and email templates. `packages/database` holds the schema, migrations,
 the tenant helper and the credit ledger.
@@ -55,6 +55,37 @@ The gateway never changes model by itself. OpenRouter may choose between hosts o
 
 Chats are private to their author, also from workspace owners. Edits and rewrites keep the old version as a branch.
 
+## Knowledge base
+
+Upload or web page → text → passages → vectors → `knowledge_chunks`. The API reads the file; the worker does the rest and charges only when the
+passages are saved. A search ranks passages by meaning and by shared words and merges the two lists by position. New bases use the
+embedding model chosen in AI settings (default `baai/bge-m3`, which knows Tamil and Sinhala). Changing it affects a base only when all its
+documents are read again, because vectors of two models cannot be compared.
+
+A document is either shared with the workspace or private to the person who added it. An agent searches with the rights of the person
+running it, so a shared agent never reveals its author's private documents.
+
+## Agents
+
+An agent is a name plus numbered, unchangeable versions of its settings. A run asks the model, runs the tools it asks for, and repeats.
+`apps/api/src/modules/agents/tools.ts` is the tool registry: name, input schema, approval rule and code of each tool in one place.
+
+| Risk | What stops it |
+|---|---|
+| The model asks for a tool it was not given, or sends bad arguments | Checked against the agent's own list and the schema before anything runs |
+| Endless or expensive runs | Limits on turns, seconds and credits, enforced outside the model. Agents that help share the first agent's budget |
+| Harmful actions | Email and every API call that is not a GET wait for the person's approval. What runs is the stored request they saw, once |
+| Planted instructions in a page or document | Tool output is marked as information. That alone is not enough, so the rules below do not depend on the model |
+| Private data carried out inside a web address | A page opens without asking only if the person named the site or a search returned that address |
+| A false "memory" planted by a page | Saving a memory needs approval once outside text was read |
+| Reaching the private network | `safeFetch` checks the address actually connected to, on every redirect. API calls go only to servers the author listed |
+| Spam | Email goes only to members of the workspace, at most five per run |
+
+A run waiting for approval is stored and holds no credits. It closes after a week. Steps that finished are charged even if a later one fails.
+One agent can hand work to others, one level deep; actions that need approval are not possible inside handed-over work.
+
+Tools that the brief names and that need later phases: workflows, calendar and customer integrations (6 and 7), and database tools.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
@@ -64,7 +95,7 @@ written in the same transaction as the action; no tokens or passwords in logs.
 
 For AI: provider keys use AES-256-GCM with a key kept outside the database, and are never sent back to a browser. Files are
 identified by content and parsed in a separate thread with memory and time limits. File text is marked as material, not
-instructions; this lowers the risk of prompt injection but cannot remove it, so tools in phase 3 need their own permission checks.
+instructions; this lowers the risk of prompt injection but cannot remove it, so agent tools have their own permission checks.
 Replies cannot run HTML or load remote images. Providers receive a hashed user id, never a name or email. By default only
 providers that do not keep or train on messages are used.
 
