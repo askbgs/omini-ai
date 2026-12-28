@@ -12,7 +12,7 @@ export const IMAGE_MODELS = [
 const videoModel = (id, name, extra, skus) => ({ id, name, supported_durations: [8, 4, 6], supported_resolutions: ['720p', '1080p'], supported_aspect_ratios: ['16:9', '9:16'], supported_sizes: ['1280x720'], supported_frame_images: ['first_frame', 'last_frame'], generate_audio: true, pricing_skus: skus, ...extra });
 export const VIDEO_MODELS = [
   videoModel('google/veo-test-lite', 'Google: Test Video Lite', {}, { duration_seconds_without_audio_720p: '0.03', duration_seconds_with_audio_720p: '0.05', duration_seconds_without_audio_1080p: '0.05', duration_seconds_with_audio_1080p: '0.08' }),
-  videoModel('acme/video-text', 'Acme: Text Only', { supported_frame_images: [], generate_audio: false }, { duration_seconds: '0.02' }),
+  videoModel('acme/video-text', 'Acme: Text Only', { supported_durations: Array.from({ length: 27 }, (_, i) => i + 4), supported_frame_images: [], generate_audio: false }, { duration_seconds: '0.02' }),
 ];
 
 /** A sunset over hills, a little different each time. */

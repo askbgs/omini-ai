@@ -91,6 +91,11 @@
 }
 
 @layer components {
+  /* One bar: filled up to the chosen value, with a yellow line as the handle. --at is the middle of the handle. */
+  .length-slider { appearance: none; display: block; width: 100%; height: 44px; border-radius: 12px; cursor: pointer; touch-action: pan-y; background: linear-gradient(to right, color-mix(in srgb, var(--ink) 24%, var(--raised)) var(--at), var(--raised) var(--at)); }
+  .length-slider::-webkit-slider-thumb { appearance: none; width: 20px; height: 44px; background: linear-gradient(var(--fill), var(--fill)) center / 4px 26px no-repeat; }
+  .length-slider::-moz-range-thumb { width: 20px; height: 44px; border: 0; border-radius: 0; background: linear-gradient(var(--fill), var(--fill)) center / 4px 26px no-repeat; }
+  [data-theme='light'] .length-slider { --fill: #14140f; }
   .prose-chat { overflow-wrap: anywhere; line-height: 1.7; }
   .prose-chat > * + * { margin-top: 0.85em; }
   .prose-chat :is(h1, h2, h3, h4) { font-weight: 650; line-height: 1.35; margin-top: 1.4em; }

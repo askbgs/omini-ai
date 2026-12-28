@@ -10,7 +10,7 @@ import { useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { isActive, useGenerations, useMediaReload } from './data';
+import { isActive, useGenerations, useMediaReload, usePrice } from './data';
 import { AssetTile, AssetViewer } from './viewer';
 
 /** Says what is really known: waiting, being made, failed. Never a made-up percentage. */
@@ -37,8 +37,9 @@ function Entry({ g, onReuse, onOpen }: { g: GenerationItem; onReuse: () => void;
   const { org } = useWorkspace();
   const reload = useMediaReload();
   const act = useMutation({ mutationFn: (what: 'cancel' | 'remove') => (what === 'cancel' ? api(`/media/generations/${g.id}/cancel`, { method: 'POST', org: org.id }) : api(`/media/generations/${g.id}`, { method: 'DELETE', org: org.id })), onSettled: reload, onError: (e) => toast(errorText(e), true) });
+  const price = usePrice();
   const operation = g.params.operation as string | undefined;
-  const cost = isActive(g) ? t('upTo', { amount: format.number(Math.ceil(g.estimate * 10) / 10) }) : t('spent', { amount: format.number(Math.round(g.credits * 10) / 10) });
+  const cost = isActive(g) ? t('upTo', price(g.estimate, true)) : g.credits ? t('spentBoth', price(g.credits)) : t('spent', { amount: '0' });
   return (
     <li className="py-6 first:pt-0">
       <div className="mb-3 flex items-start gap-3">

@@ -52,9 +52,9 @@ export class MediaService implements OnApplicationShutdown {
   }
 
   async setup(): Promise<MediaSetup> {
-    const rows = await this.db.system.mediaModel.findMany({ where: { isEnabled: true, removedAt: null }, orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] });
+    const [rows, { creditsPerUsd }] = await Promise.all([this.db.system.mediaModel.findMany({ where: { isEnabled: true, removedAt: null }, orderBy: [{ isDefault: 'desc' }, { name: 'asc' }] }), this.ai.settings()]);
     return {
-      storageReady: !!this.storage,
+      storageReady: !!this.storage, creditsPerUsd,
       models: rows.map((m): MediaModelItem => {
         const base = { id: m.id, name: m.name, isDefault: m.isDefault };
         if (m.kind === 'IMAGE') { const { maxPerRequest: _, ...options } = m.capabilities as unknown as ImageCapabilities; return { ...base, kind: 'IMAGE', options }; }

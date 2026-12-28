@@ -2,7 +2,7 @@
 import type { MediaModelItem, MediaStyle } from '@omniai/shared';
 import { useTranslations } from 'next-intl';
 import { CheckRow, SelectField } from '@/components/ui';
-import { Choice, ShapeChoice, StyleSelect } from './parts';
+import { Choice, LengthSlider, ShapeChoice, StyleSelect } from './parts';
 
 export type VideoModel = Extract<MediaModelItem, { kind: 'VIDEO' }>;
 export interface VideoChoices { modelId: string; duration: number; aspectRatio: string; resolution: string; audio: boolean; style: MediaStyle | null }
@@ -29,7 +29,7 @@ export function VideoSettings({ value, models, onChange }: { value: VideoChoices
   return (
     <>
       <SelectField label={t('model')} value={model.id} onChange={(e) => onChange({ modelId: e.target.value })}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</SelectField>
-      <Choice label={t('duration')} value={body.duration} options={o.durations} onChange={(duration) => onChange({ duration })} render={(n) => t('seconds', { n })} />
+      <LengthSlider value={body.duration} options={o.durations} onChange={(duration) => onChange({ duration })} />
       <ShapeChoice value={body.aspectRatio ?? ''} options={o.aspectRatios} onChange={(aspectRatio) => onChange({ aspectRatio })} />
       {o.resolutions.length > 1 && <Choice label={t('quality')} value={body.resolution!} options={o.resolutions} onChange={(resolution) => onChange({ resolution })} />}
       <StyleSelect value={value.style} onChange={(style) => onChange({ style })} />

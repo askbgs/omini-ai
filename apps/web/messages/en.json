@@ -787,7 +787,7 @@
     "transparent": "Transparent background",
     "make": "Make image",
     "makeVideo": "Make video",
-    "startFor": "{label} (up to {amount} credits)",
+    "startFor": "{label} (up to {amount} credits, {usd})",
     "priceNote": "You pay the real cost, usually this or less. A failed attempt is free.",
     "priceUnknown": "The price of these settings could not be worked out. Choose another model or other settings.",
     "removePicture": "Remove picture {name}",
@@ -814,7 +814,7 @@
     "makingImage": "The model is painting. This usually takes under a minute.",
     "makingVideo": "The video is being made. You can leave this page; a notification tells you when it is ready.",
     "notCharged": "You were not charged.",
-    "upTo": "up to {amount} credits",
+    "upTo": "up to {amount} credits ({usd})",
     "spent": "{amount} credits",
     "reuse": "Use these settings again",
     "cancel": "Cancel",
@@ -880,6 +880,8 @@
     "deleteFolderBody": "Only the folder goes. Everything in it stays in your library.",
     "libraryEmptyTitle": "Everything you make is kept here",
     "libraryEmptyBody": "Images, videos and your own uploads, for your eyes only.",
-    "nothingHere": "Nothing here."
+    "nothingHere": "Nothing here.",
+    "spentBoth": "{amount} credits ({usd})",
+    "priceMost": "Price, at most"
   }
 }

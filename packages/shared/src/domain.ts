@@ -159,7 +159,7 @@ export const MAX_SCENES = 12;
 export interface ImageOptions { aspectRatios: string[]; resolutions: string[]; qualities: string[]; maxReferences: number; transparent: boolean }
 export interface VideoOptions { aspectRatios: string[]; resolutions: string[]; durations: number[]; firstFrame: boolean; lastFrame: boolean; audio: boolean }
 export type MediaModelItem = { id: string; name: string; isDefault: boolean } & ({ kind: 'IMAGE'; options: ImageOptions } | { kind: 'VIDEO'; options: VideoOptions });
-export interface MediaSetup { storageReady: boolean; models: MediaModelItem[] }
+export interface MediaSetup { storageReady: boolean; /** What a credit is worth, to show prices in dollars too. */ creditsPerUsd: number; models: MediaModelItem[] }
 
 export interface MediaAssetItem {
   id: string; kind: MediaKind; origin: 'GENERATED' | 'UPLOAD'; name: string; mimeType: string; size: number; width: number | null; height: number | null; isFavorite: boolean; folderId: string | null;

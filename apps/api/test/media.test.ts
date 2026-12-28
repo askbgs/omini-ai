@@ -63,9 +63,9 @@ describe('images', () => {
   it('lists models without prices, and gives the price before starting', async () => {
     const { body } = await t.api('get', '/media/setup', as(owner)).expect(200);
     const setup = body as MediaSetup;
-    expect(setup.storageReady).toBe(true);
+    expect(setup).toMatchObject({ storageReady: true, creditsPerUsd: 1000 });
     expect(setup.models.find((m) => m.id === flash)).toMatchObject({ kind: 'IMAGE', isDefault: true, options: { maxReferences: 4, transparent: false } });
-    expect(JSON.stringify(body)).not.toMatch(/pricing|usd|google\/|margin/i);
+    expect(JSON.stringify(body)).not.toMatch(/pricing|costUsd|google\/|margin/i);
     const estimate = async (b: object) => (await t.api('post', '/media/estimate', { ...as(owner), body: b }).expect(200)).body.credits;
     expect(await estimate({ kind: 'IMAGE', modelId: flash, count: 2 })).toBeCloseTo(78, 1); // 2 x $0.03 x 1000 x 1.3
     expect(await estimate({ kind: 'VIDEO', modelId: veo, duration: 4, resolution: '720p', audio: false })).toBeCloseTo(156, 1);

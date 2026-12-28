@@ -5,14 +5,13 @@ import { ImagePlus, Play, Sparkles, Upload, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, Dialog, ErrorNote, PageTitle, SelectField, Skeleton, useErrorText } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
-import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { uploadPicture, useEstimate, useMediaReload, useSetup } from './data';
+import { uploadPicture, useEstimate, useMediaReload, usePrice, useSetup } from './data';
 
 /** Shows the studio only when it can really work, and says what is missing otherwise. */
 export function Studio({ kind, title, children }: { kind?: MediaKind; title: ReactNode; children: ReactNode }) {
@@ -105,20 +104,49 @@ export function ImproveButton({ prompt, kind, onImproved }: { prompt: string; ki
   return <Button variant="ghost" size="sm" className="-ml-3 text-accent" title={t('improveHint')} busy={improve.isPending} disabled={!prompt.trim()} onClick={() => improve.mutate()}>{!improve.isPending && <Sparkles />}{t('improve')}</Button>;
 }
 
-/** The start button always carries the price. */
+/** Nothing starts before its price is on the screen, in credits and in dollars. */
 export function StartButton({ label, estimate, disabled, busy, onStart, size }: { label: string; estimate: object | null; disabled: boolean; busy: boolean; onStart: () => void; size?: 'sm' }) {
   const t = useTranslations('media');
-  const format = useFormat();
-  const { data, error } = useEstimate(estimate);
+  const price = usePrice();
+  const { data, error, current } = useEstimate(estimate);
   const known = data?.credits != null;
-  const amount = known ? format.number(Math.ceil(data.credits! * 10) / 10) : '';
+  const text = known ? price(data.credits!, true) : null;
+  const off = disabled || !known || !current;
+  if (size) return <Button size={size} className="min-h-10" busy={busy} disabled={off} onClick={onStart}>{text ? t('startFor', { label, ...text }) : label}</Button>;
   return (
-    <div className={cn(!size && 'space-y-2')}>
-      <Button className={cn(!size && 'w-full')} size={size} busy={busy} disabled={disabled || !known} onClick={onStart}>{known ? t('startFor', { label, amount }) : label}</Button>
-      {!size && <p className="text-sm text-muted">{error || (data && !known) ? t('priceUnknown') : t('priceNote')}</p>}
+    <div className="space-y-2.5">
+      {text && (
+        <p className={cn('flex flex-wrap items-baseline justify-between gap-x-3', !current && 'opacity-50')}>
+          <span className="text-sm text-muted">{t('priceMost')}</span>
+          <span className="tabular-nums"><strong className="text-lg text-accent">{t('spent', { amount: text.amount })}</strong> <span className="text-sm text-muted">({text.usd})</span></span>
+        </p>
+      )}
+      <Button className="w-full" busy={busy} disabled={off} onClick={onStart}>{label}</Button>
+      <p className="text-sm text-muted">{t(error || (data && !known) ? 'priceUnknown' : 'priceNote')}</p>
     </div>
   );
 }
+
+/** The lengths a model offers, on one bar. Steps are the offered values, so it can never stop in between. */
+export function LengthSlider({ value, options, onChange }: { value: number; options: number[]; onChange: (seconds: number) => void }) {
+  const t = useTranslations('media');
+  const id = useId();
+  const last = options.length - 1;
+  const at = Math.max(0, options.indexOf(value));
+  const place = (i: number) => `calc(${THUMB / 2}px + ${last ? i / last : 0} * (100% - ${THUMB}px))`;
+  const gap = Math.max(1, last * 0.09);
+  const marks = options.map((o, i) => ({ o, i })).filter(({ o, i }) => i === 0 || i === last || options.length <= 8 || (o % 5 === 0 && i >= gap && last - i >= gap));
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between"><label htmlFor={id} className="text-sm font-medium">{t('duration')}</label><output htmlFor={id} className="text-xl font-bold tabular-nums">{t('seconds', { n: value })}</output></div>
+      {last > 0 && <>
+        <input id={id} type="range" className="length-slider" min={0} max={last} step={1} value={at} aria-valuetext={t('seconds', { n: value })} style={{ '--at': place(at) } as CSSProperties} onChange={(e) => onChange(options[Number(e.target.value)]!)} />
+        <div aria-hidden className="relative mt-1.5 h-5 text-xs tabular-nums text-muted">{marks.map(({ o, i }) => <span key={o} className="absolute -translate-x-1/2" style={{ left: place(i) }}>{o}</span>)}</div>
+      </>}
+    </div>
+  );
+}
+const THUMB = 20;
 
 const thumb = 'bg-raised object-cover';
 /** A picture, or the first moment of a video. */
