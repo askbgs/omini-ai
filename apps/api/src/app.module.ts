@@ -18,6 +18,7 @@ import { BillingController } from './modules/credits/billing.controller.js';
 import { CreditsService } from '@omniai/database';
 import { DashboardController } from './modules/dashboard/dashboard.controller.js';
 import { HealthController } from './modules/health/health.controller.js';
+import { AdminEmailController } from './modules/mail/admin-email.controller.js';
 import { MailService } from './modules/mail/mail.service.js';
 import { NotificationsController } from './modules/notifications/notifications.controller.js';
 import { OrganizationsController } from './modules/organizations/organizations.controller.js';
@@ -26,7 +27,7 @@ import { UsersController } from './modules/users/users.controller.js';
 
 /** Identity and tenancy: the core every later module depends on. */
 @Module({
-  controllers: [AuthController, UsersController, OrganizationsController, BillingController, DashboardController, NotificationsController, HealthController],
+  controllers: [AuthController, UsersController, OrganizationsController, BillingController, DashboardController, NotificationsController, HealthController, AdminEmailController],
   providers: [
     AuditService, AuthService, CreditsService, MailService, OrganizationsService, RateLimiter, SessionService,
     { provide: APP_GUARD, useClass: AccessGuard },

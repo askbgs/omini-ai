@@ -16,8 +16,9 @@ export const ERROR_CODES = [
   'EMAIL_TAKEN', 'INVALID_CREDENTIALS', 'ACCOUNT_SUSPENDED', 'TOKEN_INVALID', 'EMAIL_DISABLED', 'WRONG_PASSWORD',
   'ALREADY_MEMBER', 'ALREADY_INVITED', 'INVITATION_EMAIL_MISMATCH', 'MEMBER_LIMIT_REACHED', 'LAST_OWNER', 'INSUFFICIENT_CREDITS',
   'SERVICE_UNAVAILABLE',
-  'AI_NOT_CONFIGURED', 'AI_UNAVAILABLE', 'AI_BUSY', 'AI_REJECTED', 'MODEL_UNAVAILABLE', 'MODEL_NO_IMAGES', 'CONTEXT_TOO_LONG', 'GENERATION_RUNNING',
+  'AI_NOT_CONFIGURED', 'AI_UNAVAILABLE', 'AI_BALANCE_LOW', 'AI_BUSY', 'AI_REJECTED', 'MODEL_UNAVAILABLE', 'MODEL_NO_IMAGES', 'CONTEXT_TOO_LONG', 'GENERATION_RUNNING',
   'FILE_TOO_LARGE', 'FILE_UNSUPPORTED', 'FILE_UNREADABLE', 'ENCRYPTION_NOT_CONFIGURED',
+  'EMAIL_KEY_INVALID', 'EMAIL_DOMAIN_UNVERIFIED', 'EMAIL_TEST_ONLY', 'EMAIL_REJECTED', 'EMAIL_UNREACHABLE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -88,7 +89,18 @@ export interface UsageByModel { model: string; requests: number; inputTokens: nu
 export interface AdminAiOverview {
   provider: { name: string; keySource: 'saved' | 'environment' | null; keyHint: string | null; encryptionReady: boolean; lastSyncedAt: string | null; lastError: string | null };
   settings: AiSettingsInput;
+  /** Models OpenRouter refused in the last day for lack of money, and that have not answered since. */
+  balanceLow: { models: string[]; at: string } | null;
   health: { requests: number; failed: number; medianFirstTokenMs: number | null; costUsd: number; creditsCharged: number };
+}
+export interface AdminEmailOverview {
+  source: 'saved' | 'environment' | null;
+  keyHint: string | null;
+  fromName: string;
+  fromAddress: string;
+  /** The sender is Resend's shared test address, which only reaches the owner of the Resend account. */
+  testOnly: boolean;
+  encryptionReady: boolean;
 }
 export interface AdminModelItem {
   id: string; externalId: string; name: string; contextWindow: number; inputUsdPerMillion: number; outputUsdPerMillion: number;

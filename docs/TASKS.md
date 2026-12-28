@@ -23,6 +23,8 @@
 - [x] Chat: history, folders, search, rename, delete, instructions, edit, rewrite, versions, export, sharing
 - [x] PDF, Word, Excel, CSV and text files; images for models that read them
 - [x] Usage by model on the billing page
+- [x] Administrators see when the OpenRouter balance is too low (chat, AI settings, one notification a day)
+- [x] Email settings page: Resend key, sender, test email
 - [ ] First run with a real OpenRouter key (everything so far used a stand-in server)
 - [ ] Direct connections to OpenAI, Anthropic and Gemini (optional: OpenRouter already offers their models)
 

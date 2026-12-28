@@ -153,7 +153,7 @@ export class OpenRouterProvider implements AiProvider {
         return response;
       } catch (error) {
         if (signal.aborted) throw signal.reason;
-        const retryable = error instanceof AiError && (error.code === 'AI_BUSY' || (error.code === 'AI_UNAVAILABLE' && error.status !== 402 && error.status !== 408));
+        const retryable = error instanceof AiError && (error.code === 'AI_BUSY' || (error.code === 'AI_UNAVAILABLE' && error.status !== 408));
         const wait = (error as AiError).retryAfterMs ?? 800;
         if (!retryable || attempt === 2 || wait > 5000) throw error;
         await new Promise((r) => setTimeout(r, wait));
@@ -196,7 +196,7 @@ export class OpenRouterProvider implements AiProvider {
 function toError(status: number, message: string, retryAfterMs?: number): AiError {
   const code =
     status === 401 ? 'AI_NOT_CONFIGURED'
-    : status === 402 ? 'AI_UNAVAILABLE' // the platform's own balance, not the customer's
+    : status === 402 ? 'AI_BALANCE_LOW' // the platform's own balance, not the customer's
     : status === 404 ? 'MODEL_UNAVAILABLE'
     : status === 429 ? 'AI_BUSY'
     : status >= 400 && status < 500 && status !== 408 ? 'AI_REJECTED'

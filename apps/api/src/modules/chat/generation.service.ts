@@ -182,18 +182,28 @@ export class GenerationService implements OnModuleInit, BeforeApplicationShutdow
     } finally {
       clearInterval(timer);
     }
+    // Only administrators can do something about the platform's own balance. Customers see a plain outage.
+    const shownCode: ErrorCode | null = errorCode === 'AI_BALANCE_LOW' && ctx.user.platformRole !== 'ADMIN' ? 'AI_UNAVAILABLE' : errorCode;
+    if (errorCode === 'AI_BALANCE_LOW') await this.warnAdmins(model.name).catch((e: Error) => this.logger.error({ requestId: ctx.requestId, err: e.message }, 'could not warn administrators'));
 
     try {
       await saving;
       // The text is safe and the next message can be sent before the bill is worked out.
-      await this.db.tenant(orgId, (tx) => tx.conversationMessage.updateMany({ where: { id: assistantId, status: 'STREAMING' }, data: { content: text, status, errorCode } }));
-      if (status === 'STOPPED') emit({ type: 'end', status, errorCode });
+      await this.db.tenant(orgId, (tx) => tx.conversationMessage.updateMany({ where: { id: assistantId, status: 'STREAMING' }, data: { content: text, status, errorCode: shownCode } }));
+      if (status === 'STOPPED') emit({ type: 'end', status, errorCode: shownCode });
       await this.settle(job, { text, usage, generationId, status, errorCode, firstTokenMs, durationMs: Math.round(performance.now() - startedAt) });
     } catch (error) {
       // The hold expires by itself and maintenance returns the credits.
       this.logger.error({ requestId: ctx.requestId, messageId: assistantId, err: (error as Error).message }, 'could not finish reply');
     }
-    if (status !== 'STOPPED') emit({ type: 'end', status, errorCode });
+    if (status !== 'STOPPED') emit({ type: 'end', status, errorCode: shownCode });
+  }
+
+  /** One notification a day, however many replies fail. */
+  private async warnAdmins(model: string) {
+    if (!(await this.redis.set('ai:balance-low-warned', '1', 'EX', 86_400, 'NX'))) return;
+    const admins = await this.db.system.user.findMany({ where: { platformRole: 'ADMIN', suspendedAt: null }, select: { id: true } });
+    await this.db.system.notification.createMany({ data: admins.map(({ id }) => ({ userId: id, type: 'ai.balanceLow', params: { model } })) });
   }
 
   /** Charges what the provider charged. A failed reply is free for the customer, whatever it cost the platform. */

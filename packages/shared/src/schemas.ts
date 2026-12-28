@@ -40,6 +40,13 @@ export const shareSchema = z.object({ access: z.enum(SHARE_ACCESS) });
 export const usageSchema = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
 
 export const providerKeySchema = z.object({ apiKey: z.string().trim().min(10, 'required').max(500, 'tooLong') });
+export const emailSettingsSchema = z.object({
+  /** Left empty to keep the saved key. */
+  apiKey: z.string().trim().max(500, 'tooLong').refine((v) => !v || v.length >= 10, 'invalid').default(''),
+  // Goes into the From header, so nothing that could end the name or start another address.
+  fromName: z.string().trim().min(1, 'required').max(60, 'tooLong').regex(/^[^<>"\\,;:@\p{Cc}]+$/u, 'invalid'),
+  fromAddress: z.string().trim().toLowerCase().min(1, 'required').pipe(z.email('email')),
+});
 export const adminModelsSchema = z.object({ q: z.string().trim().max(200).optional(), enabled: z.enum(['true', 'false']).optional() });
 export const updateModelSchema = z.object({ isEnabled: z.boolean().optional(), isDefault: z.literal(true).optional() });
 export const aiSettingsInputSchema = z.object({

@@ -225,6 +225,32 @@ describe('chat', () => {
   });
 });
 
+describe('low provider balance', () => {
+  const ask = async (user: User) => {
+    const id = await newChat(user);
+    const res = await send(id, 'hello [poor]', {}, user).expect(200);
+    return { shown: events(res.text).at(-1) as { errorCode: string }, stored: (await detail(id, user)).messages.at(-1)!.errorCode };
+  };
+  const warnings = (userId: string) => t.prisma.notification.count({ where: { userId, type: 'ai.balanceLow' } });
+
+  it('tells administrators the reason, and customers only that the AI did not answer', async () => {
+    const customer = await t.signUp('Poorcustomer');
+    const before = await wallet(customer);
+    expect(await ask(customer)).toMatchObject({ shown: { errorCode: 'AI_UNAVAILABLE' }, stored: 'AI_UNAVAILABLE' });
+    expect(await wallet(customer)).toMatchObject({ balance: before.balance, reserved: 0n });
+    expect(await ask(admin)).toMatchObject({ shown: { errorCode: 'AI_BALANCE_LOW' }, stored: 'AI_BALANCE_LOW' });
+    expect(await warnings(admin.userId)).toBe(1); // two failures, one warning
+    expect(await warnings(customer.userId)).toBe(0);
+  });
+
+  it('shows on the settings page until the model answers again', async () => {
+    const low = async () => (await t.api('get', '/admin/ai', { cookie: admin.cookie }).expect(200)).body.balanceLow;
+    expect((await low()).models).toEqual(['Google: Test Flash']);
+    await send(await newChat(admin), 'hello', {}, admin).expect(200);
+    expect(await low()).toBeNull();
+  });
+});
+
 describe('files', () => {
   beforeAll(async () => { u = await t.signUp('Filer'); });
 

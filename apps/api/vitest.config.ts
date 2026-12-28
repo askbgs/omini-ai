@@ -17,6 +17,7 @@ export default defineConfig({
       LOG_LEVEL: 'silent',
       TRUST_PROXY_HOPS: '1',
       AI_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+      RESEND_BASE_URL: 'http://localhost:4556/resend',
       OPENROUTER_BASE_URL: 'http://localhost:4556/api/v1',
     },
   },

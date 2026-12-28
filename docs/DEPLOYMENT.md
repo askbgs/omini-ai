@@ -43,7 +43,12 @@ Only omniai-web gets a public domain. Never expose the API: it trusts the client
 The file starts with `EMAIL_TRANSPORT = 'disabled'`: sign-up works, invitation links are shared by hand, password reset is
 unavailable, and starting credits are granted without confirming the address. Do not open registration to the public in this mode.
 
-To turn email on, set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (from Resend) on omniai-api and omniai-worker in the dashboard, change
+The easy way to turn email on: log in as a platform administrator, open **AI settings → Email**, paste a Resend key and a sender address on a
+domain verified in Resend, and send the test. The key is encrypted with `AI_ENCRYPTION_KEY`, which both omniai-api and omniai-worker need.
+These settings win over the variables below and take effect at once. With the sender `onboarding@resend.dev` only the owner of the Resend
+account can be reached, so OmniAI keeps treating email as off for customers.
+
+To do it with variables instead, set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (from Resend) on omniai-api and omniai-worker in the dashboard, change
 `EMAIL_TRANSPORT` to `'resend'` in the file, and run `railway config apply`.
 
 ## Without the CLI

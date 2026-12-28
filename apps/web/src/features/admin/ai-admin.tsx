@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useDeferredValue, useState } from 'react';
 import { Button, Card, ConfirmDialog, controlStyles, ErrorNote, Field, PageTitle, Skeleton, useErrorText } from '@/components/ui';
+import { AdminTabs } from './tabs';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
@@ -145,6 +146,18 @@ function Models() {
   );
 }
 
+function BalanceLow({ low }: { low: NonNullable<AdminAiOverview['balanceLow']> }) {
+  const t = useTranslations('admin');
+  const format = useFormat();
+  return (
+    <section role="alert" className="rounded-3xl bg-fill p-6 text-on-fill lg:col-span-3">
+      <h2 className="text-lg font-bold">{t('balanceLow')}</h2>
+      <p className="mt-1 max-w-prose text-sm">{t('balanceLowBody', { models: low.models.join(', '), when: format.ago(low.at) })}</p>
+      <a href="https://openrouter.ai/credits" target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-on-fill px-5 text-sm font-semibold text-fill focus-visible:outline-on-fill">{t('addCredit')}</a>
+    </section>
+  );
+}
+
 export function AiAdmin() {
   const t = useTranslations('admin');
   const { data, error, refetch } = useQuery({ queryKey: KEY, queryFn: () => api<AdminAiOverview>('/admin/ai') });
@@ -152,10 +165,12 @@ export function AiAdmin() {
     <>
       <PageTitle>{t('title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('scope')}</p>
+      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-60" />}
       {data && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {data.balanceLow && <BalanceLow low={data.balanceLow} />}
           <div className="lg:col-span-2"><ProviderCard provider={data.provider} /></div>
           <Health health={data.health} />
           <div className="lg:col-span-3"><Pricing settings={data.settings} /></div>

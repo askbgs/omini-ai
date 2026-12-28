@@ -1,6 +1,6 @@
 /**
  * Stands in for OpenRouter in tests. Speaks the same HTTP and SSE, with behaviour picked by words
- * in the last message: [slow] [fail] [midfail] [silent] [nocost]. Any key works except "bad-key".
+ * in the last message: [slow] [fail] [poor] [midfail] [silent] [nocost]. Any key works except "bad-key".
  */
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -19,11 +19,24 @@ export const MODELS = [
   model('acme/unlisted', 'Acme: Unlisted', 5, 25),
 ];
 
+/** The one inbox Resend's shared test address may write to. */
+export const RESEND_OWNER = /^boss\./;
+
 export function startFakeOpenRouter(port = 4555) {
-  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS };
+  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [] };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
+    if (url.pathname === '/resend/emails') { // also stands in for Resend, with its real error texts
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      const mail = JSON.parse(raw);
+      if (req.headers.authorization === 'Bearer re_wrong_key') return json(400, { statusCode: 400, name: 'validation_error', message: 'API key is invalid' });
+      if (mail.from.includes('@resend.dev') && !RESEND_OWNER.test(mail.to[0])) return json(403, { statusCode: 403, name: 'validation_error', message: 'You can only send testing emails to your own email address (x@y.lk).' });
+      if (mail.from.includes('@unverified.lk')) return json(403, { statusCode: 403, name: 'validation_error', message: 'The unverified.lk domain is not verified. Please, add and verify your domain.' });
+      state.emails.push(mail);
+      return json(200, { id: `email-${state.emails.length}` });
+    }
     if (url.pathname.endsWith('/models')) return json(200, { data: state.models });
     if (req.headers.authorization === 'Bearer bad-key') return json(401, { error: { code: 401, message: 'No auth credentials found' } });
     if (url.pathname.endsWith('/key')) return json(200, { data: { label: 'test', limit: null } });
@@ -38,6 +51,8 @@ export function startFakeOpenRouter(port = 4555) {
     const last = body.messages.at(-1).content;
     const prompt = typeof last === 'string' ? last : last.map((p) => p.text ?? '').join(' ');
     if (prompt.includes('[fail]')) return json(502, { error: { code: 502, message: 'Provider returned error' } });
+
+    if (prompt.includes('[poor]')) return json(402, { error: { code: 402, message: 'This request requires more credits, or fewer max_tokens.' } });
 
     const id = `gen-${state.requests.length}`;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'x-generation-id': id });

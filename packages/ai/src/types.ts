@@ -36,7 +36,8 @@ export interface CatalogModel {
 
 export type AiErrorCode =
   | 'AI_NOT_CONFIGURED' // no key, or the provider rejected it
-  | 'AI_UNAVAILABLE' // outage, timeout, or the platform's provider account is out of money
+  | 'AI_UNAVAILABLE' // outage or timeout
+  | 'AI_BALANCE_LOW' // the platform's provider account cannot pay for this request
   | 'AI_BUSY'
   | 'AI_REJECTED' // the provider refused this content or request
   | 'MODEL_UNAVAILABLE';

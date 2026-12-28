@@ -149,7 +149,13 @@
     "FILE_TOO_LARGE": "This file is larger than 8 MB.",
     "FILE_UNSUPPORTED": "This file type is not supported. Use PDF, Word, Excel, CSV, text or an image.",
     "FILE_UNREADABLE": "No text could be read from this file. If it is a scan, add the pages as images.",
-    "ENCRYPTION_NOT_CONFIGURED": "Set AI_ENCRYPTION_KEY on the server before saving a key here."
+    "ENCRYPTION_NOT_CONFIGURED": "Set AI_ENCRYPTION_KEY on the server before saving a key here.",
+    "AI_BALANCE_LOW": "The OpenRouter balance is too low for this model. Add credit at openrouter.ai/credits, choose a cheaper model, or lower “Longest reply” in AI settings. Only administrators see this reason.",
+    "EMAIL_KEY_INVALID": "Resend did not accept this key. Copy it again from resend.com/api-keys.",
+    "EMAIL_DOMAIN_UNVERIFIED": "This domain is not verified in Resend yet. Finish the DNS steps at resend.com/domains, then try again.",
+    "EMAIL_TEST_ONLY": "onboarding@resend.dev can only write to the email you used to sign up at Resend, and that is not the email of this account. Use an address on your own verified domain.",
+    "EMAIL_REJECTED": "Resend refused the test email. Check the sender address.",
+    "EMAIL_UNREACHABLE": "Resend did not answer. Try again in a minute."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -198,6 +204,9 @@
     },
     "member": {
       "joined": "{name} joined {organization}."
+    },
+    "ai": {
+      "balanceLow": "OpenRouter’s balance is too low, so {model} could not answer. Add credit at openrouter.ai/credits."
     }
   },
   "roles": {
@@ -406,6 +415,41 @@
     "makeDefault": "Make default",
     "withdrawn": "No longer offered by OpenRouter",
     "onlyOn": "Switched on",
-    "all": "All"
+    "all": "All",
+    "tabAi": "AI",
+    "tabEmail": "Email",
+    "balanceLow": "OpenRouter balance is too low",
+    "balanceLowBody": "These models could not answer: {models}. Last time: {when}. Add credit, or lower “Longest reply” below. Customers were not charged and only saw that the AI did not answer.",
+    "addCredit": "Add credit at OpenRouter"
+  },
+  "adminEmail": {
+    "title": "Email settings",
+    "sender": "Sending email",
+    "apiKey": "Resend key",
+    "keyKept": "Key {hint} is saved and encrypted. Leave this empty to keep it.",
+    "fromName": "Sender name",
+    "fromAddress": "Sender address",
+    "save": "Send test and save",
+    "saveHint": "A test email goes to {email}. Settings are saved only if Resend accepts it.",
+    "sent": "Saved. Check {email} for the test email.",
+    "remove": "Remove settings",
+    "removeTitle": "Remove these email settings?",
+    "removeBody": "The saved key is deleted. Unless email is also set up on the server, password reset stops and invitation links have to be shared by hand.",
+    "state": {
+      "off": "Email is off",
+      "test": "Test mode",
+      "on": "Email is on"
+    },
+    "stateBody": {
+      "off": "People cannot reset a forgotten password, and you share invitation links yourself.",
+      "test": "Your key works, but onboarding@resend.dev only reaches your own inbox. Customers get no email until you use an address on your own domain.",
+      "on": "Account confirmation, password reset and invitations are sent by email."
+    },
+    "how": "How to set it up",
+    "step1": "Create an account at <a>Resend</a>.",
+    "step2": "Add a domain you own under <a>Domains</a>, and copy the DNS records it shows to where you bought the domain.",
+    "step3": "Create a key under <a>API keys</a>. Sending access is enough.",
+    "step4": "Paste the key here, enter an address on that domain, and send the test.",
+    "noDomain": "No domain yet? Use onboarding@resend.dev as the sender to try it out. It only reaches the email you signed up to Resend with."
   }
 }

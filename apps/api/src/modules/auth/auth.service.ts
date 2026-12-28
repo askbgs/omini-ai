@@ -29,7 +29,7 @@ export class AuthService {
   ) {}
 
   async register(ctx: RequestContext, input: { name: string; email: string; password: string; locale: Locale }): Promise<string> {
-    const passwordHash = await hash(input.password, ARGON);
+    const [passwordHash, emailEnabled] = await Promise.all([hash(input.password, ARGON), this.mail.enabled()]);
     try {
       const { user, session, verification } = await this.db.system.$transaction(async (tx) => {
         const user = await tx.user.create({ data: { name: input.name, email: input.email, locale: input.locale, passwordHash } });
@@ -37,7 +37,7 @@ export class AuthService {
         await this.orgs.create(tx, as, user.id, input.name);
         await this.audit.record(tx, as, 'user.registered', null);
         // Without email there is nothing to confirm, so the credits come straight away.
-        if (!this.mail.enabled) await this.orgs.grantSignupCredits(tx, as, user.id);
+        if (!emailEnabled) await this.orgs.grantSignupCredits(tx, as, user.id);
         return { user, session: await this.sessions.create(tx, user.id, ctx), verification: await this.issueToken(tx, user.id, 'EMAIL_VERIFICATION') };
       });
       await this.sendVerification(user, verification, ctx.requestId);
@@ -77,13 +77,13 @@ export class AuthService {
         id: m.organization.id, name: m.organization.name, role: m.role.key as RoleKey,
         permissions: m.role.permissions.map((p) => p.permissionKey as Permission),
       })),
-      emailEnabled: this.mail.enabled,
+      emailEnabled: await this.mail.enabled(),
     };
   }
 
   /** Responds the same whether or not the address has an account. */
   async forgotPassword(ctx: RequestContext, email: string) {
-    if (!this.mail.enabled) throw new AppError(503, 'EMAIL_DISABLED');
+    if (!(await this.mail.enabled())) throw new AppError(503, 'EMAIL_DISABLED');
     const user = await this.db.system.user.findUnique({ where: { email } });
     if (!user || user.suspendedAt) return;
     const token = await this.issueToken(this.db.system, user.id, 'PASSWORD_RESET');
@@ -124,7 +124,7 @@ export class AuthService {
   }
 
   async resendVerification(ctx: AuthedContext) {
-    if (!this.mail.enabled) throw new AppError(503, 'EMAIL_DISABLED');
+    if (!(await this.mail.enabled())) throw new AppError(503, 'EMAIL_DISABLED');
     if (ctx.user.emailVerifiedAt) return;
     await this.sendVerification(ctx.user, await this.issueToken(this.db.system, ctx.user.id, 'EMAIL_VERIFICATION'), ctx.requestId);
   }

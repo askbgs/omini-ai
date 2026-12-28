@@ -4,6 +4,7 @@ export type EmailMessage = { to: string; locale: Locale } & (
   | { template: 'verify'; vars: { name: string; url: string } }
   | { template: 'reset'; vars: { name: string; url: string } }
   | { template: 'invite'; vars: { inviter: string; organization: string; url: string } }
+  | { template: 'test'; vars: { url: string } }
 );
 
 type Copy = { subject: string; body: string; button: string; note: string };
@@ -13,16 +14,19 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     verify: { subject: 'Confirm your email for OmniAI', body: 'Hi {name}, confirm this address to finish setting up your account and receive your starting credits.', button: 'Confirm email', note: 'The link works for 24 hours. If you did not sign up, ignore this email.' },
     reset: { subject: 'Reset your OmniAI password', body: 'Hi {name}, use the button below to choose a new password.', button: 'Choose a new password', note: 'The link works for 1 hour. If you did not ask for this, your password is unchanged.' },
     invite: { subject: '{inviter} invited you to {organization} on OmniAI', body: '{inviter} invited you to join the workspace {organization}.', button: 'See the invitation', note: 'The invitation is open for 7 days.' },
+    test: { subject: 'OmniAI email is working', body: 'This is a test from your email settings. Messages from OmniAI will look like this.', button: 'Open OmniAI', note: 'You received this because an administrator tested the email settings.' },
   },
   ta: {
     verify: { subject: 'OmniAI-க்கான உங்கள் மின்னஞ்சலை உறுதிப்படுத்துங்கள்', body: 'வணக்கம் {name}, கணக்கு அமைப்பை முடித்து தொடக்க கிரெடிட்களைப் பெற இந்த முகவரியை உறுதிப்படுத்துங்கள்.', button: 'மின்னஞ்சலை உறுதிப்படுத்து', note: 'இந்த இணைப்பு 24 மணிநேரம் செயல்படும். நீங்கள் பதிவு செய்யவில்லை என்றால், இந்த மின்னஞ்சலைப் புறக்கணியுங்கள்.' },
     reset: { subject: 'உங்கள் OmniAI கடவுச்சொல்லை மாற்றுங்கள்', body: 'வணக்கம் {name}, புதிய கடவுச்சொல்லைத் தேர்வுசெய்ய கீழேயுள்ள பொத்தானைப் பயன்படுத்துங்கள்.', button: 'புதிய கடவுச்சொல்லைத் தேர்வுசெய்', note: 'இந்த இணைப்பு 1 மணிநேரம் செயல்படும். நீங்கள் கேட்கவில்லை என்றால், உங்கள் கடவுச்சொல் மாறவில்லை.' },
     invite: { subject: 'OmniAI-இல் {organization} பணியிடத்திற்கு {inviter} உங்களை அழைத்துள்ளார்', body: '{organization} பணியிடத்தில் சேர {inviter} உங்களை அழைத்துள்ளார்.', button: 'அழைப்பைக் காண்க', note: 'இந்த அழைப்பு 7 நாட்களுக்குச் செல்லுபடியாகும்.' },
+    test: { subject: 'OmniAI மின்னஞ்சல் வேலை செய்கிறது', body: 'இது உங்கள் மின்னஞ்சல் அமைப்புகளிலிருந்து வந்த சோதனை. OmniAI அனுப்பும் செய்திகள் இப்படித்தான் இருக்கும்.', button: 'OmniAI-ஐத் திற', note: 'நிர்வாகி ஒருவர் மின்னஞ்சல் அமைப்புகளைச் சோதித்ததால் இது உங்களுக்கு வந்தது.' },
   },
   si: {
     verify: { subject: 'OmniAI සඳහා ඔබගේ ඊමේල් ලිපිනය තහවුරු කරන්න', body: 'ආයුබෝවන් {name}, ගිණුම සකස් කිරීම අවසන් කර ආරම්භක ක්‍රෙඩිට් ලබා ගැනීමට මෙම ලිපිනය තහවුරු කරන්න.', button: 'ඊමේල් තහවුරු කරන්න', note: 'මෙම සබැඳිය පැය 24ක් ක්‍රියාත්මක වේ. ඔබ ලියාපදිංචි වූයේ නැත්නම් මෙම ඊමේලය නොසලකා හරින්න.' },
     reset: { subject: 'ඔබගේ OmniAI මුරපදය වෙනස් කරන්න', body: 'ආයුබෝවන් {name}, නව මුරපදයක් තෝරා ගැනීමට පහත බොත්තම භාවිත කරන්න.', button: 'නව මුරපදයක් තෝරන්න', note: 'මෙම සබැඳිය පැය 1ක් ක්‍රියාත්මක වේ. ඔබ මෙය ඉල්ලුවේ නැත්නම් ඔබගේ මුරපදය වෙනස් වී නැත.' },
     invite: { subject: '{inviter} ඔබට OmniAI හි {organization} වෙත ආරාධනා කර ඇත', body: '{organization} වැඩබිමට එක්වීමට {inviter} ඔබට ආරාධනා කර ඇත.', button: 'ආරාධනය බලන්න', note: 'මෙම ආරාධනය දින 7ක් වලංගු වේ.' },
+    test: { subject: 'OmniAI ඊමේල් ක්‍රියා කරයි', body: 'මෙය ඔබගේ ඊමේල් සැකසුම් වලින් එවූ පරීක්ෂණයකි. OmniAI වෙතින් එන පණිවිඩ මෙලෙස පෙනෙනු ඇත.', button: 'OmniAI විවෘත කරන්න', note: 'පරිපාලකයෙකු ඊමේල් සැකසුම් පරීක්ෂා කළ නිසා ඔබට මෙය ලැබුණි.' },
   },
 };
 

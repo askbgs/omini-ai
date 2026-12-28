@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 export * from './emails.js';
+export * from './mailer.js';
 export * from './queues.js';
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -21,6 +22,7 @@ const envSchema = z
     EMAIL_TRANSPORT: z.enum(['resend', 'file', 'disabled']),
     EMAIL_PROVIDER_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
+    RESEND_BASE_URL: z.url().optional(),
     EMAIL_OUTBOX_DIR: z.string().default('.outbox'),
     API_DOCS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     AI_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64 (openssl rand -base64 32)').optional(),

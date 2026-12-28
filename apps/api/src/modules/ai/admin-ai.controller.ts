@@ -29,13 +29,20 @@ export class AdminAiController {
   @Get()
   async overview(): Promise<AdminAiOverview> {
     const since = new Date(Date.now() - 86_400_000);
-    const [row, settings, [health]] = await Promise.all([
+    const [row, settings, [health], unpaid] = await Promise.all([
       this.row(), this.ai.settings(),
       this.db.system.$queryRaw<{ requests: number; failed: number; median: number | null; cost: number; credits: number }[]>`
         SELECT count(*)::int AS requests, (count(*) FILTER (WHERE status = 'FAILED'))::int AS failed,
           (percentile_cont(0.5) WITHIN GROUP (ORDER BY first_token_ms))::float8 AS median,
           coalesce(sum(cost_usd), 0)::float8 AS cost, (coalesce(sum(millicredits), 0) / 1000)::float8 AS credits
         FROM usage_records WHERE created_at > ${since}`,
+      // A model that has answered since is fine again, so topping up clears the warning by itself.
+      this.db.system.$queryRaw<{ name: string; at: Date }[]>`
+        SELECT coalesce(m.name, low.model) AS name, low.at FROM (
+          SELECT model, max(created_at) FILTER (WHERE error_code = 'AI_BALANCE_LOW') AS at, max(created_at) FILTER (WHERE status = 'COMPLETE') AS ok
+          FROM usage_records WHERE created_at > ${since} GROUP BY model
+        ) low LEFT JOIN ai_models m ON m.external_id = low.model
+        WHERE low.at IS NOT NULL AND (low.ok IS NULL OR low.ok < low.at) ORDER BY low.at DESC LIMIT 10`,
     ]);
     return {
       provider: {
@@ -43,6 +50,7 @@ export class AdminAiController {
         encryptionReady: !!this.env.AI_ENCRYPTION_KEY, lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null, lastError: row.lastError,
       },
       settings,
+      balanceLow: unpaid[0] ? { models: unpaid.map((m) => m.name), at: unpaid[0].at.toISOString() } : null,
       health: { requests: health!.requests, failed: health!.failed, medianFirstTokenMs: health!.median && Math.round(health!.median), costUsd: health!.cost, creditsCharged: health!.credits },
     };
   }

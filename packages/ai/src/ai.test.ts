@@ -51,7 +51,7 @@ describe('OpenRouter streaming', () => {
     const { p } = provider(stream('data: {"choices":[{"delta":{"content":"par"}}]}\n\ndata: {"error":{"code":429,"message":"slow down"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}\n\n'));
     await expect(collect(p)).rejects.toMatchObject({ code: 'AI_BUSY' });
   });
-  it.each([[401, 'AI_NOT_CONFIGURED', 1], [402, 'AI_UNAVAILABLE', 1], [403, 'AI_REJECTED', 1], [404, 'MODEL_UNAVAILABLE', 1], [429, 'AI_BUSY', 2], [502, 'AI_UNAVAILABLE', 2]])('maps HTTP %i to %s after %i call(s)', async (status, code, calls) => {
+  it.each([[401, 'AI_NOT_CONFIGURED', 1], [402, 'AI_BALANCE_LOW', 1], [403, 'AI_REJECTED', 1], [404, 'MODEL_UNAVAILABLE', 1], [429, 'AI_BUSY', 2], [502, 'AI_UNAVAILABLE', 2]])('maps HTTP %i to %s after %i call(s)', async (status, code, calls) => {
     const { p, http } = provider(err(status), err(status));
     await expect(collect(p)).rejects.toMatchObject({ code });
     expect(http).toHaveBeenCalledTimes(calls);

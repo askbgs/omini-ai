@@ -22,6 +22,7 @@
   --accent: #ffd60a;
   --good: #6fd79b;
   --bad: #ff8f80;
+  --scroll: #ffd60a;
   --code-key: #ffd60a;
   --code-text: #9adbb0;
   --code-number: #ffa36c;
@@ -37,6 +38,7 @@
   --muted: #5e5d55;
   --accent: #7a5b00;
   --fill-hover: #f2c800;
+  --scroll: #d4a900;
   --good: #14703f;
   --bad: #b3301f;
   --code-key: #7a5b00;
@@ -68,8 +70,19 @@
   html:lang(ta) body, html:lang(si) body { line-height: 1.65; }
   :is(h1, h2, h3) { text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Chrome, Edge and Safari: a slim yellow pill, no track or arrow buttons. */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll); background-clip: padding-box; border: 3px solid transparent; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:is(:hover, :active) { border-width: 2px; }
   ::selection { background: var(--fill); color: var(--on-fill); }
   button:not(:disabled), [role='menuitem'], select { cursor: pointer; }
+}
+
+/* Firefox. Kept apart because these properties switch the rules above off in Chrome. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }

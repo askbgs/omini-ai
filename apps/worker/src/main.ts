@@ -5,7 +5,7 @@
 import { createServer } from 'node:http';
 import { AiError, resolveProvider, syncModels } from '@omniai/ai';
 import { createPrisma } from '@omniai/database';
-import { aiConfig, loadEnv, QUEUES, type EmailJob, type Env } from '@omniai/shared/server';
+import { aiConfig, EMAIL_SETTING, loadEnv, QUEUES, readEmailSettings, type EmailJob, type Env } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -41,7 +41,11 @@ async function refreshModels() {
 }
 
 const workers = [
-  new Worker<EmailJob>(QUEUES.email, (job) => deliverEmail(env, job.data, job.id!), { connection, concurrency: env.WORKER_CONCURRENCY }),
+  new Worker<EmailJob>(QUEUES.email, async (job) => {
+    // Read for every job, so a change in the admin page takes effect at once.
+    const row = await prisma.systemSetting.findUnique({ where: { key: EMAIL_SETTING } });
+    await deliverEmail(env, readEmailSettings(row?.value), job.data, job.id!);
+  }, { connection, concurrency: env.WORKER_CONCURRENCY }),
   new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : await runMaintenance(prisma), `${job.name} done`), { connection }),
 ];
 

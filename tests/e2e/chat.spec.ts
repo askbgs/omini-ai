@@ -162,6 +162,17 @@ test('a question asked on the overview opens a chat and is answered', async ({ p
   await expect(composer(page)).toHaveValue('Explain cash flow to me with a simple example');
 });
 
+test('a message sent before the models have loaded is not lost', async ({ page }) => {
+  await signInWithCredits(page, 'Quick');
+  await page.route('**/api/v1/ai/models', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.goto('/chat', { waitUntil: 'commit' });
+  await composer(page).pressSequentially('quick question');
+  await composer(page).press('Enter');
+  await expect(page.locator('strong', { hasText: 'quick question' })).toBeVisible();
+  await finished(page);
+  await expect(page.getByRole('article')).toHaveCount(2); // sent once
+});
+
 test('untrusted replies cannot run script or load remote images', async ({ page }) => {
   await signInWithCredits(page, 'Safe');
   const outside: string[] = [];
