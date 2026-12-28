@@ -37,6 +37,13 @@ import { ConnectionsService } from './modules/whatsapp/connections.service.js';
 import { InboxService } from './modules/whatsapp/inbox.service.js';
 import { IncomingService } from './modules/whatsapp/incoming.service.js';
 import { WhatsappController, WhatsappWebhookController } from './modules/whatsapp/whatsapp.controller.js';
+import { AdminGoogleController, GoogleCallbackController, IntegrationsController } from './modules/integrations/integrations.controller.js';
+import { IntegrationsService } from './modules/integrations/integrations.service.js';
+import { WorkflowEngine } from './modules/workflows/engine.js';
+import { WorkflowStarter } from './modules/workflows/starter.js';
+import { StepsService } from './modules/workflows/steps.js';
+import { PublicWorkflowsController, WorkflowRunsController, WorkflowsController } from './modules/workflows/workflows.controller.js';
+import { WorkflowsService } from './modules/workflows/workflows.service.js';
 import { UsersController } from './modules/users/users.controller.js';
 
 /** Identity and tenancy: the core every later module depends on. */
@@ -60,14 +67,24 @@ export class ChatModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [KnowledgeController], providers: [KnowledgeService], exports: [KnowledgeService] })
 export class KnowledgeModule {}
 
-@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner] })
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner], exports: [AgentRunner] })
 export class AgentsModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ImagesController, VideosController, MediaController], providers: [MediaService, StoryboardsService] })
 export class MediaModule {}
 
-@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService] })
+/** Only starts workflows, so that WhatsApp can do it without knowing the engine, which itself sends through WhatsApp. */
+@Module({ providers: [WorkflowStarter], exports: [WorkflowStarter] })
+export class WorkflowStartModule {}
+
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule, WorkflowStartModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService], exports: [ChannelService] })
 export class WhatsappModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule] })
+@Module({ imports: [CoreModule], controllers: [GoogleCallbackController, IntegrationsController, AdminGoogleController], providers: [IntegrationsService], exports: [IntegrationsService] })
+export class IntegrationsModule {}
+
+@Module({ imports: [CoreModule, AiModule, AgentsModule, WhatsappModule, IntegrationsModule, WorkflowStartModule], controllers: [PublicWorkflowsController, WorkflowRunsController, WorkflowsController], providers: [WorkflowsService, WorkflowEngine, StepsService] })
+export class WorkflowsModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule] })
 export class AppModule {}

@@ -126,3 +126,14 @@
   .hljs-title, .hljs-section, .hljs-name, .hljs-selector-class, .hljs-selector-id { color: var(--code-name); }
   .hljs-deletion { color: var(--bad); }
 }
+
+/* Workflow canvas: the library brings light colours of its own. */
+.react-flow { --xy-background-color: var(--bg); --xy-edge-stroke: var(--muted); --xy-edge-stroke-selected: var(--fill); --xy-connectionline-stroke: var(--fill); --xy-controls-button-background-color: var(--panel); --xy-controls-button-background-color-hover: var(--raised); --xy-controls-button-color: var(--ink); --xy-controls-button-color-hover: var(--ink); --xy-controls-button-border-color: var(--line); --xy-attribution-background-color: transparent; }
+.react-flow__attribution, .react-flow__attribution a { color: var(--muted); }
+.react-flow__node:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 1rem; }
+.react-flow .wf-handle { width: 14px; height: 14px; border: 3px solid var(--bg); background: var(--muted); }
+.react-flow .wf-handle::after { content: ''; position: absolute; inset: -12px; }
+.react-flow .wf-handle:hover, .react-flow .connectingfrom, .react-flow .connectingto { background: var(--fill); }
+.react-flow .wf-line .react-flow__edge-path { stroke-width: 2; }
+.react-flow .wf-line-used .react-flow__edge-path { stroke: var(--good); }
+.react-flow .wf-line.selected .react-flow__edge-path { stroke: var(--fill); stroke-width: 3; }

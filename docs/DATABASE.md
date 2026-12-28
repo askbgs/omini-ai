@@ -13,6 +13,8 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 | Agents | agents, agent_versions, agent_executions, agent_execution_steps, agent_memories |
 | Media | media_models, media_generations, media_assets, media_folders, media_characters, storyboards |
 | WhatsApp | whatsapp_connections, whatsapp_phone_numbers, whatsapp_contacts, whatsapp_conversations, whatsapp_messages, whatsapp_templates, whatsapp_webhook_events |
+| Workflows | workflows, workflow_versions, workflow_runs, workflow_steps (steps and lines are one JSON document per version, because they are only ever read and published together) |
+| Integrations | integration_connections |
 | System | notifications, audit_logs, system_settings, storage_trash |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.

@@ -8,6 +8,7 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 export const PERMISSIONS = [
   'org.read', 'org.update', 'members.read', 'members.invite', 'members.manage', 'billing.read', 'billing.manage', 'audit.read', 'chat.use',
   'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage', 'media.use', 'whatsapp.use', 'whatsapp.manage',
+  'workflows.use', 'workflows.manage', 'integrations.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -25,6 +26,8 @@ export const ERROR_CODES = [
   'STORAGE_NOT_CONFIGURED', 'STORAGE_FULL', 'PICTURE_UNSUPPORTED', 'MEDIA_BUSY', 'MEDIA_NO_REFERENCES', 'MEDIA_LOST', 'PRICE_UNKNOWN',
   'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
   'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
+  'WF_NOT_READY', 'WF_CHANGED', 'WF_INACTIVE', 'WF_TOO_MANY_RUNS', 'WF_STEP', 'WF_INTERRUPTED', 'WF_TOO_LARGE', 'WF_TOO_LONG', 'WF_DAY_LIMIT', 'WF_AI_FORMAT', 'WF_NOT_A_LIST', 'WF_AGENT', 'WF_NO_ADDRESS', 'WF_NOT_A_COLLEAGUE', 'WF_NO_CONVERSATION',
+  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

@@ -10,7 +10,7 @@ browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQ
 | Service | Public | Job |
 |---|---|---|
 | web | yes | Pages. Forwards `/api` to the API over the private network |
-| api | no | All business rules, one NestJS app split into modules; answers WhatsApp in the background |
+| api | no | All business rules, one NestJS app split into modules; answers WhatsApp and runs workflows in the background |
 | worker | no | Email, reading documents, making images and videos, scheduled cleanup |
 
 `packages/shared` holds validation, permissions and email templates. `packages/database` holds the schema, migrations,
@@ -85,7 +85,7 @@ An agent is a name plus numbered, unchangeable versions of its settings. A run a
 A run waiting for approval is stored and holds no credits. It closes after a week. Steps that finished are charged even if a later one fails.
 One agent can hand work to others, one level deep; actions that need approval are not possible inside handed-over work.
 
-Tools that the brief names and that need later phases: workflows, calendar and customer integrations (6 and 7), and database tools.
+Tools for agents that the brief names and that are still open: starting workflows, calendars (phase 7), and databases.
 
 ## Images and videos
 
@@ -135,7 +135,40 @@ a user id, or both, and are joined when the missing one shows up.
 
 Not built: the unofficial Evolution API adapter (it breaks WhatsApp's terms for most uses), Meta's embedded signup (needs Meta's approval as a
 provider), bulk campaigns, voice transcription, and templates with pictures or special buttons. The CRM is the contact list with tags and notes;
-links to outside systems come in phase 6.
+links to outside systems go through workflows.
+
+## Workflows and integrations
+
+A workflow is one document: steps, the lines between them, and settings. Drafts are saved while they are edited; publishing checks them and writes a
+version that never changes, so a run always finishes with the version it started with. The rules for what is allowed and what comes next live in
+`packages/shared/src/workflows.ts` and are used by the editor and the server alike.
+
+1. **Start.** By hand, on a schedule, by a form or webhook, or by a WhatsApp message. `WorkflowStarter` is the only way in. A message, form or minute
+   can start a workflow once, and one workflow at most 300 times an hour, which also ends workflows that start each other.
+2. **Go on.** A queue in the API process carries runs forward one step at a time. Everything is in Postgres: `plan()` works out the next step from the
+   finished ones, so any process can continue where another stopped. A lease lets only one work on a run.
+3. **Wait.** A delay or a question to a person ends the job. A sweep every minute starts schedules, wakes what is due and picks up what a crash left.
+4. **Fail.** A step that may have been felt outside (a message, a payment call, a new row) is written down before it starts. After a crash it is
+   marked as interrupted and never repeated by itself. A person can go on from the failed step; finished steps are not repeated.
+
+| Risk | What stops it |
+|---|---|
+| Strangers steering an agent through a form or WhatsApp | Unattended agents have no memory, see only shared documents, trust no address in the text, and are refused every action that needs approval |
+| Injection | Blanks are filled in once with plain data, no code. SQL takes values only as `$1`; sheets are written as RAW, so nothing becomes a formula; values in a web address are encoded |
+| Reaching private servers | Web calls and databases go through the public-address check; a workflow cannot call OmniAI itself |
+| Leaking a saved key | Encrypted with `AI_ENCRYPTION_KEY` and tied to its row; sent only to its own server, never along a redirect; never in the history |
+| Spam in the platform's name | OmniAI's own address writes only to members of the workspace. Customers get mail from the workspace's own Gmail or Resend |
+| Emptying the balance | A credit limit per workflow and 24 hours |
+| Borrowing connections | Row-level security: a connection of another workspace does not exist |
+
+**n8n.** Its free licence does not allow a product whose customers build their own automations on it (see risk 1), so customer workflows run on this
+engine. n8n is a connection: a workspace enters the address and API key of *its own* n8n, and a step starts a workflow there through its Webhook node.
+
+**Google** needs one OAuth client for the whole platform, entered under Administration. Asked for: `spreadsheets`, `drive.file` (only files OmniAI made)
+and `gmail.send` (cannot read mail). The first and last are sensitive scopes, so Google has to review the app before the public can connect.
+
+Not built: incoming email as a start (reading Gmail is a restricted scope with a paid security assessment; mailboxes come with phase 7), Outlook and
+calendars (phase 7), ready-made CRM connectors (use *Any web service* or a webhook), loops inside loops, and charging for steps without AI (phase 8).
 
 ## Security in place
 
@@ -155,10 +188,9 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
 
 ## Risks that change later phases
 
-1. **n8n licence (phase 6).** n8n's [licence FAQ](https://docs.n8n.io/n8n-community-license/community-license/license-faq.md)
-   says a SaaS where customers build their own automations with n8n as the backend is not allowed under the free licence, even
-   if they never see n8n. Workflows *you* built and customers only trigger are allowed. So either buy a commercial licence, or
-   run customer workflows on OmniAI's own engine (BullMQ) and use n8n only for your own workflows. The second is the default plan.
+1. **n8n licence.** n8n's [licence FAQ](https://docs.n8n.io/n8n-community-license/community-license/license-faq.md) does not allow a SaaS where
+   customers build their own automations with n8n as the backend under the free licence, even if they never see n8n. Checked again on 28 December 2026.
+   Hosting n8n for customers inside OmniAI would need a commercial licence. Connecting a customer's own n8n does not.
 2. **WhatsApp AI policy.** Since 15 January 2026 Meta bars general-purpose AI assistants from the Business API, except in countries where the law
    forces it to allow them. Customer-service assistants of a business are allowed, with a clear way to reach a person. The assistant's rules say both.
    Meta decides who counts as an "AI provider", so read its [terms](https://www.whatsapp.com/legal/business-solution-terms) before selling this widely.

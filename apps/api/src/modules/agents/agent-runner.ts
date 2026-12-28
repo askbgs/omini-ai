@@ -25,6 +25,7 @@ const MAX_CALLS_PER_TURN = 8;
 const MAX_EMAILS = 5;
 const MAX_MEMORIES = 50;
 const HISTORY_RUNS = 10;
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 const LANGUAGES = { en: 'English', ta: 'Tamil', si: 'Sinhala' } as const;
 const PAGE_PROBLEMS = { blocked: 'This address may not be read.', unreachable: 'The server did not answer properly.', unsupported: 'This is not a text page.', too_large: 'The reply is too large.' };
 
@@ -34,7 +35,7 @@ type Execution = AgentExecution & { steps: AgentExecutionStep[] };
 
 interface Job {
   ctx: OrgContext; execution: AgentExecution; config: AgentConfig; model: AiModel; provider: AiProvider; settings: AiSettings;
-  state: RunState; sources: RunSource[]; budget: Budget; usage: UsageRow[]; child: boolean; signal: AbortSignal;
+  state: RunState; sources: RunSource[]; budget: Budget; usage: UsageRow[]; child: boolean; /** Started by a workflow: nobody is there to approve, and the input may come from a stranger. */ unattended?: boolean; signal: AbortSignal;
   inputTokens: number; outputTokens: number; delegates: { id: string; name: string; description: string }[];
 }
 class LimitError extends Error { constructor(readonly code: ErrorCode) { super(code); } }
@@ -74,10 +75,28 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
 
   // --- Starting, deciding, stopping ---
 
-  async start(ctx: OrgContext, agentId: string, input: { input: string; threadId?: string }) {
+  /**
+   * For workflows. What starts one can come from anyone, so the agent sees only what the whole workspace shares, has no memory of
+   * the person it runs for, trusts no address in the text, and is refused every action that a person would have to approve.
+   */
+  async runUnattended(ctx: OrgContext, agentId: string, input: string, signal: AbortSignal): Promise<RunItem> {
+    const { event, run } = await this.start(ctx, agentId, { input }, true);
+    const id = (event as { run: RunItem }).run.id;
+    const stop = () => this.running.get(id)?.abort.abort(new Error('stopped'));
+    signal.addEventListener('abort', stop, { once: true });
+    let end: RunItem | null = null;
+    const work = run((e) => { if (e.type === 'end') end = e.run; });
+    if (signal.aborted) stop();
+    try { await work; } finally { signal.removeEventListener('abort', stop); }
+    if (!end) throw new AppError(500, 'INTERNAL');
+    return end;
+  }
+
+  async start(ctx: OrgContext, agentId: string, input: { input: string; threadId?: string }, unattended = false) {
     const [provider, settings] = await Promise.all([this.ai.provider(), this.ai.settings()]);
     const { execution, config, model, state, hold, delegates } = await this.db.tenant(ctx.org.id, async (tx) => {
       const { agent, config, model } = await this.load(tx, ctx, agentId);
+      if (unattended) { if (agent.visibility !== 'WORKSPACE') throw new AppError(404, 'NOT_FOUND'); config.tools = config.tools.filter((t) => t !== 'memory'); }
       // One lock per person, so parallel requests cannot slip past the count.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-run:${ctx.user.id}`}))`;
       const threadId = input.threadId ?? randomUUID();
@@ -86,15 +105,16 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
         tx.agentExecution.count({ where: { threadId, status: { in: ['RUNNING', 'WAITING_APPROVAL'] } } }),
         input.threadId ? tx.agentExecution.findMany({ where: { threadId, agentId, userId: ctx.user.id, parentId: null, status: 'COMPLETE' }, orderBy: { createdAt: 'desc' }, take: HISTORY_RUNS }) : [],
       ]);
-      if (active >= MAX_RUNNING || open) throw new AppError(409, 'AGENT_BUSY');
+      if ((active >= MAX_RUNNING && !unattended) || open) throw new AppError(409, 'AGENT_BUSY');
       if (input.threadId && !(await tx.agentExecution.count({ where: { threadId, agentId, userId: ctx.user.id } }))) throw new AppError(404, 'NOT_FOUND');
-      const delegates = await this.delegates(tx, ctx, agentId, config);
+      const delegates = await this.delegates(tx, ctx, agentId, config, unattended);
       const execution = await tx.agentExecution.create({ data: { organizationId: ctx.org.id, agentId, userId: ctx.user.id, threadId, version: agent.version, modelName: model.name, input: input.input } });
       const history = earlier.reverse().flatMap((e): ChatMessage[] => [say('user', e.input), say('assistant', e.output)]);
       const state = await this.newState(tx, ctx, { id: agentId, name: agent.name }, config, history, input.input, earlier.map((e) => e.input));
+      if (unattended) { state.hosts = hostsIn(config.instructions); state.tainted = true; }
       return { execution, config, model, state, delegates, hold: await this.hold(tx, ctx, execution, config) };
     });
-    const job = { ctx, execution, config, model, provider, settings, state, sources: [], budget: new Budget(hold.amount), usage: [], child: false, inputTokens: 0, outputTokens: 0, delegates };
+    const job = { ctx, execution, config, model, provider, settings, state, sources: [], budget: new Budget(hold.amount), usage: [], child: false, unattended, inputTokens: 0, outputTokens: 0, delegates };
     return { event: { type: 'start', run: runItem({ ...execution, steps: [] }) } satisfies AgentRunEvent as AgentRunEvent, run: (emit: Emit) => this.launch(job, hold.id, [], emit) };
   }
 
@@ -147,8 +167,8 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     return { agent, config, model };
   }
 
-  private delegates(tx: Tx, ctx: OrgContext, agentId: string, config: AgentConfig) {
-    return tx.agent.findMany({ where: { id: { in: config.delegateIds, not: agentId }, OR: [{ visibility: 'WORKSPACE' }, { createdById: ctx.user.id }] }, select: { id: true, name: true, description: true }, orderBy: { name: 'asc' } });
+  private delegates(tx: Tx, ctx: OrgContext, agentId: string, config: AgentConfig, sharedOnly = false) {
+    return tx.agent.findMany({ where: { id: { in: config.delegateIds, not: agentId }, OR: [{ visibility: 'WORKSPACE' }, ...(sharedOnly ? [] : [{ createdById: ctx.user.id }])] }, select: { id: true, name: true, description: true }, orderBy: { name: 'asc' } });
   }
 
   private async hold(tx: Tx, ctx: OrgContext, execution: AgentExecution, config: AgentConfig) {
@@ -278,7 +298,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
         let text: string;
         if (!checked.ok) text = await this.closeStep(job, step.id, 'FAILED', checked.problem, 0, emit);
         else if (config.approveAll || checked.tool.needsApproval(checked.args, run)) {
-          if (job.child) text = await this.closeStep(job, step.id, 'DENIED', 'This action needs approval, which is not possible inside a delegated task. Report back what should be done instead.', 0, emit);
+          if (job.child || job.unattended) text = await this.closeStep(job, step.id, 'DENIED', 'This action needs approval, which is not possible inside a delegated or automatic task. Report back what should be done instead.', 0, emit);
           else {
             await this.setStep(job, step.id, { status: 'WAITING_APPROVAL' }, emit);
             state.pending.push({ stepId: step.id, callId: call.id, name: call.name, args: checked.args });
@@ -407,7 +427,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       ctx, config, state, sources: job.sources, signal: job.signal, provider: job.provider, settings, model: job.model, privateHosts: this.env.PRIVATE_FETCH_HOSTS, delegates: job.delegates,
       search: async (query) => {
         const startedAt = performance.now();
-        const { passages, calls } = await this.knowledge.retrieve(orgId, query, { knowledgeBaseIds: config.knowledgeBaseIds, userId: ctx.user.id, limit: 8 });
+        const { passages, calls } = await this.knowledge.retrieve(orgId, query, { knowledgeBaseIds: config.knowledgeBaseIds, userId: job.unattended ? NOBODY : ctx.user.id, limit: 8 });
         for (const { costUsd, ...c } of calls) {
           const millicredits = toMillicredits(costUsd, settings);
           budget.spend(millicredits);
@@ -454,17 +474,18 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     const loaded = await this.db.tenant(ctx.org.id, async (tx) => {
       const { agent, config, model } = await this.load(tx, ctx, agentId);
       const execution = await tx.agentExecution.create({ data: { organizationId: ctx.org.id, agentId, userId: ctx.user.id, threadId: randomUUID(), parentId: parent.execution.id, version: agent.version, modelName: model.name, input: task } });
-      const state = await this.newState(tx, ctx, { id: agentId, name: agent.name }, config, [], task, []);
+      const state = await this.newState(tx, ctx, { id: agentId, name: agent.name }, parent.unattended ? { ...config, tools: config.tools.filter((t) => t !== 'memory') } : config, [], task, []);
       // The task was written by a model, so the addresses in it are not trusted beyond what the parent already trusts.
       state.hosts = hostsIn(config.instructions).concat(parent.state.hosts);
       state.urls = [...parent.state.urls];
       state.tainted = parent.state.tainted;
+      if (parent.unattended) config.tools = config.tools.filter((t) => t !== 'memory');
       return { execution, config, model, state };
     }).catch((e: unknown) => { throw e instanceof AppError ? new ToolError(`That agent cannot run right now (${e.code}).`) : e; });
 
     const child: Job = {
       ...loaded, ctx, provider: parent.provider, settings: parent.settings, sources: [], budget: new Budget(BigInt(loaded.config.maxCredits) * BigInt(MILLICREDITS), parent.budget),
-      usage: parent.usage, child: true, signal: parent.signal, inputTokens: 0, outputTokens: 0, delegates: [],
+      usage: parent.usage, child: true, unattended: parent.unattended, signal: parent.signal, inputTokens: 0, outputTokens: 0, delegates: [],
     };
     let result: Awaited<ReturnType<AgentRunner['failure']>>;
     try { result = { errorCode: null, ...(await this.work(child, [], () => undefined)) }; } catch (error) { result = await this.failure(child, error); }

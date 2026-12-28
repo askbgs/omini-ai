@@ -11,6 +11,7 @@ import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER, REDIS } from '../../common/infra.module.js';
 import { TextService } from '../ai/text.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
+import { WorkflowStarter } from '../workflows/starter.js';
 import { ChannelService, withThread, type Thread } from './channel.service.js';
 import { startOfDay } from './connections.service.js';
 import { MetaError } from './meta.js';
@@ -46,7 +47,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
   private readonly storage: Storage | null;
 
   constructor(
-    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly knowledge: KnowledgeService,
+    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly knowledge: KnowledgeService, private readonly workflows: WorkflowStarter,
     @Inject(ENV) env: Env, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger,
   ) {
     this.queue = new Queue(QUEUES.whatsapp, { connection: redis, defaultJobOptions: { attempts: 6, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true, removeOnFail: true } });
@@ -152,7 +153,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       const row = await tx.whatsappMessage.create({
         data: { organizationId: orgId, conversationId: t.id, direction: 'IN', author: 'CUSTOMER', metaId: m.id, kind: content.kind, text: content.text.slice(0, 20_000), mediaId: content.media?.id, mediaType: content.media?.type, mediaName: content.media?.name?.slice(0, 200), status: 'RECEIVED', sentAt, createdAt: new Date() }, // inside the lock, so the order is the order of arrival
       });
-      if (content.kind === 'system') return { row, contact, answer: false };
+      if (content.kind === 'system') return { row, contact, numberId: number.id, answer: false };
       await tx.whatsappConversation.update({
         where: { id: t.id },
         data: {
@@ -164,11 +165,18 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       const word = content.kind === 'text' ? optWord(content.text) : null;
       if (word === 'STOP') await tx.whatsappContact.update({ where: { id: contact.id }, data: { optedOutAt: new Date() } });
       if (word === 'START' && contact.optedOutAt) await tx.whatsappContact.update({ where: { id: contact.id }, data: { optedOutAt: null } });
-      return { row, contact, answer: content.answer };
+      return { row, contact, numberId: number.id, answer: content.answer };
     });
     if (!saved) return;
     if (content.media) await this.fetchFile(c, saved.row);
-    if (saved.answer) await this.queue.add('reply', { organizationId: orgId, conversationId: saved.row.conversationId, messageId: saved.row.id }, { delay: IncomingService.replyDelayMs, jobId: `reply-${saved.row.id}` });
+    if (!saved.answer) return;
+    // STOP and START are between the customer and the business, never the start of something automatic.
+    const taken = content.kind === 'text' && optWord(content.text) ? false : await this.workflows.whatsapp(orgId, saved.numberId, {
+      text: content.text.slice(0, 20_000), name: saved.contact.name, phone: saved.contact.phone ? `+${saved.contact.phone}` : '', contact_id: saved.contact.id, conversation_id: saved.row.conversationId, kind: content.kind, message_id: saved.row.id,
+    }).catch((e: Error) => { this.logger.error({ err: e.message }, 'could not look for WhatsApp workflows'); return false; });
+    // Marked as answered, so neither the assistant nor the sweep speaks as well.
+    if (taken) { await this.db.tenant(orgId, (tx) => tx.whatsappConversation.update({ where: { id: saved.row.conversationId }, data: { answeredUntil: saved.row.createdAt } })); return; }
+    await this.queue.add('reply', { organizationId: orgId, conversationId: saved.row.conversationId, messageId: saved.row.id }, { delay: IncomingService.replyDelayMs, jobId: `reply-${saved.row.id}` });
   }
 
   private async contact(tx: Tx, organizationId: string, m: IncomingMessage, who: IncomingContact | undefined): Promise<WhatsappContact> {

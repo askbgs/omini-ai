@@ -51,6 +51,15 @@ describe('OpenRouter streaming', () => {
     const { p } = provider(stream('data: {"choices":[{"delta":{"content":"par"}}]}\n\ndata: {"error":{"code":429,"message":"slow down"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}\n\n'));
     await expect(collect(p)).rejects.toMatchObject({ code: 'AI_BUSY' });
   });
+  it('asks again once when a kept connection turns out to be closed', async () => {
+    const closed = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_SOCKET' } });
+    const good = provider(closed(), Response.json({ data: [] }));
+    await good.p.listModels();
+    expect(good.http).toHaveBeenCalledTimes(2);
+    const dead = provider(closed(), closed());
+    await expect(dead.p.listModels()).rejects.toMatchObject({ code: 'AI_UNAVAILABLE' });
+    expect(dead.http).toHaveBeenCalledTimes(2);
+  });
   it.each([[401, 'AI_NOT_CONFIGURED', 1], [402, 'AI_BALANCE_LOW', 1], [403, 'AI_REJECTED', 1], [404, 'MODEL_UNAVAILABLE', 1], [429, 'AI_BUSY', 2], [502, 'AI_UNAVAILABLE', 2]])('maps HTTP %i to %s after %i call(s)', async (status, code, calls) => {
     const { p, http } = provider(err(status), err(status));
     await expect(collect(p)).rejects.toMatchObject({ code });

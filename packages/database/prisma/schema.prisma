@@ -105,6 +105,10 @@ model User {
   waConversations     WhatsappConversation[]
   waMessages          WhatsappMessage[]
 
+  workflows Workflow[]
+  integrationConnections IntegrationConnection[]
+  workflowDecisions WorkflowStep[]
+
   @@map("users")
 }
 
@@ -1120,4 +1124,143 @@ model WhatsappWebhookEvent {
   @@unique([connectionId, hash])
   @@index([processedAt, createdAt])
   @@map("whatsapp_webhook_events")
+}
+
+enum WorkflowRunStatus {
+  RUNNING
+  WAITING
+  COMPLETE
+  FAILED
+  STOPPED
+}
+
+enum WorkflowStepStatus {
+  RUNNING
+  LOOPING
+  WAITING
+  COMPLETE
+  FAILED
+}
+
+enum ConnectionKind {
+  GOOGLE
+  TELEGRAM
+  RESEND
+  POSTGRES
+  HTTP
+  N8N
+}
+
+model IntegrationConnection {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  kind ConnectionKind
+  name String
+  account String @default("")
+  secret String
+  services String[] @default([])
+  errorCode String? @map("error_code")
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy User? @relation(fields: [createdById], references: [id])
+  @@index([organizationId])
+  @@map("integration_connections")
+}
+
+model Workflow {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  name String
+  description String @default("")
+  draft Json
+  revision Int @default(1)
+  publishedRevision Int? @map("published_revision")
+  version Int @default(0)
+  isActive Boolean @default(false) @map("is_active")
+  trigger String?
+  publicToken String @unique @map("public_token")
+  nextRunAt DateTime? @map("next_run_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy User? @relation(fields: [createdById], references: [id])
+  versions WorkflowVersion[]
+  runs WorkflowRun[]
+  @@unique([id, organizationId])
+  @@index([organizationId, updatedAt(sort: Desc)])
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  workflowId String @map("workflow_id") @db.Uuid
+  number Int
+  definition Json
+  publishedById String? @map("published_by_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  @@unique([workflowId, number])
+  @@map("workflow_versions")
+}
+
+model WorkflowRun {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  workflowId String @map("workflow_id") @db.Uuid
+  startedById String? @map("started_by_id") @db.Uuid
+  version Int?
+  definition Json?
+  trigger String
+  input Json @default("{}")
+  status WorkflowRunStatus @default(RUNNING)
+  errorCode String? @map("error_code")
+  errorText String? @map("error_text")
+  millicredits BigInt @default(0)
+  dedupeKey String? @map("dedupe_key")
+  wakeAt DateTime? @map("wake_at") @db.Timestamptz(3)
+  busyUntil DateTime? @map("busy_until") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  steps WorkflowStep[]
+  @@unique([id, organizationId])
+  @@unique([workflowId, dedupeKey])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([workflowId, createdAt(sort: Desc)])
+  @@map("workflow_runs")
+}
+
+model WorkflowStep {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  runId String @map("run_id") @db.Uuid
+  nodeId String @map("node_id")
+  iteration Int @default(-1)
+  type String
+  status WorkflowStepStatus @default(RUNNING)
+  handle String?
+  input Json?
+  output Json?
+  errorCode String? @map("error_code")
+  errorText String? @map("error_text")
+  attempts Int @default(1)
+  millicredits BigInt @default(0)
+  fileKey String? @map("file_key")
+  wakeAt DateTime? @map("wake_at") @db.Timestamptz(3)
+  decidedById String? @map("decided_by_id") @db.Uuid
+  startedAt DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  run WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation(fields: [decidedById], references: [id])
+  @@unique([runId, nodeId, iteration])
+  @@map("workflow_steps")
 }

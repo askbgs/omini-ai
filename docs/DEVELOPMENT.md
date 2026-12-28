@@ -26,7 +26,10 @@ S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true` and the web app with `MEDIA
 `tests/fake-meta.mjs` stands in for Meta; start the API with `META_GRAPH_URL=http://localhost:4555/graph`. `POST http://localhost:4555/customer` with
 `{"from":"94771234567","text":"Hi"}` lets a customer write to the connected number.
 
-The whole browser suite signs up more accounts than one address may in a short time. Run `whatsapp` separately, after emptying the test Redis.
+The whole browser suite signs up more accounts than one address may in a short time. Run `whatsapp` and `workflows` separately, after emptying the test Redis.
+
+`tests/fake-integrations.mjs` stands in for Google, Telegram and n8n; start the API with `INTEGRATIONS_TEST_URL=http://localhost:4555`. Production refuses this
+variable.
 
 Browser tests need `PRIVATE_FETCH_HOSTS=localhost:4555`, `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
 once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with

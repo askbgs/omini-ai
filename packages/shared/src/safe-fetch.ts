@@ -1,4 +1,4 @@
-import { lookup as dnsLookup } from 'node:dns';
+import { lookup as dnsLookup, promises as dnsPromises } from 'node:dns';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
@@ -26,6 +26,14 @@ export function isPublicAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 4) return !forbidden.check(address, 'ipv4');
   return family === 6 && publicV6.check(address, 'ipv6') && !forbiddenV6.check(address, 'ipv6');
+}
+
+/** The public address behind a name, for connections that are not web requests. Connect to this address, not to the name. */
+export async function publicAddress(host: string): Promise<string> {
+  const found = isIP(host) ? [host] : (await dnsPromises.lookup(host, { all: true }).catch(() => { throw new SafeFetchError('unreachable', 'name not found'); })).map((a) => a.address);
+  const usable = found.find(isPublicAddress);
+  if (!usable) throw new SafeFetchError('blocked', 'private address');
+  return usable;
 }
 
 export interface SafeFetchOptions {

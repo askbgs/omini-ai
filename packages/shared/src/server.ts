@@ -43,6 +43,8 @@ const envSchema = z
     S3_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     /** Tests only: address of a stand-in for Meta's Graph API. */
     META_GRAPH_URL: z.url().default('https://graph.facebook.com/v26.0'),
+    /** Tests only: address of a stand-in for Google and Telegram. */
+    INTEGRATIONS_TEST_URL: z.url().optional(),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })
   .superRefine((env, ctx) => {
@@ -53,6 +55,7 @@ const envSchema = z
     }
     if (env.NODE_ENV === 'production') {
       if (env.PRIVATE_FETCH_HOSTS.length) fail('PRIVATE_FETCH_HOSTS', 'is for tests only');
+      if (env.INTEGRATIONS_TEST_URL) fail('INTEGRATIONS_TEST_URL', 'is for tests only');
       if (env.EMAIL_TRANSPORT === 'file') fail('EMAIL_TRANSPORT', 'file writes sign-in links to disk and is for development only');
       if (!env.APP_URL.startsWith('https://') && !env.APP_URL.startsWith('http://localhost')) fail('APP_URL', 'must use https in production');
     }

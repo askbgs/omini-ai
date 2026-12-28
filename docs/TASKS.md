@@ -64,10 +64,21 @@
 - [ ] First run with a real number (everything so far used a stand-in for Meta)
 - [ ] Voice messages as text; templates with pictures; bulk campaigns; one-click signup through Meta
 
+## Phase 6: Workflows and integrations ✅ (28 December 2026)
+
+- [x] Visual editor: add by click or drag, connect, undo, autosave, checks before publishing, test runs shown on the canvas
+- [x] Five starts, 24 kinds of steps: AI, decisions, lists, waiting, approval, sending, data
+- [x] Own engine: survives restarts, never repeats a sent message, goes on from the failed step, history for 30 days
+- [x] Public forms, webhooks, WhatsApp start, schedules in any time zone
+- [x] Integrations: Google Sheets, Drive and Gmail; Telegram; Resend; PostgreSQL; any web API with a saved key; the workspace's own n8n
+- [x] Templates, copy, import and export as a file, credit limit per workflow
+- [ ] First run with real Google, Telegram and n8n accounts (everything so far used stand-ins)
+- [ ] Google's review of the app, before customers can connect
+- [ ] Incoming email as a start; workflows as a tool for agents; step charges (phase 8)
+
 ## Later
 
-- [ ] Phase 6 (next): workflow editor and engine, integrations. **Decide the n8n licence question first**
-- [ ] Phase 7: personal assistant
+- [ ] Phase 7 (next): personal assistant, tasks, reminders, calendars and mailboxes
 - [ ] Phase 8: plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**
 - [ ] Phase 9: admin panel, two-step login, custom roles, audit viewer
 - [ ] Phase 10: monitoring, load tests, acceptance against the definition of done

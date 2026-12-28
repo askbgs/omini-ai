@@ -8,6 +8,7 @@ export type AuditAction =
   | 'credits.granted' | 'admin.ai_key_saved' | 'admin.ai_key_removed' | 'admin.ai_settings_changed' | 'admin.ai_model_changed' | 'admin.email_saved' | 'admin.email_removed'
   | 'knowledge.created' | 'knowledge.removed' | 'knowledge.document_removed' | 'agent.created' | 'agent.updated' | 'agent.removed' | 'agent.email_sent' | 'agent.api_called'
   | 'whatsapp.connected' | 'whatsapp.disconnected' | 'whatsapp.number_changed' | 'whatsapp.contact_removed'
+  | 'workflow.created' | 'workflow.published' | 'workflow.activated' | 'workflow.deactivated' | 'workflow.removed' | 'integration.connected' | 'integration.removed' | 'admin.google_saved' | 'admin.google_removed'
   | 'admin.embedding_changed' | 'chat.shared' | 'chat.unshared';
 
 @Injectable()

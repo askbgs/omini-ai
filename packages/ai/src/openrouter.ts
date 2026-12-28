@@ -305,13 +305,21 @@ export class OpenRouterProvider implements AiProvider {
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     let response: Response;
     try {
-      response = await this.http(this.baseUrl + path, {
+      const call = () => this.http(this.baseUrl + path, {
         ...init,
         headers: {
           authorization: `Bearer ${this.options.apiKey}`, 'content-type': 'application/json',
           ...(this.options.appUrl && { 'http-referer': this.options.appUrl }), 'x-title': 'OmniAI',
         },
         signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+      });
+      const startedAt = Date.now();
+      response = await call().catch((error: Error & { cause?: { code?: string } }) => {
+        // A kept connection that the other side closed while it was idle: the question never arrived, so asking again costs nothing twice.
+        // Pictures and videos are too expensive for even a small doubt.
+        const stale = ['UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE'].includes(error.cause?.code ?? '') && Date.now() - startedAt < 500 && !/^\/(images|videos)/.test(path);
+        if (!stale || signal?.aborted) throw error;
+        return call();
       });
     } catch (error) {
       if (signal?.aborted) throw signal.reason;

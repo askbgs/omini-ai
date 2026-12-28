@@ -137,7 +137,7 @@ function Notifications() {
   });
   const unread = data?.unread ?? 0;
   return (
-    <Menu_.Root onOpenChange={(open) => { if (!open && unread) markRead.mutate(); }}>
+    <Menu_.Root onOpenChange={(open) => { if (open) void queryClient.invalidateQueries({ queryKey: ['notifications'] }); else if (unread) markRead.mutate(); }}>
       <Menu_.Trigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label={unread ? `${t('header.notifications')}, ${t('header.unread', { count: unread })}` : t('header.notifications')}>
           <Bell className="size-[18px]!" />{unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-fill" />}
@@ -150,7 +150,7 @@ function Notifications() {
           {data?.items.map((n) => (
             <div key={n.id} className="flex gap-2.5 px-3 py-2.5 text-sm">
               <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', !n.readAt && 'bg-fill')} />
-              <div className="min-w-0"><p>{t(`notifications.${n.type}` as never, n.params as never)}</p><p className="text-xs text-muted">{format.ago(n.createdAt)}</p></div>
+              <div className="min-w-0"><p className="[overflow-wrap:anywhere]">{t(`notifications.${n.type}` as never, n.params as never)}</p>{n.params.run && <Menu_.Item asChild><Link href={`/workflows/runs?run=${n.params.run}`} className="font-medium text-accent underline-offset-4 hover:underline">{t('common.open')}</Link></Menu_.Item>}<p className="text-xs text-muted">{format.ago(n.createdAt)}</p></div>
             </div>
           ))}
         </Menu_.Content>
@@ -213,7 +213,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   // Conversations scroll inside the page, with the text box always in view.
-  const fullHeight = path.startsWith('/chat') || path === '/whatsapp' || /^\/agents\/[0-9a-f-]{36}$/.test(path);
+  const fullHeight = path.startsWith('/chat') || path === '/whatsapp' || /^\/workflows\/[0-9a-f-]{36}$/.test(path) || /^\/agents\/[0-9a-f-]{36}$/.test(path);
   const refreshed = useRef(false);
   useEffect(() => {
     if (!me.session.shouldRefresh || refreshed.current) return;

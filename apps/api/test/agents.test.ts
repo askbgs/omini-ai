@@ -185,7 +185,7 @@ describe('approval', () => {
     await t.api('patch', `/agents/${id}`, { ...as(boss), body: { config: config({ instructions: 'Other' }) } }).expect(204);
     const both = await Promise.all([decide(waiting, { approve: [step] }), decide(waiting, { approve: [step] })]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(fake.state.apiCalls).toEqual([{ method: 'POST', path: '/shop-api/orders', body: '{"qty":2}' }]);
+    expect(fake.state.apiCalls).toMatchObject([{ method: 'POST', path: '/shop-api/orders', body: '{"qty":2}' }]);
     expect(finalRun(both.find((r) => r.status === 200)!.text)).toMatchObject({ status: 'COMPLETE', steps: [{ status: 'COMPLETE' }] });
     expect(await t.prisma.auditLog.count({ where: { action: 'agent.api_called', organizationId: boss.org } })).toBe(1);
   });

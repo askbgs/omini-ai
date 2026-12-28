@@ -120,7 +120,7 @@ for (const [name, width] of [['phone', 360], ['tablet', 820], ['laptop', 1280]] 
     await register(page, 'Wide', newEmail(`w${width}`));
     for (const locale of ['en', 'ta', 'si']) {
       await page.context().addCookies([{ name: 'locale', value: locale, url: page.url() }]);
-      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/m/workflows', '/m/nope']) {
+      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/m/assistant', '/m/nope']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
         const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

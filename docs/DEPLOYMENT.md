@@ -72,6 +72,12 @@ Without these variables the studios say that storage is not set up, and everythi
 Needs no variables, only `AI_ENCRYPTION_KEY` on omniai-api and a public https address in `APP_URL`, because Meta calls
 `APP_URL/api/v1/whatsapp/webhook/<id>`. If the address changes, every workspace has to press **New keys** once, which registers the new one.
 
+## Workflows, forms and integrations
+
+Need no variables, only `AI_ENCRYPTION_KEY` on omniai-api. Documents that workflows make also need the storage. Forms live at `APP_URL/f/<code>`,
+webhooks at `APP_URL/api/v1/hooks/<code>`. For Google, a platform administrator enters an OAuth client under **Administration → Google**; the page
+lists the steps and the redirect address. If `APP_URL` changes, add the new redirect address at Google.
+
 ## Without the CLI
 
 Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:
