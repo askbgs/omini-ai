@@ -11,7 +11,7 @@ import { useApiForm } from '@/lib/use-api-form';
 import { cn } from '@/lib/utils';
 
 const KEY = ['admin', 'ai'];
-const useReload = () => { const c = useQueryClient(); return () => { void c.invalidateQueries({ queryKey: KEY }); void c.invalidateQueries({ queryKey: ['models'] }); }; };
+const useReload = () => { const c = useQueryClient(); return () => Promise.all([c.invalidateQueries({ queryKey: KEY }), c.invalidateQueries({ queryKey: ['models'] })]); };
 
 function ProviderCard({ provider }: { provider: AdminAiOverview['provider'] }) {
   const t = useTranslations('admin');
@@ -24,7 +24,7 @@ function ProviderCard({ provider }: { provider: AdminAiOverview['provider'] }) {
     onSuccess: () => { form.reset(); toast(t('keyWorks')); reload(); },
   });
   const sync = useMutation({ mutationFn: () => api<{ total: number; added: number }>('/admin/ai/sync', { method: 'POST' }), onSuccess: (r) => toast(t('synced', r)), onSettled: reload });
-  const remove = useMutation({ mutationFn: () => api('/admin/ai/key', { method: 'DELETE' }), onSettled: () => { setRemoving(false); reload(); } });
+  const remove = useMutation({ mutationFn: () => api('/admin/ai/key', { method: 'DELETE' }), onSettled: () => { setRemoving(false); return reload(); } });
   return (
     <Card title={t('provider')}>
       <div className="space-y-4">
@@ -90,7 +90,7 @@ function Pricing({ settings }: { settings: AiSettingsInput }) {
           <Field label={t('admin.maxOutput')} inputMode="numeric" {...form.field('maxOutputTokens')} />
         </div>
         {Number.isFinite(example) && <p className="text-sm text-muted">{t('admin.example', { credits: format.number(example) })}</p>}
-        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-action" {...form.register('allowDataCollection')} />
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-fill" {...form.register('allowDataCollection')} />
           <span>{t('admin.dataCollection')}<span className="block text-muted">{t('admin.dataCollectionHint')}</span></span></label>
         <Button type="submit" busy={form.mutation.isPending}>{t('common.save')}</Button>
       </form>
@@ -109,8 +109,12 @@ function Models() {
   const [limit, setLimit] = useState(50);
   const params = new URLSearchParams({ ...(q && { q }), ...(!all && !q && { enabled: 'true' }) });
   const { data, error, refetch } = useQuery({ queryKey: [...KEY, 'models', params.toString()], queryFn: () => api<AdminModelItem[]>(`/admin/ai/models?${params}`), placeholderData: (d) => d });
+  // What was just ticked, shown until the reloaded list agrees, so a box never flicks back.
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const change = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: object }) => api(`/admin/ai/models/${id}`, { method: 'PATCH', body }), onSettled: reload, onError: (e) => toast(errorText(e), true),
+    mutationFn: ({ id, body }: { id: string; body: object }) => api(`/admin/ai/models/${id}`, { method: 'PATCH', body }),
+    onSettled: async (_r, _e, { id }) => { await reload(); setTicked(({ [id]: _done, ...rest }) => rest); },
+    onError: (e) => toast(errorText(e), true),
   });
   const usd = (n: number) => `$${Number(n.toFixed(n < 0.1 ? 4 : 2))}`;
   return (
@@ -128,11 +132,11 @@ function Models() {
         {data?.slice(0, limit).map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3 text-sm">
             <label className="flex min-w-0 flex-1 basis-60 items-start gap-3">
-              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-action" aria-label={t('admin.turnOn', { name: m.name })} checked={change.isPending && change.variables.id === m.id && 'isEnabled' in change.variables.body ? Boolean(change.variables.body.isEnabled) : m.isEnabled} onChange={(e) => change.mutate({ id: m.id, body: { isEnabled: e.target.checked } })} />
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-fill" aria-label={t('admin.turnOn', { name: m.name })} checked={ticked[m.id] ?? m.isEnabled} onChange={(e) => { const isEnabled = e.target.checked; setTicked((all) => ({ ...all, [m.id]: isEnabled })); change.mutate({ id: m.id, body: { isEnabled } }); }} />
               <span className="min-w-0"><span className="block font-medium">{m.name}</span><span className="block text-muted [overflow-wrap:anywhere]">{m.removed ? <span className="text-bad">{t('admin.withdrawn')}</span> : m.externalId}</span></span>
             </label>
             <span className="tabular-nums text-muted">{t('admin.price', { input: usd(m.inputUsdPerMillion), output: usd(m.outputUsdPerMillion) })}</span>
-            <span className="w-28 text-right">{m.isDefault ? <span className="font-medium text-cyan">{t('admin.default')}</span> : m.isEnabled && !m.removed && <Button variant="ghost" size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: m.id, body: { isDefault: true } })}>{t('admin.makeDefault')}</Button>}</span>
+            <span className="w-28 text-right">{m.isDefault ? <span className="font-medium text-accent">{t('admin.default')}</span> : m.isEnabled && !m.removed && <Button variant="ghost" size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: m.id, body: { isDefault: true } })}>{t('admin.makeDefault')}</Button>}</span>
           </li>
         ))}
       </ul>

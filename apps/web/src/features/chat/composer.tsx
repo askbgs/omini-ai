@@ -24,7 +24,7 @@ async function uploadFile(file: File, org: string): Promise<AttachmentItem> {
 
 export const FileChip = ({ file, children }: { file: AttachmentItem; children?: ReactNode }) => (
   <span className="flex max-w-full items-center gap-2 rounded-lg border bg-bg px-2.5 py-1.5 text-sm">
-    {file.kind === 'IMAGE' ? <ImageIcon className="size-4 shrink-0 text-violet" /> : <FileText className="size-4 shrink-0 text-cyan" />}
+    {file.kind === 'IMAGE' ? <ImageIcon className="size-4 shrink-0 text-accent" /> : <FileText className="size-4 shrink-0 text-accent" />}
     <span className="truncate">{file.name}</span>{children}
   </span>
 );
@@ -66,7 +66,7 @@ export function Composer(props: {
       onSubmit={(e) => { e.preventDefault(); if (ready) props.onSend(); }}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
       onDrop={(e) => { e.preventDefault(); setDragging(false); add([...e.dataTransfer.files]); }}
-      className={cn('rounded-2xl border bg-panel p-2 shadow-lg shadow-black/10 focus-within:border-blue', dragging && 'border-dashed border-cyan')}
+      className={cn('rounded-3xl border bg-panel p-2.5 focus-within:border-accent', dragging && 'border-dashed border-accent')}
     >
       {(draft.attachments.length > 0 || reading.length > 0) && (
         <div className="flex flex-wrap gap-2 p-1.5">
@@ -97,8 +97,8 @@ export function Composer(props: {
         <ModelPicker models={props.models} value={props.model} onChange={props.onModel} />
         <div className="flex-1" />
         {busy
-          ? <Button size="icon" variant="secondary" className="rounded-xl" aria-label={t('stop')} onClick={props.onStop}><Square className="size-3.5! fill-current" /></Button>
-          : <Button type="submit" size="icon" className="rounded-xl" aria-label={t('send')} disabled={!ready}><ArrowUp className="size-5!" /></Button>}
+          ? <Button size="icon" variant="secondary" aria-label={t('stop')} onClick={props.onStop}><Square className="size-3.5! fill-current" /></Button>
+          : <Button type="submit" size="icon" aria-label={t('send')} disabled={!ready}><ArrowUp className="size-5!" /></Button>}
       </div>
     </form>
   );

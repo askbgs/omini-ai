@@ -37,12 +37,12 @@ export function renderEmail(message: EmailMessage): { subject: string; html: str
   // Names are user input: strip line breaks so they cannot inject headers.
   const subject = fill(copy.subject).replace(/[\r\n]+/g, ' ');
   const text = `${fill(copy.body)}\n\n${copy.button}: ${url}\n\n${copy.note}`;
-  const html = `<!doctype html><html lang="${message.locale}"><body style="margin:0;padding:32px 16px;background:#eef1f8;font-family:'Noto Sans Tamil','Noto Sans Sinhala',Segoe UI,Arial,sans-serif;color:#141b30">
+  const html = `<!doctype html><html lang="${message.locale}"><body style="margin:0;padding:32px 16px;background:#f0f0ec;font-family:'Noto Sans Tamil','Noto Sans Sinhala',Segoe UI,Arial,sans-serif;color:#14140f">
 <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <p style="margin:0 0 24px;font-weight:700;font-size:18px">OmniAI</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.6">${fill(copy.body, escapeHtml)}</p>
-<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#2f5bea;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${copy.button}</a></p>
-<p style="margin:0;font-size:13px;line-height:1.6;color:#59627d">${copy.note}</p>
+<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#ffd60a;color:#14120a;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${copy.button}</a></p>
+<p style="margin:0;font-size:13px;line-height:1.6;color:#5e5d55">${copy.note}</p>
 </div></body></html>`;
   return { subject, html, text };
 }

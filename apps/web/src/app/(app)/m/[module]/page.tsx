@@ -13,8 +13,8 @@ export default async function ModulePage({ params }: PageProps<'/m/[module]'>) {
   const { icon: Icon, phase } = MODULES[key];
   return (
     <div className="max-w-lg py-8 sm:py-16">
-      <Icon className="mb-5 size-9 text-violet" strokeWidth={1.6} />
-      <h1 className="text-3xl font-bold tracking-tight">{t(`nav.${key}`)}</h1>
+      <span className="mb-7 grid size-16 place-items-center rounded-2xl bg-fill text-on-fill"><Icon className="size-8" strokeWidth={1.8} /></span>
+      <h1 className="text-4xl font-extrabold tracking-tight">{t(`nav.${key}`)}</h1>
       <p className="mt-3 text-lg">{t(`modules.${key}`)}</p>
       <p className="mt-3 text-muted">{t('modules.notBuilt', { n: phase })}</p>
       <Button asChild variant="secondary" className="mt-7"><Link href="/">{t('modules.back')}</Link></Button>

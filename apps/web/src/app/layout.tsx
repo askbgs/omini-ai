@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: 'One Platform. Every AI. Unlimited Possibilities.',
   robots: { index: false },
 };
-export const viewport: Viewport = { themeColor: '#0a0f1e' };
+export const viewport: Viewport = { themeColor: '#000000' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();

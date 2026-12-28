@@ -13,8 +13,8 @@ import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
 import { setCookie } from '@/lib/utils';
 
-const Title = ({ children }: { children: ReactNode }) => <h1 className="mb-6 text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{children}</h1>;
-const TextLink = (props: ComponentProps<typeof Link>) => <Link {...props} className="font-medium text-blue underline-offset-4 hover:underline" />;
+const Title = ({ children }: { children: ReactNode }) => <h1 className="mb-7 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere]">{children}</h1>;
+const TextLink = (props: ComponentProps<typeof Link>) => <Link {...props} className="font-medium text-accent underline-offset-4 hover:underline" />;
 const withNext = (path: string, next: string) => (next === '/' ? path : `${path}?next=${encodeURIComponent(next)}`);
 
 /** A full page load, so nothing cached from another account survives a change of user. */
@@ -48,7 +48,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <>
       <Title>{t('login.title')}</Title>
-      <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
         {form.mutation.error && <ErrorNote error={form.mutation.error} />}
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
         <PasswordField label={t('password')} autoComplete="current-password" {...form.field('password')} />
@@ -70,7 +70,7 @@ export function RegisterForm({ next, email = '' }: { next: string; email?: strin
   return (
     <>
       <Title>{t('register.title')}</Title>
-      <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
         {form.mutation.error && <ErrorNote error={form.mutation.error} />}
         <Field label={t('name')} autoComplete="name" {...form.field('name')} />
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
@@ -92,7 +92,7 @@ export function ForgotForm() {
     <>
       <Title>{t('forgot.title')}</Title>
       {form.mutation.isSuccess ? <p role="status">{t('forgot.done')}</p> : (
-        <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+        <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
           <p className="text-muted">{t('forgot.body')}</p>
           {form.mutation.error && <ErrorNote error={form.mutation.error} />}
           <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
@@ -116,7 +116,7 @@ export function ResetForm({ token }: { token: string }) {
       {form.mutation.isSuccess ? (
         <><p role="status" className="mb-5">{t('reset.done')}</p><Button asChild className="w-full"><Link href="/login">{t('login.submit')}</Link></Button></>
       ) : (
-        <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+        <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
           {form.mutation.error && <ErrorNote error={form.mutation.error} />}
           <PasswordField label={t('newPassword')} autoComplete="new-password" hint={t('passwordHint')} {...form.field('password')} />
           <Button type="submit" className="w-full" busy={form.mutation.isPending}>{t('reset.submit')}</Button>

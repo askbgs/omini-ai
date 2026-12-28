@@ -167,7 +167,9 @@
     "stepName": "Name your workspace",
     "stepInvite": "Invite a teammate",
     "resend": "Send the email again",
-    "resent": "Email sent to {email}"
+    "resent": "Email sent to {email}",
+    "ask": "Ask AI anything",
+    "askSend": "Ask"
   },
   "activity": {
     "org": {
@@ -360,7 +362,10 @@
     "you": "User",
     "sharedMissing": "This link does not work. It may have been replaced or switched off.",
     "viewerOnly": "Your role in this workspace cannot use AI chat. Ask an owner to make you a member.",
-    "recent": "Recent chats"
+    "recent": "Recent chats",
+    "starter1": "Write a polite message to a customer whose order is late",
+    "starter2": "Plan a week of social media posts for my shop",
+    "starter3": "Explain cash flow to me with a simple example"
   },
   "admin": {
     "title": "AI settings",

@@ -56,11 +56,11 @@ export function Message({ message: m, writing, thinking, busy, versions, onVersi
         </div>
       )}
       {mine
-        ? <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-raised px-4 py-2.5 [overflow-wrap:anywhere]">{m.content}</p>
+        ? <p className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-raised px-5 py-3 [overflow-wrap:anywhere]">{m.content}</p>
         : m.content && <Markdown text={m.content} />}
       {writing && !m.content && (
         <p role="status" className="flex items-center gap-2.5 text-muted">
-          <span className="flex gap-1" aria-hidden>{['bg-blue', 'bg-cyan', 'bg-violet'].map((c, i) => <span key={c} className={cn('size-1.5 animate-pulse rounded-full', c)} style={{ animationDelay: `${i * 200}ms` }} />)}</span>
+          <span className="flex gap-1" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className="size-1.5 animate-pulse rounded-full bg-fill" style={{ animationDelay: `${i * 200}ms` }} />)}</span>
           {t(thinking ? 'chat.thinking' : 'chat.writing')}
         </p>
       )}

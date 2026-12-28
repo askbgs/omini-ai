@@ -149,6 +149,19 @@ test('files, model choice, folders, search, sharing, deleting', async ({ page, b
   await expect(page.getByRole('cell', { name: 'openai/test-large' })).toBeVisible();
 });
 
+test('a question asked on the overview opens a chat and is answered', async ({ page }) => {
+  await signInWithCredits(page, 'Asker');
+  await page.goto('/');
+  await page.getByLabel('Ask AI anything').fill('from the front page');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('strong', { hasText: 'from the front page' })).toBeVisible();
+  await finished(page);
+  await expect(page.getByRole('article')).toHaveCount(2); // sent once
+  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('button', { name: 'Explain cash flow to me with a simple example' }).click();
+  await expect(composer(page)).toHaveValue('Explain cash flow to me with a simple example');
+});
+
 test('untrusted replies cannot run script or load remote images', async ({ page }) => {
   await signInWithCredits(page, 'Safe');
   const outside: string[] = [];
@@ -185,3 +198,19 @@ async function signInWithCredits(page: Page, name: string) {
   execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
   await page.goto('/chat');
 }
+
+test('nothing on the overview sticks out of a phone screen, in any language', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signInWithCredits(page, 'Narrow');
+  for (const locale of ['en', 'ta', 'si']) {
+    await page.context().addCookies([{ name: 'locale', value: locale, url: page.url() }]);
+    await page.goto('/');
+    await expect(page.locator('main a[href="/billing"]').first()).toBeVisible();
+    const out = await page.locator('main').evaluate((main) =>
+      [...main.querySelectorAll('*')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 1 && r.right > innerWidth - 12;
+      }).filter((e) => e.children.length === 0).map((e) => e.textContent));
+    expect(out, locale).toEqual([]);
+  }
+});

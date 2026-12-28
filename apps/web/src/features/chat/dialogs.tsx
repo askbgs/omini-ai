@@ -51,7 +51,7 @@ function InstructionsForm({ value, onSave, close }: { value: string; onSave: (te
       <label className="block space-y-2 text-sm"><span className="block text-muted">{t('chat.instructionsHint')}</span>
         <textarea rows={5} maxLength={4000} className={controlStyles} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
-      <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" className="size-4 accent-action" checked={always} onChange={(e) => setAlways(e.target.checked)} />{t('chat.instructionsDefault')}</label>
+      <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" className="size-4 accent-fill" checked={always} onChange={(e) => setAlways(e.target.checked)} />{t('chat.instructionsDefault')}</label>
       <Button type="submit" busy={save.isPending}>{t('common.save')}</Button>
     </form>
   );
@@ -77,7 +77,7 @@ function ShareForm({ chat, onChanged }: { chat: ConversationDetail; onChanged: (
         <legend className="sr-only">{t('chat.share')}</legend>
         {(['WORKSPACE', 'LINK'] as const).map((a) => (
           <label key={a} className="flex min-h-10 items-center gap-3 rounded-lg px-2 hover:bg-raised">
-            <input type="radio" name="access" className="size-4 accent-action" checked={access === a} onChange={() => { setAccess(a); share.reset(); }} />
+            <input type="radio" name="access" className="size-4 accent-fill" checked={access === a} onChange={() => { setAccess(a); share.reset(); }} />
             {a === 'WORKSPACE' ? t('chat.shareWorkspace', { name: org.name }) : t('chat.shareLink')}
           </label>
         ))}

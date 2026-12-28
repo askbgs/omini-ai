@@ -56,7 +56,11 @@ test('invite a teammate who signs up from the link, then change and remove them'
   const [owner, guest] = [newEmail('owner'), newEmail('guest')];
   await register(page, 'Owner', owner);
   await page.goto('/settings/workspace');
-  await page.getByLabel('Workspace name').fill('Trinco Traders');
+  const name = page.getByLabel('Workspace name');
+  await expect(async () => { // the form fills itself in just after it appears
+    await name.fill('Trinco Traders');
+    await expect(name).toHaveValue('Trinco Traders', { timeout: 200 });
+  }).toPass();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Workspace: Trinco Traders' })).toBeVisible();
 
@@ -125,3 +129,20 @@ for (const [name, width] of [['phone', 360], ['tablet', 820], ['laptop', 1280]] 
     }
   });
 }
+
+test('on a slow connection, early typing is kept and a password never reaches the address bar', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\.js(\?|$)/, async (route) => { await held; await route.continue(); });
+  await page.goto('/login', { waitUntil: 'commit' });
+  await page.getByLabel('Email').fill('early@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('typed too early');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(page.url()).not.toContain('early');
+  release();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeEnabled();
+  await expect(page.getByLabel('Email')).toHaveValue('early@example.com');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Email or password is wrong.')).toBeVisible(); // it was really sent
+});

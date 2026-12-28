@@ -23,10 +23,23 @@ export function useApiForm<I extends FieldValues, R = void>(options: {
       }
     },
   });
+  /** Text typed (or filled in by a password manager) before the page was ready is kept, not reset. */
+  const field = (name: Path<I>) => {
+    const { ref, ...rest } = form.register(name);
+    return {
+      ...rest,
+      ref: (el: HTMLInputElement | null) => {
+        const typed = el && el.type !== 'checkbox' ? el.value : '';
+        ref(el);
+        if (el && typed && el.value !== typed) form.setValue(name, typed as never);
+      },
+      error: form.formState.errors[name]?.message as string | undefined,
+    };
+  };
   return {
     ...form,
     mutation,
     onSubmit: form.handleSubmit((values) => mutation.mutate(values as unknown as I)),
-    field: (name: Path<I>) => ({ ...form.register(name), error: form.formState.errors[name]?.message as string | undefined }),
+    field,
   };
 }

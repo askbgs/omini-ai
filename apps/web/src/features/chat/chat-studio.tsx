@@ -12,7 +12,9 @@ import { menuBox, MenuItem } from '@/components/ui/menu';
 import { useToast } from '@/components/ui/toast';
 import { useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
+import { takeQuestion } from '@/lib/ask';
 import { latestLeaf, pathTo, versionsOf } from '@/lib/message-tree';
+import { cn } from '@/lib/utils';
 import { ChatList } from './chat-list';
 import { Composer, type Draft } from './composer';
 import { InstructionsDialog, ShareDialog } from './dialogs';
@@ -87,11 +89,21 @@ export function ChatStudio() {
   if ((live && !saved) || starting) shown.push({ id: 'answer', role: 'ASSISTANT', status: 'STREAMING', errorCode: null, modelName: model?.name ?? null, credits: null, content: live?.text ?? '', attachments: [] });
   const busy = !!live || !!starting || messages.some((m) => m.status === 'STREAMING');
 
+  const fresh = !id && !shown.length;
+
   // Follow the reply, unless the reader has scrolled up.
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useEffect(() => { follow.current = true; }, [id]);
   useLayoutEffect(() => { const el = scroller.current; if (el && follow.current) el.scrollTop = el.scrollHeight; });
+
+  // A question typed on the overview page is sent as soon as the models are known.
+  const ready = !!model && !id;
+  useEffect(() => {
+    const question = ready ? takeQuestion() : null;
+    if (question) void send({ content: question, attachments: [] }, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   const patch = (body: object) => api(`/chat/conversations/${id}`, { method: 'PATCH', body, org: org.id }).then(() => chat.refresh(id!));
   const stop = () => { if (id) chat.stop(id).catch((e: unknown) => toast(errorText(e), true)); };
@@ -129,10 +141,10 @@ export function ChatStudio() {
           </DialogPrimitive.Root>
           <h1 className="min-w-0 flex-1 truncate px-2 font-semibold">{id ? data?.title : t('chat.new')}</h1>
           <Button variant="ghost" size="icon" aria-label={t('chat.instructions')} title={t('chat.instructions')} onClick={() => setDialog('instructions')}>
-            <SlidersHorizontal className={(id ? data?.instructions : (newInstructions ?? me.user.chatInstructions)) ? 'text-cyan' : undefined} />
+            <SlidersHorizontal className={(id ? data?.instructions : (newInstructions ?? me.user.chatInstructions)) ? 'text-accent' : undefined} />
           </Button>
           {id && data && <>
-            <Button variant="ghost" size="icon" aria-label={t('chat.share')} title={t('chat.share')} disabled={busy} onClick={() => setDialog('share')}><Share2 className={data.share ? 'text-cyan' : undefined} /></Button>
+            <Button variant="ghost" size="icon" aria-label={t('chat.share')} title={t('chat.share')} disabled={busy} onClick={() => setDialog('share')}><Share2 className={data.share ? 'text-accent' : undefined} /></Button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" aria-label={t('chat.options')}><Ellipsis /></Button></DropdownMenu.Trigger>
               <DropdownMenu.Portal><DropdownMenu.Content align="end" className={menuBox}>
@@ -143,12 +155,12 @@ export function ChatStudio() {
           </>}
         </div>
 
-        <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} className={cn('min-h-0 overflow-y-auto', fresh ? 'mt-[9vh]' : 'flex-1')}>
           <div className="mx-auto max-w-3xl space-y-6 px-4 pb-8 pt-4 sm:px-6">
             {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
             {id && !data && !error && !shown.length && <div className="space-y-4"><Skeleton className="ml-auto h-11 w-1/2" /><Skeleton className="h-32" /></div>}
-            {!id && !shown.length && (
-              <div className="pt-[14vh]"><h2 className="text-3xl font-bold tracking-tight">{t('chat.empty')}</h2><p className="mt-3 max-w-md text-muted">{t('chat.emptyHint')}</p></div>
+            {fresh && (
+              <div><h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{t('chat.empty')}</h2><p className="mt-4 max-w-lg text-muted">{t('chat.emptyHint')}</p></div>
             )}
             {live?.trimmed && <p className="text-sm text-muted">{t('chat.trimmed')}</p>}
             {shown.map((m) => {
@@ -174,6 +186,13 @@ export function ChatStudio() {
 
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
           <Composer key={key === NEW ? NEW : 'chat'} draft={draft} onDraft={setDraft(key)} busy={busy} onSend={() => void send({ content: draft.content.trim(), attachments: draft.attachments }, true)} onStop={stop} models={models.data ?? []} model={model} onModel={chooseModel} />
+          {fresh && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {(['starter1', 'starter2', 'starter3'] as const).map((k) => (
+                <li key={k}><Button variant="secondary" size="sm" className="min-h-10 whitespace-normal py-2 text-left font-medium" onClick={() => setDraft(NEW)((d) => ({ ...d, content: t(`chat.${k}`) }))}>{t(`chat.${k}`)}</Button></li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

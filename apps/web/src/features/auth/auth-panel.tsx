@@ -11,7 +11,6 @@ const TAGLINE: Record<Locale, string> = {
   ta: 'ஒரே தளம். எல்லா AI-யும்.',
   si: 'එක වේදිකාවක්. සියලු AI.',
 };
-const TINT: Record<Locale, string> = { en: 'text-blue', ta: 'text-cyan', si: 'text-violet' };
 
 /** The tagline in all three languages doubles as the language switch. */
 export function AuthPanel({ children }: { children: ReactNode }) {
@@ -19,20 +18,20 @@ export function AuthPanel({ children }: { children: ReactNode }) {
   const t = useTranslations('common');
   const { switchTo, pending } = useSwitchLanguage();
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
-      <aside className="flex flex-col justify-between gap-6 border-b bg-panel px-5 py-5 sm:px-8 lg:border-b-0 lg:border-r lg:p-12">
-        <Logo />
-        <div role="group" aria-label={t('language')} className="flex gap-2 lg:flex-col lg:gap-7">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1.25fr_1fr] lg:grid-rows-1">
+      <aside className="flex flex-col justify-between gap-5 bg-fill px-5 py-5 text-on-fill sm:px-8 lg:p-12">
+        <Logo solid />
+        <div role="group" aria-label={t('language')} className="flex gap-2 lg:flex-col lg:gap-9">
           {LOCALES.map((l) => (
             <button
               key={l} type="button" lang={l} aria-pressed={l === locale} disabled={pending} onClick={() => switchTo(l)}
               className={cn(
-                'rounded-lg border px-3 py-1.5 text-left transition-colors lg:border-0 lg:p-0',
-                l === locale ? cn(TINT[l], 'border-current') : 'text-muted hover:text-ink lg:opacity-55 lg:hover:opacity-100',
+                'rounded-xl px-3.5 py-2 text-left outline-on-fill transition-opacity lg:rounded-none lg:p-0',
+                l === locale ? 'bg-on-fill text-fill lg:bg-transparent lg:text-on-fill' : 'bg-on-fill/10 lg:bg-transparent lg:opacity-55 lg:hover:opacity-100',
               )}
             >
-              <span className="hidden text-[clamp(1.75rem,3vw,2.75rem)] font-bold leading-[1.3] tracking-tight lg:block">{TAGLINE[l]}</span>
-              <span className="text-sm font-medium lg:mt-1 lg:block">{LANGUAGE_NAMES[l]}</span>
+              <span className="hidden whitespace-nowrap text-[clamp(1.75rem,3.1vw,3.5rem)] font-extrabold leading-[1.25] tracking-tight lg:block">{TAGLINE[l]}</span>
+              <span className="text-sm font-semibold lg:mt-1.5 lg:block lg:text-base">{LANGUAGE_NAMES[l]}</span>
             </button>
           ))}
         </div>

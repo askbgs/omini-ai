@@ -33,9 +33,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                 <li key={key}>
                   <Link
                     href={href as never} onClick={onNavigate} aria-current={active ? 'page' : undefined}
-                    className={cn('flex min-h-10 items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium', active ? 'bg-raised text-ink' : 'text-muted hover:bg-raised/60 hover:text-ink')}
+                    className={cn('flex min-h-10 items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium', active ? 'bg-fill font-semibold text-on-fill' : 'text-muted hover:bg-raised hover:text-ink')}
                   >
-                    <Icon className={cn('size-[18px] shrink-0', active && 'text-blue')} />
+                    <Icon className="size-[18px] shrink-0" />
                     <span className="min-w-0 flex-1">{t(`nav.${key}`)}</span>
                     {phase && <span className="text-xs font-normal whitespace-nowrap opacity-80">{t('common.phase', { n: phase })}</span>}
                   </Link>
@@ -58,14 +58,14 @@ function WorkspaceMenu() {
   return (
     <>
       <Menu_.Root>
-        <Menu_.Trigger className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border bg-panel px-3 text-sm font-medium hover:bg-raised" aria-label={`${t('workspace')}: ${org.name}`}>
+        <Menu_.Trigger className="flex min-h-10 min-w-0 items-center gap-2 rounded-xl bg-panel px-3.5 text-sm font-semibold hover:bg-raised" aria-label={`${t('workspace')}: ${org.name}`}>
           <span className="truncate sm:max-w-44">{org.name}</span><ChevronsUpDown className="size-3.5 shrink-0 text-muted" />
         </Menu_.Trigger>
         <Menu_.Portal>
           <Menu_.Content align="start" sideOffset={6} className={menuBox}>
             {me.organizations.map((o) => (
               <MenuItem key={o.id} onSelect={() => open(o.id)}>
-                <span className="flex-1 truncate">{o.name}</span>{o.id === org.id && <Check className="text-blue" />}
+                <span className="flex-1 truncate">{o.name}</span>{o.id === org.id && <Check className="text-accent" />}
               </MenuItem>
             ))}
             <Menu_.Separator className="my-1.5 border-t" />
@@ -140,7 +140,7 @@ function Notifications() {
     <Menu_.Root onOpenChange={(open) => { if (!open && unread) markRead.mutate(); }}>
       <Menu_.Trigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label={unread ? `${t('header.notifications')}, ${t('header.unread', { count: unread })}` : t('header.notifications')}>
-          <Bell className="size-[18px]!" />{unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-cyan" />}
+          <Bell className="size-[18px]!" />{unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-fill" />}
         </Button>
       </Menu_.Trigger>
       <Menu_.Portal>
@@ -149,7 +149,7 @@ function Notifications() {
           {!data?.items.length && <p className="px-3 pb-3 text-sm text-muted">{t('header.noNotifications')}</p>}
           {data?.items.map((n) => (
             <div key={n.id} className="flex gap-2.5 px-3 py-2.5 text-sm">
-              <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', !n.readAt && 'bg-cyan')} />
+              <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', !n.readAt && 'bg-fill')} />
               <div className="min-w-0"><p>{t(`notifications.${n.type}` as never, n.params as never)}</p><p className="text-xs text-muted">{format.ago(n.createdAt)}</p></div>
             </div>
           ))}
@@ -182,7 +182,7 @@ function AccountMenu() {
           <Menu_.Separator className="my-1.5 border-t" />
           {LOCALES.map((l) => (
             <MenuItem key={l} lang={l} onSelect={() => { switchTo(l); saveLocale.mutate(l); }}>
-              <Languages className="text-muted" /><span className="flex-1">{LANGUAGE_NAMES[l]}</span>{l === locale && <Check className="text-blue" />}
+              <Languages className="text-muted" /><span className="flex-1">{LANGUAGE_NAMES[l]}</span>{l === locale && <Check className="text-accent" />}
             </MenuItem>
           ))}
           <Menu_.Separator className="my-1.5 border-t" />
@@ -201,7 +201,7 @@ function CreditPill() {
   const { data } = useOrgQuery<CreditBalance>('/billing/credits');
   if (!data) return null;
   return (
-    <Link href="/billing" className="hidden min-h-10 items-center rounded-lg px-3 text-sm font-medium tabular-nums hover:bg-raised md:flex">
+    <Link href="/billing" className="hidden min-h-10 items-center rounded-xl px-3 text-sm font-semibold tabular-nums text-accent hover:bg-raised md:flex">
       {t('credits', { amount: format.number(Math.floor(data.available * 10) / 10) })}
     </Link>
   );
@@ -221,11 +221,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-panel lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-bg lg:flex">
         <Link href="/" className="flex h-16 items-center px-6"><Logo /></Link>
         <NavLinks />
       </aside>
-      <header className="sticky top-0 z-40 flex h-16 items-center gap-1 border-b bg-bg/85 px-3 backdrop-blur sm:gap-2 sm:px-6">
+      <header className="sticky top-0 z-40 flex h-16 items-center gap-1 border-b bg-bg px-3 sm:gap-2 sm:px-6">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogPrimitive.Trigger asChild><Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('nav.open')}><Menu className="size-5!" /></Button></DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
@@ -246,7 +246,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Notifications />
         <AccountMenu />
       </header>
-      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8'}>{children}</main>
+      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12'}>{children}</main>
     </div>
   );
 }

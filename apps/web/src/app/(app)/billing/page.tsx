@@ -106,7 +106,7 @@ function Plans() {
         {plans.data?.map((p) => (
           <li key={p.key} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 py-3.5 text-sm">
             <span className="flex w-40 items-baseline gap-2 text-base font-semibold">{t(`plans.${p.key}` as 'plans.FREE')}
-              {subscription.data?.plan === p.key && <span className="text-xs font-medium text-cyan">{t('billing.current')}</span>}
+              {subscription.data?.plan === p.key && <span className="text-xs font-medium text-accent">{t('billing.current')}</span>}
             </span>
             <span className="min-w-52 flex-1">{t('billing.monthly', { credits: format.number(p.monthlyCredits) })}</span>
             <span className="min-w-40 text-muted">{t('billing.seats', { count: p.maxMembers })}</span>

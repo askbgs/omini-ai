@@ -3,38 +3,46 @@
 @import '@fontsource-variable/noto-sans-tamil';
 @import '@fontsource-variable/noto-sans-sinhala';
 
-/* Dark is the default look; light overrides the same tokens. */
+/*
+ * Black and yellow. Two yellows with different jobs:
+ *   fill    a solid block, always with on-fill text on top
+ *   accent  yellow as text or a thin line, darkened in the light theme so it stays readable
+ */
 :root {
   color-scheme: dark;
-  --bg: #0a0f1e;
-  --panel: #10172b;
-  --raised: #18213b;
-  --line: #243050;
-  --ink: #e9edf9;
-  --muted: #9aa6c6;
-  --blue: #6c93ff;
-  --cyan: #45d2e6;
-  --violet: #a58bff;
-  --action: #3f69f0;
-  --action-hover: #5178f5;
-  --good: #54d3a0;
-  --bad: #ff8b8b;
+  --bg: #000000;
+  --panel: #121211;
+  --raised: #20201d;
+  --line: #31312c;
+  --ink: #f8f7f2;
+  --muted: #a8a69c;
+  --fill: #ffd60a;
+  --fill-hover: #ffe45c;
+  --on-fill: #14120a;
+  --accent: #ffd60a;
+  --good: #6fd79b;
+  --bad: #ff8f80;
+  --code-key: #ffd60a;
+  --code-text: #9adbb0;
+  --code-number: #ffa36c;
+  --code-name: #f0e2a8;
 }
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f3f5fb;
-  --panel: #ffffff;
-  --raised: #e9edf8;
-  --line: #d5dbeb;
-  --ink: #131a30;
-  --muted: #55607f;
-  --blue: #2c55d8;
-  --cyan: #0b7f93;
-  --violet: #6a45d6;
-  --action: #2f57de;
-  --action-hover: #2348c2;
-  --good: #0e7a51;
-  --bad: #c22f3c;
+  --bg: #ffffff;
+  --panel: #f5f5f3;
+  --raised: #e8e8e4;
+  --line: #d8d8d2;
+  --ink: #14140f;
+  --muted: #5e5d55;
+  --accent: #7a5b00;
+  --fill-hover: #f2c800;
+  --good: #14703f;
+  --bad: #b3301f;
+  --code-key: #7a5b00;
+  --code-text: #14703f;
+  --code-number: #a8420a;
+  --code-name: #4a4524;
 }
 
 @theme inline {
@@ -44,11 +52,10 @@
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-blue: var(--blue);
-  --color-cyan: var(--cyan);
-  --color-violet: var(--violet);
-  --color-action: var(--action);
-  --color-action-hover: var(--action-hover);
+  --color-fill: var(--fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-on-fill: var(--on-fill);
+  --color-accent: var(--accent);
   --color-good: var(--good);
   --color-bad: var(--bad);
   --font-sans: 'Hanken Grotesk Variable', 'Noto Sans Tamil Variable', 'Noto Sans Sinhala Variable', system-ui, sans-serif;
@@ -60,7 +67,8 @@
   /* Tamil and Sinhala letters stack marks above and below the line, so they need more room. */
   html:lang(ta) body, html:lang(si) body { line-height: 1.65; }
   :is(h1, h2, h3) { text-wrap: balance; }
-  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: var(--fill); color: var(--on-fill); }
   button:not(:disabled), [role='menuitem'], select { cursor: pointer; }
 }
 
@@ -81,7 +89,7 @@
   .prose-chat ol { list-style: decimal; }
   .prose-chat li + li, .prose-chat li > :is(ul, ol) { margin-top: 0.3em; }
   .prose-chat li::marker { color: var(--muted); }
-  .prose-chat a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+  .prose-chat a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   .prose-chat blockquote { border-left: 2px solid var(--line); padding-left: 1em; color: var(--muted); }
   .prose-chat hr { border-top: 1px solid var(--line); }
   .prose-chat table { font-size: 0.94em; border-collapse: collapse; }
@@ -90,9 +98,9 @@
   .prose-chat pre { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 1em 3.5em 1em 1.1em; line-height: 1.6; }
   .prose-chat pre code { background: none; padding: 0; overflow-wrap: normal; }
   .hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
-  .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-built_in { color: var(--violet); }
-  .hljs-string, .hljs-addition, .hljs-regexp, .hljs-symbol { color: var(--good); }
-  .hljs-number, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable { color: var(--cyan); }
-  .hljs-title, .hljs-section, .hljs-name, .hljs-selector-class, .hljs-selector-id { color: var(--blue); }
+  .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-built_in { color: var(--code-key); }
+  .hljs-string, .hljs-addition, .hljs-regexp, .hljs-symbol { color: var(--code-text); }
+  .hljs-number, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable { color: var(--code-number); }
+  .hljs-title, .hljs-section, .hljs-name, .hljs-selector-class, .hljs-selector-id { color: var(--code-name); }
   .hljs-deletion { color: var(--bad); }
 }

@@ -39,7 +39,7 @@ export function ModelPicker({ models, value, onChange }: { models: ChatModel[]; 
                       {cost ? t('perReply', { credits: format.number(Number(cost.toPrecision(2))) }) : t('freeModel')}{m.vision && ` · ${t('seesImages')}`}
                     </span>
                   </span>
-                  <Check className={cn('mt-0.5 size-4 shrink-0 text-blue', m.id !== value?.id && 'invisible')} />
+                  <Check className={cn('mt-0.5 size-4 shrink-0 text-accent', m.id !== value?.id && 'invisible')} />
                 </button>
               </li>
             );

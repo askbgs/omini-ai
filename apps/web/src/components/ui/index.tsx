@@ -3,21 +3,21 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive, Slot } from 'radix-ui';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export const buttonStyles = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 [&_svg]:size-4',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:cursor-default aria-busy:opacity-70 [&_svg]:size-4',
   {
     variants: {
       variant: {
-        primary: 'bg-action text-white hover:bg-action-hover',
-        secondary: 'border bg-panel hover:bg-raised',
+        primary: 'bg-fill text-on-fill hover:bg-fill-hover disabled:bg-raised disabled:text-muted',
+        secondary: 'bg-raised hover:bg-line',
         ghost: 'text-muted hover:bg-raised hover:text-ink',
         danger: 'border border-bad/40 text-bad hover:bg-bad/10',
       },
-      size: { md: 'min-h-10 px-4 py-2', sm: 'min-h-8 px-3 py-1', icon: 'size-10' },
+      size: { md: 'min-h-11 px-5 py-2', sm: 'min-h-8 px-3 py-1', icon: 'size-10' },
     },
     defaultVariants: { variant: 'primary', size: 'md' },
   },
@@ -25,10 +25,16 @@ export const buttonStyles = cva(
 
 type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonStyles> & { asChild?: boolean; busy?: boolean };
 
+const never = () => () => {};
+/** False in the server's HTML, true once the page can handle a submit itself. */
+const useReady = () => useSyncExternalStore(never, () => true, () => false);
+
+/** A submit button stays off until then: a browser submitting on its own would put the fields in the address bar. */
 export function Button({ className, variant, size, asChild, busy, disabled, children, type = 'button', ...props }: ButtonProps) {
+  const ready = useReady();
   if (asChild) return <Slot.Root className={cn(buttonStyles({ variant, size }), className)} {...props}>{children}</Slot.Root>;
   return (
-    <button type={type} className={cn(buttonStyles({ variant, size }), className)} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+    <button type={type} className={cn(buttonStyles({ variant, size }), className)} disabled={disabled || busy || (type === 'submit' && !ready)} aria-busy={busy || undefined} {...props}>
       {busy && <LoaderCircle className="animate-spin" />}
       {children}
     </button>
@@ -36,7 +42,7 @@ export function Button({ className, variant, size, asChild, busy, disabled, chil
 }
 
 export const controlStyles =
-  'w-full min-h-11 rounded-lg border bg-bg px-3 py-2 text-base outline-offset-0 placeholder:text-muted/70 aria-invalid:border-bad sm:text-sm';
+  'w-full min-h-11 rounded-xl border bg-bg px-3.5 py-2 text-base outline-offset-0 placeholder:text-muted/70 aria-invalid:border-bad sm:text-sm';
 
 type FieldProps = ComponentProps<'input'> & { label: string; error?: string; hint?: string; trailing?: ReactNode };
 
@@ -58,10 +64,10 @@ export function Field({ label, error, hint, trailing, className, ...props }: Fie
 
 export function Card({ title, action, className, children, ...props }: ComponentProps<'section'> & { title?: string; action?: ReactNode }) {
   return (
-    <section className={cn('rounded-2xl border bg-panel p-5 sm:p-6', className)} {...props}>
+    <section className={cn('rounded-3xl bg-panel p-5 sm:p-7', className)} {...props}>
       {title && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{title}</h2>
+          <h2 className="text-lg font-bold tracking-tight">{title}</h2>
           {action}
         </div>
       )}
@@ -73,8 +79,8 @@ export function Card({ title, action, className, children, ...props }: Component
 export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('animate-pulse rounded-lg bg-raised', className)} />;
 
 export const PageTitle = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
-  <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-    <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{children}</h1>
+  <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+    <h1 className="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{children}</h1>
     {action}
   </div>
 );
@@ -98,7 +104,7 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
 }
 
 const overlay = 'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]';
-const sheet = 'fixed left-1/2 top-[12vh] z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-2xl border bg-panel p-6 shadow-2xl shadow-black/40 [animation:rise_.18s_ease-out]';
+const sheet = 'fixed left-1/2 top-[12vh] z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-3xl border bg-panel p-6 shadow-2xl shadow-black/40 [animation:rise_.18s_ease-out]';
 
 export function Dialog({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode }) {
   const t = useTranslations('common');
