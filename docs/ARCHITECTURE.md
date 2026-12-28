@@ -135,6 +135,6 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
    decline unrelated topics. The Personal Assistant cannot be offered on WhatsApp.
 3. **Stripe and Sri Lanka (phase 8).** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. A Sri Lankan
    company needs PayHere or another local gateway, or a merchant-of-record service for foreign cards. Confirm before phase 8.
-4. **Video cost.** One clip can cost more than a month of chat, and the free starting credits are fewer than one image costs. Set plan allowances from
-   real provider prices in phase 8.
+4. **Video cost.** One clip can cost more than a month of chat. The 500 free credits pay for about 12 images or 3 short silent clips, and every credit
+   used costs the platform real money. Set plan allowances from real provider prices in phase 8.
 5. **Translations.** Tamil and Sinhala were written for this build and need a native reader's review before launch.
