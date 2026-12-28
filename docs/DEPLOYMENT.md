@@ -1,35 +1,62 @@
 # Deploying to Railway
 
-Not deployed yet. The packaged API was started in production mode and migrated an empty database, but the Docker images
-themselves have not been built, because the build machine had no Docker. Expect to check the first build log.
+Not deployed yet. The packaged API and worker were run in production mode, but the Docker images themselves have not been
+built, because the build machine had no Docker. Expect to check the first build log.
 
-## Services
+`.railway/railway.ts` describes the whole project: Postgres, Redis, API, worker and web, with their variables. (Railway's older
+`railway.json` files are deprecated and new services cannot use them.)
 
-Create one project from the GitHub repository with:
+## First deploy
 
-1. **PostgreSQL**, the standard Railway database. Its image already includes pgvector, which phase 3 needs.
-2. **Redis**, with the eviction policy `noeviction`.
-3. **omniai-api**, **omniai-worker** and **omniai-web**, all from the same repository with root directory `/`. In each service's
-   settings, set the config file path to `/infrastructure/railway/api.json`, `worker.json` or `web.json`.
+1. Push this repository to GitHub, and allow Railway's GitHub app to read it.
+2. Set `REPO` at the top of `.railway/railway.ts`.
+3. Run, in the repository folder:
 
-Give a public domain to **omniai-web only**. Never expose the API: it trusts the client address that the web service forwards.
+   ```sh
+   pnpm install
+   npm install -g @railway/cli
+   railway login
+   railway init --name omniai
+   railway config plan
+   railway config apply
+   railway domain --service omniai-web --port 3000
+   ```
 
-## Variables
+4. The API and worker need the web address, so restart them once it exists:
 
-| Variable | api | worker | web |
+   ```sh
+   railway redeploy --service omniai-api --yes
+   railway redeploy --service omniai-worker --yes
+   ```
+
+   If a service has no successful build yet, add `--from-source`.
+5. Copy `AI_ENCRYPTION_KEY` from the variables of omniai-api into a password manager. Railway makes it once. Without it, a saved
+   OpenRouter key cannot be read.
+
+Only omniai-web gets a public domain. Never expose the API: it trusts the client address that the web service forwards.
+
+`apply` owns the variables listed in the file. A variable added only in the dashboard is removed by the next `apply`, unless its name is in
+`variables.ignore` at the bottom of the file.
+
+## Email
+
+The file starts with `EMAIL_TRANSPORT = 'disabled'`: sign-up works, invitation links are shared by hand, password reset is
+unavailable, and starting credits are granted without confirming the address. Do not open registration to the public in this mode.
+
+To turn email on, set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (from Resend) on omniai-api and omniai-worker in the dashboard, change
+`EMAIL_TRANSPORT` to `'resend'` in the file, and run `railway config apply`.
+
+## Without the CLI
+
+Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:
+
+| | omniai-api | omniai-worker | omniai-web |
 |---|---|---|---|
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | same | |
-| `REDIS_URL` | `${{Redis.REDIS_URL}}` | same | |
-| `APP_URL` | `https://${{omniai-web.RAILWAY_PUBLIC_DOMAIN}}` | same | |
-| `EMAIL_TRANSPORT` | `resend` | `resend` | |
-| `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM` | from Resend | same | |
-| `AI_ENCRYPTION_KEY` | `openssl rand -base64 32` | same value | |
-| `PORT` | `4000` | `4001` | `3000` |
-| `API_INTERNAL_URL` | | | `http://omniai-api.railway.internal:4000` |
+| Variable `RAILWAY_DOCKERFILE_PATH` | `infrastructure/docker/api.Dockerfile` | `infrastructure/docker/worker.Dockerfile` | `infrastructure/docker/web.Dockerfile` |
+| Pre-deploy command | `node node_modules/@omniai/database/dist/migrate-cli.js` | | |
+| Healthcheck path | `/health/ready` | `/` | `/login` |
 
-To start without email, set `EMAIL_TRANSPORT=disabled`. Sign-up works, invitation links are shared by hand, and password
-reset is unavailable. Starting credits are then granted without confirming the address, so do not open registration to the
-public in this mode.
+Leave the root directory empty, and copy the other variables from `.railway/railway.ts`.
 
 ## Each release
 

@@ -4,12 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build:packages": "pnpm --filter @omniai/shared --filter @omniai/database --filter @omniai/ai build",
     "admin:grant": "pnpm --filter @omniai/database admin:grant",
     "build": "pnpm -r --workspace-concurrency=1 build",
-    "typecheck": "pnpm -r --workspace-concurrency=1 typecheck",
+    "typecheck": "tsc -p .railway && pnpm -r --workspace-concurrency=1 typecheck",
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./apps/*\" dev",
     "db:generate": "pnpm --filter @omniai/database generate",
     "db:migrate": "pnpm --filter @omniai/database migrate",
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@playwright/test": "^1.51.1",
     "@types/node": "^22.0.0",
+    "railway": "3.26.0",
     "typescript": "5.9.3"
   }
 }
