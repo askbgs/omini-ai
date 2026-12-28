@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const aiSettingsSchema = z.object({
   /** How many credits one US dollar of provider cost is worth, before margin. */
   creditsPerUsd: z.number().int().min(1).max(1_000_000).default(1000),
-  marginPercent: z.number().min(0).max(1000).default(30),
+  marginPercent: z.number().min(0).max(1000).default(20),
   maxOutputTokens: z.number().int().min(256).max(64_000).default(4096),
   allowDataCollection: z.boolean().default(false),
 });

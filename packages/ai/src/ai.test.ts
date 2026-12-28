@@ -89,7 +89,7 @@ it('keeps only text models with a known price', async () => {
 
 describe('pricing', () => {
   it('adds margin and rounds up', () => {
-    expect(toMillicredits(0.01, settings)).toBe(13_000n); // 1 cent x 1.3 = 13 credits
+    expect(toMillicredits(0.01, settings)).toBe(12_000n); // 1 cent x 1.2 = 12 credits
     expect(toMillicredits(0.0000001, settings)).toBe(1n);
     expect(toMillicredits(0, settings)).toBe(0n);
   });

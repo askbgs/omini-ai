@@ -30,12 +30,12 @@ test('image studio: price first, then pictures, editing and the library', async 
   await page.getByLabel('Description').fill('tea');
   await page.getByRole('button', { name: 'Improve description' }).click();
   await expect(page.getByLabel('Description')).toHaveValue(/milk tea/);
-  await expect(page.getByText('39 credits ($0.039)')).toBeVisible();
+  await expect(page.getByText('36 credits ($0.036)')).toBeVisible();
   await page.getByText('2', { exact: true }).click();
-  await expect(page.getByText('78 credits ($0.078)')).toBeVisible();
+  await expect(page.getByText('72 credits ($0.072)')).toBeVisible();
   await page.getByText('16:9').click();
   await start.click();
-  await expect(page.getByText(/52 credits \(\$0\.052\)/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/48 credits \(\$0\.048\)/)).toBeVisible({ timeout: 20_000 });
   await loaded(page);
   expect(await credits(page)).toBeGreaterThan(940);
 
@@ -55,7 +55,7 @@ test('image studio: price first, then pictures, editing and the library', async 
   await page.getByLabel('Description').fill('Make the sky green');
   await start.click();
   await expect(page.getByText('Make the sky green').nth(1)).toBeVisible();
-  await expect(page.getByText(/26 credits/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/24 credits/)).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole('link', { name: 'My Creations' }).click();
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(3);
@@ -97,15 +97,15 @@ test('video studio: nothing is shown before it is ready, and a notification foll
   await page.goto('/videos');
   await page.getByLabel('Description').fill('Boats leave the harbour');
   const start = page.getByRole('button', { name: /^Make video/ });
-  await expect(page.getByText('156 credits ($0.156)')).toBeVisible();
+  await expect(page.getByText('144 credits ($0.144)')).toBeVisible();
   const length = page.getByRole('slider', { name: 'Length' });
   await length.press('ArrowRight');
   await expect(length).toHaveAttribute('aria-valuetext', '6 s');
-  await expect(page.getByText('234 credits ($0.234)')).toBeVisible();
+  await expect(page.getByText('216 credits ($0.216)')).toBeVisible();
   await length.press('Home');
-  await expect(page.getByText('156 credits ($0.156)')).toBeVisible();
+  await expect(page.getByText('144 credits ($0.144)')).toBeVisible();
   await page.getByText('With sound').click();
-  await expect(page.getByText('260 credits ($0.260)')).toBeVisible();
+  await expect(page.getByText('240 credits ($0.240)')).toBeVisible();
   await page.getByText('With sound').click();
   await start.click();
   await expect(page.getByText(/The video is being made/)).toBeVisible({ timeout: 15_000 });

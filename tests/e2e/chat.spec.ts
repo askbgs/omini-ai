@@ -27,7 +27,7 @@ test('an administrator connects OpenRouter and picks models', async ({ page }) =
   await expect(page.getByLabel('Offer Acme: Unlisted')).toBeChecked();
   await page.getByLabel('Margin added on top (%)').fill('50');
   await expect(page.getByText('uses 15 credits')).toBeVisible();
-  await page.getByLabel('Margin added on top (%)').fill('30');
+  await page.getByLabel('Margin added on top (%)').fill('20');
 });
 
 test('chat: stream, format, edit, rewrite, switch versions, reload', async ({ page }) => {
@@ -48,7 +48,7 @@ test('chat: stream, format, edit, rewrite, switch versions, reload', async ({ pa
   await finished(page);
   await expect(page.locator('strong', { hasText: 'வணக்கம் OmniAI' })).toBeVisible();
   await expect(page.locator('.hljs-keyword', { hasText: 'const' })).toBeVisible();
-  await expect(page.getByText('1.3 credits')).toBeVisible();
+  await expect(page.getByText('1.2 credits')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Chats' }).getByRole('button', { name: 'வணக்கம் OmniAI', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit' }).click();

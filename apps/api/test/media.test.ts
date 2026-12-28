@@ -67,21 +67,21 @@ describe('images', () => {
     expect(setup.models.find((m) => m.id === flash)).toMatchObject({ kind: 'IMAGE', isDefault: true, options: { maxReferences: 4, transparent: false } });
     expect(JSON.stringify(body)).not.toMatch(/pricing|costUsd|google\/|margin/i);
     const estimate = async (b: object) => (await t.api('post', '/media/estimate', { ...as(owner), body: b }).expect(200)).body.credits;
-    expect(await estimate({ kind: 'IMAGE', modelId: flash, count: 2 })).toBeCloseTo(78, 1); // 2 x $0.03 x 1000 x 1.3
-    expect(await estimate({ kind: 'VIDEO', modelId: veo, duration: 4, resolution: '720p', audio: false })).toBeCloseTo(156, 1);
+    expect(await estimate({ kind: 'IMAGE', modelId: flash, count: 2 })).toBeCloseTo(72, 1); // 2 x $0.03 x 1000 x 1.2
+    expect(await estimate({ kind: 'VIDEO', modelId: veo, duration: 4, resolution: '720p', audio: false })).toBeCloseTo(144, 1);
   });
 
   it('holds the price, makes the pictures, charges the real cost once, and serves them by signed link only', async () => {
     const started = (await image({ count: 2, style: 'poster', avoid: 'people', aspectRatio: '16:9' }).expect(201)).body as GenerationItem;
-    expect(started).toMatchObject({ status: 'QUEUED', estimate: 78, credits: 0, assets: [] });
+    expect(started).toMatchObject({ status: 'QUEUED', estimate: 72, credits: 0, assets: [] });
     expect(JSON.stringify(started)).not.toContain('finalPrompt');
-    expect(await wallet()).toEqual({ balance: 1000, reserved: 78 });
+    expect(await wallet()).toEqual({ balance: 1000, reserved: 72 });
     await work();
     const done = await job(started);
-    expect(done).toMatchObject({ status: 'COMPLETE', credits: 52 }); // 2 x $0.02
+    expect(done).toMatchObject({ status: 'COMPLETE', credits: 48 }); // 2 x $0.02
     expect(done.assets).toHaveLength(2);
     expect(done.assets[0]).toMatchObject({ mimeType: 'image/png', width: 768, height: 432, prompt: 'A harbour' });
-    expect(await wallet()).toEqual({ balance: 948, reserved: 0 });
+    expect(await wallet()).toEqual({ balance: 952, reserved: 0 });
     expect(fake.state.images.at(-1)!.prompt).toBe('A harbour\nStyle: Bold graphic poster, strong shapes, few colours.\nDo not show: people.');
     // A repeated job does nothing.
     const asked = fake.state.images.length;
@@ -94,7 +94,7 @@ describe('images', () => {
     expect((await fetch(downloadUrl)).headers.get('content-disposition')).toContain('A%20harbour.png');
     expect((await fetch(url.split('?')[0]!)).status).toBe(403);
     expect((await fetch(url.replace('/0.png', '/1.png'))).status).toBe(403);
-    expect(await t.prisma.usageRecord.findFirst({ where: { organizationId: owner.org, module: 'image' } })).toMatchObject({ model: 'google/test-flash-lite-image', status: 'COMPLETE', costExact: true, millicredits: 52_000n });
+    expect(await t.prisma.usageRecord.findFirst({ where: { organizationId: owner.org, module: 'image' } })).toMatchObject({ model: 'google/test-flash-lite-image', status: 'COMPLETE', costExact: true, millicredits: 48_000n });
   });
 
   it('costs nothing when it fails, says why, and charges only for what arrived', async () => {
@@ -114,9 +114,9 @@ describe('images', () => {
     await sweepMedia(deps());
     expect(fake.state.files.size).toBe(before);
     const half = await make({ prompt: '[half]', count: 2 });
-    expect(half).toMatchObject({ status: 'COMPLETE', credits: 26 });
+    expect(half).toMatchObject({ status: 'COMPLETE', credits: 24 });
     expect(half.assets).toHaveLength(1);
-    expect(await make({ prompt: '[nocost]', count: 2 })).toMatchObject({ credits: 78 });
+    expect(await make({ prompt: '[nocost]', count: 2 })).toMatchObject({ credits: 72 });
   });
 
   it('edits only pictures the person owns', async () => {
@@ -168,19 +168,19 @@ describe('images', () => {
 describe('videos', () => {
   it('never shows a result before the provider confirms it, then charges once', async () => {
     const g = (await video({ audio: false }).expect(201)).body as GenerationItem;
-    expect(g.estimate).toBe(156);
+    expect(g.estimate).toBe(144);
     await work();
     expect(await job(g)).toMatchObject({ status: 'RUNNING', assets: [], credits: 0 });
     await work(); // in progress
     expect(await job(g)).toMatchObject({ status: 'RUNNING', assets: [] });
-    expect((await wallet()).reserved).toBe(156);
+    expect((await wallet()).reserved).toBe(144);
     await work();
     const done = await job(g);
-    expect(done).toMatchObject({ status: 'COMPLETE', credits: 130, assets: [{ kind: 'VIDEO', mimeType: 'video/mp4' }] });
-    expect(await wallet()).toEqual({ balance: 870, reserved: 0 });
+    expect(done).toMatchObject({ status: 'COMPLETE', credits: 120, assets: [{ kind: 'VIDEO', mimeType: 'video/mp4' }] });
+    expect(await wallet()).toEqual({ balance: 880, reserved: 0 });
     expect(await waitingJobs()).toBe(0);
     await checkGeneration(deps(), { organizationId: owner.org, generationId: g.id, requestId: 'x' }, { last: true });
-    expect(await wallet()).toEqual({ balance: 870, reserved: 0 });
+    expect(await wallet()).toEqual({ balance: 880, reserved: 0 });
     expect(fake.state.videos.at(-1)).toMatchObject({ duration: 4, generate_audio: false });
     expect(await t.prisma.notification.findFirst({ where: { userId: owner.userId, type: 'media.videoReady' } })).toBeTruthy();
     expect((await fetch(done.assets[0]!.url, { headers: { range: 'bytes=0-9' } })).status).toBe(206);
@@ -192,9 +192,9 @@ describe('videos', () => {
     const data = { organizationId: owner.org, generationId: g.id, requestId: 'x' };
     await Promise.all([1, 2, 3].map(() => checkGeneration(deps(), data, { last: true })));
     const done = await job(g);
-    expect(done).toMatchObject({ status: 'COMPLETE', credits: 130 });
+    expect(done).toMatchObject({ status: 'COMPLETE', credits: 120 });
     expect(done.assets).toHaveLength(1);
-    expect(await wallet()).toEqual({ balance: 870, reserved: 0 });
+    expect(await wallet()).toEqual({ balance: 880, reserved: 0 });
     expect(await t.prisma.usageRecord.count({ where: { organizationId: owner.org, module: 'video', requestId: (await t.prisma.mediaGeneration.findUniqueOrThrow({ where: { id: g.id } })).requestId } })).toBe(1);
     await sweepMedia(deps());
     expect((await fetch(done.assets[0]!.url)).status).toBe(200);

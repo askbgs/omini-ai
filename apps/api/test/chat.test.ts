@@ -94,10 +94,10 @@ describe('chat', () => {
     expect(chat.title).toBe('வணக்கம், how are you?');
     expect(chat.messages.map((m) => [m.role, m.status])).toEqual([['USER', 'COMPLETE'], ['ASSISTANT', 'COMPLETE']]);
     expect(chat.messages[1]!.content).toBe(text);
-    expect(chat.messages[1]!.credits).toBe(1.3); // $0.001 x 1.3 x 1000
-    expect(await wallet()).toMatchObject({ balance: 498_700n, reserved: 0n });
+    expect(chat.messages[1]!.credits).toBe(1.2); // $0.001 x 1.2 x 1000
+    expect(await wallet()).toMatchObject({ balance: 498_800n, reserved: 0n });
     const usage = (await t.api('get', '/billing/usage', as(u)).expect(200)).body;
-    expect(usage).toEqual([{ model: 'google/test-flash', requests: 1, inputTokens: 100, outputTokens: 40, credits: 1.3 }]);
+    expect(usage).toEqual([{ model: 'google/test-flash', requests: 1, inputTokens: 100, outputTokens: 40, credits: 1.2 }]);
     expect(lastRequest().model).toBe('google/test-flash');
   });
 
@@ -155,7 +155,7 @@ describe('chat', () => {
     expect(events((await reply).text).at(-1)).toMatchObject({ type: 'end', status: 'STOPPED' });
     expect(fake.state.aborted).toBe(before + 1); // the provider was told to stop
     const last = (await detail(id)).messages.at(-1)!;
-    expect(last).toMatchObject({ status: 'STOPPED', credits: 2.6 }); // $0.002 from the lookup
+    expect(last).toMatchObject({ status: 'STOPPED', credits: 2.4 }); // $0.002 from the lookup
     expect(last.content).toContain('word1 ');
     expect((await wallet()).reserved).toBe(0n);
   });
@@ -173,14 +173,14 @@ describe('chat', () => {
     abort.abort();
     await until(async () => (await detail(id)).messages.at(-1)?.status === 'COMPLETE');
     await until(async () => (await wallet()).reserved === 0n);
-    expect((await wallet()).balance).toBe(498_700n);
+    expect((await wallet()).balance).toBe(498_800n);
   });
 
   it('shortens the reply to fit a small balance, and refuses an empty one', async () => {
     const set = (balance: bigint) => t.prisma.creditWallet.update({ where: { organizationId: u.org }, data: { balance } });
     await set(5000n); // 5 credits
     await send(await newChat(), 'hi', { modelId: models['openai/test-large'] }).expect(200);
-    expect(lastRequest().max_tokens).toBeLessThan(400);
+    expect(lastRequest().max_tokens).toBeLessThan(450);
     expect(lastRequest().max_tokens).toBeGreaterThan(200);
     await set(0n);
     const id = await newChat();
