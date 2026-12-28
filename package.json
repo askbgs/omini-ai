@@ -17,7 +17,8 @@
     "db:migrate": "pnpm --filter @omniai/database migrate",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "playwright test",
-    "docs:api": "pnpm --filter @omniai/api docs"
+    "docs:api": "pnpm --filter @omniai/api docs",
+    "check:production": "bash scripts/check-production.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.51.1",

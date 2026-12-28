@@ -55,6 +55,9 @@ importers:
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
+      docx:
+        specifier: ^9.21.0
+        version: 9.21.0
       helmet:
         specifier: ^9.0.0
         version: 9.0.0
@@ -64,6 +67,9 @@ importers:
       mammoth:
         specifier: 1.13.1
         version: 1.13.1
+      pg:
+        specifier: ^8.16.0
+        version: 8.23.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -95,15 +101,9 @@ importers:
       '@types/supertest':
         specifier: ^6.0.3
         version: 6.0.3
-      docx:
-        specifier: ^9.21.0
-        version: 9.21.0
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
-      pg:
-        specifier: ^8.16.0
-        version: 8.23.1
       supertest:
         specifier: ^7.1.0
         version: 7.3.2

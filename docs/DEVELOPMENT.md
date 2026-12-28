@@ -31,6 +31,8 @@ The whole browser suite signs up more accounts than one address may in a short t
 `tests/fake-integrations.mjs` stands in for Google, Telegram and n8n; start the API with `INTEGRATIONS_TEST_URL=http://localhost:4555`. Production refuses this
 variable.
 
+After adding a package to the API or worker, run `pnpm build && pnpm check:production`. It installs each service without test tools, as Railway does.
+
 Browser tests need `PRIVATE_FETCH_HOSTS=localhost:4555`, `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
 once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with
 `docker compose exec redis redis-cli flushdb`.
