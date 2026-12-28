@@ -9,7 +9,7 @@ built, because the build machine had no Docker. Expect to check the first build 
 ## First deploy
 
 1. Push this repository to GitHub, and allow Railway's GitHub app to read it.
-2. Set `REPO` at the top of `.railway/railway.ts`.
+2. Check that `REPO` at the top of `.railway/railway.ts` is your repository.
 3. Run, in the repository folder:
 
    ```sh

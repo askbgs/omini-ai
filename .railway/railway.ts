@@ -5,8 +5,8 @@
  */
 import { defineRailway, github, postgres, project, redis, service } from 'railway/iac';
 
-// Change this to your GitHub repository.
-const REPO = 'YOUR_GITHUB_NAME/omni-ai';
+// The GitHub repository Railway builds from.
+const REPO = 'askbgs/omini-ai';
 
 // 'disabled' or 'resend'. For resend, also set EMAIL_PROVIDER_API_KEY and EMAIL_FROM on both
 // services in the Railway dashboard: secrets do not belong in this file.
