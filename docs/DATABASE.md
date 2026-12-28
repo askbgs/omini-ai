@@ -11,7 +11,8 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 | Chat | conversations, conversation_folders, conversation_messages, conversation_attachments, conversation_shares |
 | Knowledge | knowledge_bases, knowledge_documents, knowledge_chunks |
 | Agents | agents, agent_versions, agent_executions, agent_execution_steps, agent_memories |
-| System | notifications, audit_logs, system_settings |
+| Media | media_models, media_generations, media_assets, media_folders, media_characters, storyboards |
+| System | notifications, audit_logs, system_settings, storage_trash |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.
 
@@ -25,8 +26,9 @@ transaction, so pooled connections stay clean. The first migration creates the r
 Row-level security separates workspaces. Privacy between colleagues (chats) is enforced by the API, which always filters by the
 author; a test checks every chat route. Connections run in UTC whatever the server's own time zone is.
 
-Documents attached to a chat are stored as extracted text only. Images are stored in the database, up to 8 MB each, until object
-storage arrives in phase 4.
+Documents attached to a chat are stored as extracted text only. Images attached to a chat are stored in the database, up to 8 MB each.
+Pictures and videos of the studios are in object storage; `media_assets` keeps only their keys. Deleting a row, in any way, puts its keys in
+`storage_trash`, and the worker then removes the files.
 
 ## Knowledge
 

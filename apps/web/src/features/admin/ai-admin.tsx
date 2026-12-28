@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useDeferredValue, useState } from 'react';
 import { Button, Card, ConfirmDialog, controlStyles, ErrorNote, Field, PageTitle, SelectField, Skeleton, useErrorText } from '@/components/ui';
+import { MediaModels } from './media-models';
 import { AdminTabs } from './tabs';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -197,6 +198,7 @@ export function AiAdmin() {
           <div className="lg:col-span-3"><Pricing settings={data.settings} /></div>
           <div className="lg:col-span-3"><SearchModel key={data.embedding.model} current={data.embedding} /></div>
           <div className="lg:col-span-3"><Models /></div>
+          <div className="lg:col-span-3"><MediaModels /></div>
         </div>
       )}
     </>

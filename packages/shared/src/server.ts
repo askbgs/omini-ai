@@ -4,8 +4,10 @@ import { z } from 'zod';
 
 export * from './emails.js';
 export * from './mailer.js';
+export * from './pictures.js';
 export * from './queues.js';
 export * from './safe-fetch.js';
+export * from './storage.js';
 export * from './web-page.js';
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -32,6 +34,13 @@ const envSchema = z
     OPENROUTER_BASE_URL: z.url().optional(),
     /** Tests only: comma-separated host:port pairs that agents and knowledge bases may read although they are private. */
     PRIVATE_FETCH_HOSTS: z.string().default('').transform((v) => v.split(',').filter(Boolean)),
+    /** Where pictures and videos are kept. Without all four, the studios say that storage is not set up. */
+    S3_ENDPOINT: z.url().optional(),
+    S3_BUCKET: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })
   .superRefine((env, ctx) => {

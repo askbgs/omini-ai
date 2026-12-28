@@ -145,15 +145,15 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
 const overlay = 'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]';
 const sheet = 'fixed left-1/2 top-[12vh] z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-3xl border bg-panel p-6 shadow-2xl shadow-black/40 [animation:rise_.18s_ease-out]';
 
-export function Dialog({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode }) {
+export function Dialog({ open, onOpenChange, title, wide, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; wide?: boolean; children: ReactNode }) {
   const t = useTranslations('common');
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlay} />
-        <DialogPrimitive.Content className={sheet} aria-describedby={undefined}>
+        <DialogPrimitive.Content className={cn(sheet, wide && 'top-[5vh] max-h-[90vh] max-w-4xl')} aria-describedby={undefined}>
           <div className="mb-4 flex items-start justify-between gap-4">
-            <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), '-mr-2 -mt-1 px-2')} aria-label={t('close')}><X /></DialogPrimitive.Close>
           </div>
           {children}

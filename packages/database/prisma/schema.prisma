@@ -1,6 +1,7 @@
 // OmniAI schema. Phase 1: identity, tenancy, credit ledger, notifications, audit.
 // Phase 2: AI providers, model registry, usage, chat.
 // Phase 3: knowledge bases, agents.
+// Phase 4: images, videos, media library.
 // Later phases add their own models in their own migrations (see docs/DATABASE.md).
 
 generator client {
@@ -376,6 +377,8 @@ model ModelProvider {
 
   credential ProviderCredential?
   models     AiModel[]
+
+  mediaModels MediaModel[]
 
   @@map("model_providers")
 }
@@ -756,4 +759,155 @@ model AgentMemory {
 
   @@index([agentId, userId])
   @@map("agent_memories")
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum MediaOrigin {
+  GENERATED
+  UPLOAD
+}
+
+/// SUBMITTING is set just before the provider is asked, so a restarted job can never ask twice.
+enum GenerationStatus {
+  QUEUED
+  SUBMITTING
+  RUNNING
+  COMPLETE
+  FAILED
+  CANCELLED
+}
+
+/// Image and video models with what they can do and what they cost, as the provider describes them.
+model MediaModel {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId   String    @map("provider_id") @db.Uuid
+  externalId   String    @map("external_id")
+  kind         MediaKind
+  name         String
+  capabilities Json
+  pricing      Json
+  isEnabled    Boolean   @default(false) @map("is_enabled")
+  isDefault    Boolean   @default(false) @map("is_default")
+  removedAt    DateTime? @map("removed_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider    ModelProvider     @relation(fields: [providerId], references: [id])
+  generations MediaGeneration[]
+
+  @@unique([providerId, externalId, kind])
+  @@map("media_models")
+}
+
+/// One request for images or a video. Private to the person who made it.
+model MediaGeneration {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  kind           MediaKind
+  modelId        String?          @map("model_id") @db.Uuid
+  modelName      String           @map("model_name")
+  prompt         String
+  params         Json
+  status         GenerationStatus @default(QUEUED)
+  errorCode      String?          @map("error_code")
+  providerJobId  String?          @map("provider_job_id")
+  reservationId  String?          @map("reservation_id") @db.Uuid
+  estimate       BigInt
+  millicredits   BigInt           @default(0)
+  requestId      String           @map("request_id")
+  submittedAt    DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  finishedAt     DateTime?        @map("finished_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  model  MediaModel?  @relation(fields: [modelId], references: [id])
+  assets MediaAsset[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, userId, kind, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@map("media_generations")
+}
+
+model MediaFolder {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([id, organizationId])
+  @@index([organizationId, userId])
+  @@map("media_folders")
+}
+
+/// A file in object storage. A trigger notes its keys in storage_trash when the row goes.
+model MediaAsset {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  generationId   String?     @map("generation_id") @db.Uuid
+  folderId       String?     @map("folder_id") @db.Uuid
+  kind           MediaKind
+  origin         MediaOrigin
+  name           String
+  storageKey     String      @unique @map("storage_key")
+  thumbnailKey   String?     @map("thumbnail_key")
+  mimeType       String      @map("mime_type")
+  size           Int
+  width          Int?
+  height         Int?
+  isFavorite     Boolean     @default(false) @map("is_favorite")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  generation MediaGeneration? @relation(fields: [generationId], references: [id])
+  characters MediaCharacter[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, userId, createdAt(sort: Desc)])
+  @@index([generationId])
+  @@map("media_assets")
+}
+
+/// A person, animal or thing that should look the same in several scenes.
+model MediaCharacter {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  name           String
+  description    String   @default("")
+  assetId        String   @map("asset_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId])
+  @@map("media_characters")
+}
+
+model Storyboard {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  title          String
+  idea           String
+  scenes         Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, userId])
+  @@map("storyboards")
+}
+
+/// Files whose row is gone and that still have to be removed from storage.
+model StorageTrash {
+  key       String   @id
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("storage_trash")
 }

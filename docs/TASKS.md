@@ -39,10 +39,22 @@
 - [ ] First run with real models. OpenRouter's web search tool is in beta and was only tested against a stand-in
 - [ ] Follow links and read whole websites; structured (JSON) answers; tools for databases, calendar and workflows
 
+## Phase 4: creative studio ✅ (28 December 2026)
+
+- [x] Private file storage (Railway bucket, or any S3 service) with signed links
+- [x] Image Studio: new, change, variations, remove background, enlarge; reference pictures, shape, size, quality, style, leave out, 1 to 4 pictures
+- [x] Video Studio: from text, from a first and last picture, with reference pictures; length, shape, quality, sound
+- [x] Better descriptions by AI, storyboards with scenes, saved characters
+- [x] Price before starting; hold, real cost afterwards, free when it fails; recovery after crashes
+- [x] Library: search, folders, favourites, uploads, download, delete
+- [x] Administrators choose the image and video models
+- [ ] First run with real models (everything so far used a stand-in server)
+- [ ] Joining the scenes of a storyboard into one film
+- [ ] Move chat images from the database to file storage
+
 ## Later
 
-- [ ] Phase 4 (next): image and video studios, media library, R2 storage
-- [ ] Phase 5: WhatsApp Cloud API, limited to business-purpose agents
+- [ ] Phase 5 (next): WhatsApp Cloud API, limited to business-purpose agents
 - [ ] Phase 6: workflow editor and engine, integrations. **Decide the n8n licence question first**
 - [ ] Phase 7: personal assistant
 - [ ] Phase 8: plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**

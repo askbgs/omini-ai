@@ -19,6 +19,10 @@ The API tests start it themselves. For the browser tests, run it and start the s
 `OPENROUTER_BASE_URL=http://localhost:4555/api/v1`, an `AI_ENCRYPTION_KEY`, and an empty database; `DATABASE_URL` and the `psql` command must
 be available too.
 
+`tests/fake-media.mjs` and `tests/fake-storage.mjs` stand in for the image and video services and for S3; the second checks AWS signatures by itself.
+For the studios, start the API and worker with `S3_ENDPOINT=http://localhost:4555/s3 S3_BUCKET=test-media S3_ACCESS_KEY_ID=test-key
+S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true` and the web app with `MEDIA_ORIGIN=http://localhost:4555`.
+
 Browser tests need `PRIVATE_FETCH_HOSTS=localhost:4555`, `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
 once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with
 `docker compose exec redis redis-cli flushdb`.

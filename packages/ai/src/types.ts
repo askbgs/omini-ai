@@ -56,6 +56,41 @@ export interface CatalogModel {
 
 export interface EmbeddingModel { externalId: string; name: string; usdPerMillion: number; maxTokens: number }
 
+// --- Images and video ---
+export interface ImageCapabilities {
+  aspectRatios: string[]; resolutions: string[]; qualities: string[];
+  /** Images per request the provider accepts. More are made with several requests. */
+  maxPerRequest: number;
+  /** How many reference images it takes. Zero: it cannot edit. */
+  maxReferences: number;
+  transparent: boolean;
+}
+export interface VideoCapabilities {
+  aspectRatios: string[]; resolutions: string[]; sizes: string[]; durations: number[]; firstFrame: boolean; lastFrame: boolean;
+  /** True: sound can be switched on or off. */
+  audio: boolean;
+}
+/** One price line: so many dollars per image, megapixel or token. */
+export interface ImagePriceLine { billable: string; unit: string; costUsd: number; variant: string | null }
+export type ImagePricing = ImagePriceLine[][]; // one list per host, because any of them may serve the request
+export type VideoPricing = Record<string, string>;
+export type MediaCatalogModel = { externalId: string; name: string } & (
+  | { kind: 'IMAGE'; capabilities: ImageCapabilities; pricing: ImagePricing }
+  | { kind: 'VIDEO'; capabilities: VideoCapabilities; pricing: VideoPricing }
+);
+export interface InlineImage { mimeType: string; data: Uint8Array }
+export interface ImageRequest {
+  model: string; prompt: string; count: number; aspectRatio?: string; resolution?: string; quality?: string; transparent?: boolean; references: InlineImage[]; allowDataCollection: boolean;
+}
+export interface VideoRequest {
+  model: string; prompt: string; duration?: number; aspectRatio?: string; resolution?: string; audio?: boolean;
+  firstFrame?: InlineImage; lastFrame?: InlineImage; references: InlineImage[]; allowDataCollection: boolean;
+}
+export type VideoJob =
+  | { status: 'running' }
+  | { status: 'complete'; costUsd: number | null }
+  | { status: 'failed'; costUsd: number | null; reason: string };
+
 export type AiErrorCode =
   | 'AI_NOT_CONFIGURED' // no key, or the provider rejected it
   | 'AI_UNAVAILABLE' // outage or timeout
@@ -80,6 +115,12 @@ export interface AiProvider {
   /** One vector per text, in the same order. */
   embed(model: string, texts: string[], options: { allowDataCollection: boolean }): Promise<{ vectors: number[][]; usage: Usage }>;
   listEmbeddingModels(): Promise<EmbeddingModel[]>;
+  listMediaModels(): Promise<MediaCatalogModel[]>;
+  /** Never retried: a lost answer may already have been billed. */
+  generateImages(request: ImageRequest): Promise<{ images: Uint8Array[]; costUsd: number | null }>;
+  startVideo(request: VideoRequest): Promise<{ jobId: string }>;
+  checkVideo(jobId: string): Promise<VideoJob>;
+  downloadVideo(jobId: string, maxBytes: number): Promise<Uint8Array>;
   /** Final cost of a finished or cancelled request, or null if the provider does not know it yet. */
   lookupUsage(generationId: string): Promise<Usage | null>;
 }

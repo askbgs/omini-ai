@@ -13,11 +13,14 @@ export function proxy(request: NextRequest) {
 
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV !== 'production';
+  // Pictures and videos come straight from the private storage, by signed link.
+  const media = process.env.MEDIA_ORIGIN ?? '';
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${media}`.trim(),
+    `media-src 'self' blob: ${media}`.trim(),
     `connect-src 'self'${dev ? ' ws:' : ''}`,
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');

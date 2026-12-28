@@ -3,14 +3,15 @@
 ```
 browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQL
                                         │  └────────> Redis <──── worker (BullMQ) ──> email provider
-                                        └── packages/ai (gateway) ──> OpenRouter
+                                        └── packages/ai (gateway) ──> OpenRouter <── worker
+   └──── signed links, 1 to 2 hours ────> private file storage (S3) <──── api, worker
 ```
 
 | Service | Public | Job |
 |---|---|---|
 | web | yes | Pages. Forwards `/api` to the API over the private network |
 | api | no | All business rules, one NestJS app split into modules |
-| worker | no | Email, reading documents, scheduled cleanup; later media |
+| worker | no | Email, reading documents, making images and videos, scheduled cleanup |
 
 `packages/shared` holds validation, permissions and email templates. `packages/database` holds the schema, migrations,
 the tenant helper and the credit ledger.
@@ -86,6 +87,27 @@ One agent can hand work to others, one level deep; actions that need approval ar
 
 Tools that the brief names and that need later phases: workflows, calendar and customer integrations (6 and 7), and database tools.
 
+## Images and videos
+
+`media_generations` holds every request, for both kinds. The API checks the settings against what the model offers, works out the highest price from
+the provider's published prices, holds that many credits and queues the job. A model without a price that fits is refused.
+
+| Step | Rule |
+|---|---|
+| Asking the provider | The status changes to `SUBMITTING` before the request goes out, in one atomic step. A repeated job can therefore never order twice |
+| Waiting for a video | The provider's job number is saved at once. A delayed job looks every 10 seconds, for up to 3 hours. An outage only means "still waiting" |
+| Showing a result | Only after the provider confirms it and the file is saved in our storage |
+| Paying | The provider's reported cost plus margin, once, under a row lock. Without a figure, the estimate for the delivered pictures. A failure is free for the customer; the platform's own cost stays in the usage record |
+| After a crash | Every 5 minutes the worker queues lost work again, and closes for free what died between asking and hearing back |
+
+Files are private. The browser gets signed links that work for one to two hours; keys start with the workspace id. Uploads are decoded and written
+anew, which removes location data and anything that only pretends to be a picture. SVG is refused. A trigger notes the files of every deleted row, and
+the worker removes them. Images, videos, folders, characters and storyboards belong to one person; colleagues cannot see them.
+
+Remove background, variations and enlarge are instructions to an image model, not separate engines. Enlarge redraws the picture, so small details can
+change, and the page says so. Nothing is ever sent that loosens a provider's safety filter, and only Google and OpenAI models start switched on.
+Limits: 4 image requests and 2 videos at a time per person, 5 GB per workspace.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
@@ -113,5 +135,6 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
    decline unrelated topics. The Personal Assistant cannot be offered on WhatsApp.
 3. **Stripe and Sri Lanka (phase 8).** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. A Sri Lankan
    company needs PayHere or another local gateway, or a merchant-of-record service for foreign cards. Confirm before phase 8.
-4. **Video cost (phase 4).** One clip can cost more than a month of chat. Plan allowances must be set from real provider prices.
+4. **Video cost.** One clip can cost more than a month of chat, and the free starting credits are fewer than one image costs. Set plan allowances from
+   real provider prices in phase 8.
 5. **Translations.** Tamil and Sinhala were written for this build and need a native reader's review before launch.

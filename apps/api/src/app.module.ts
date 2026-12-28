@@ -10,6 +10,7 @@ import { AgentsService } from './modules/agents/agents.service.js';
 import { AdminAiController } from './modules/ai/admin-ai.controller.js';
 import { AiController } from './modules/ai/ai.controller.js';
 import { AiService } from './modules/ai/ai.service.js';
+import { TextService } from './modules/ai/text.service.js';
 import { AuditService } from './modules/audit/audit.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -25,6 +26,9 @@ import { KnowledgeController } from './modules/knowledge/knowledge.controller.js
 import { KnowledgeService } from './modules/knowledge/knowledge.service.js';
 import { AdminEmailController } from './modules/mail/admin-email.controller.js';
 import { MailService } from './modules/mail/mail.service.js';
+import { ImagesController, MediaController, VideosController } from './modules/media/media.controller.js';
+import { MediaService } from './modules/media/media.service.js';
+import { StoryboardsService } from './modules/media/storyboards.service.js';
 import { NotificationsController } from './modules/notifications/notifications.controller.js';
 import { OrganizationsController } from './modules/organizations/organizations.controller.js';
 import { OrganizationsService } from './modules/organizations/organizations.service.js';
@@ -42,7 +46,7 @@ import { UsersController } from './modules/users/users.controller.js';
 })
 export class CoreModule {}
 
-@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService], exports: [AiService] })
+@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService, TextService], exports: [AiService, TextService] })
 export class AiModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ChatController, SharedChatController], providers: [ChatService, GenerationService] })
@@ -54,5 +58,8 @@ export class KnowledgeModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner] })
 export class AgentsModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule] })
+@Module({ imports: [CoreModule, AiModule], controllers: [ImagesController, VideosController, MediaController], providers: [MediaService, StoryboardsService] })
+export class MediaModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule] })
 export class AppModule {}

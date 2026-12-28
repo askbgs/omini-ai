@@ -1,13 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, getEmbeddingSettings, syncModels } from '@omniai/ai';
-import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, updateModelSchema, type AdminAiOverview, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
+import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, estimateImageCost, estimateVideoCost, getEmbeddingSettings, syncMediaModels, syncModels, type AiProvider, type ImageCapabilities, type ImagePricing, type VideoCapabilities, type VideoPricing } from '@omniai/ai';
+import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, updateModelSchema, type AdminAiOverview, type AdminMediaModelItem, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
 import { aiConfig, type Env } from '@omniai/shared/server';
+import type { Logger } from 'pino';
 import type { z } from 'zod';
 import { Ctx, PlatformAdmin, RateLimit, type AuthedContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
-import { Database, ENV } from '../../common/infra.module.js';
+import { Database, ENV, LOGGER } from '../../common/infra.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AiService } from './ai.service.js';
 
@@ -20,6 +21,7 @@ export class AdminAiController {
     private readonly ai: AiService,
     private readonly audit: AuditService,
     @Inject(ENV) private readonly env: Env,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   private row() {
@@ -71,7 +73,7 @@ export class AdminAiController {
       await tx.providerCredential.upsert({ where: { providerId: row.id }, create: { providerId: row.id, ...data }, update: data });
       await this.audit.record(tx, ctx, 'admin.ai_key_saved', null, { provider: row.name, hint: data.hint });
     });
-    if (!row.lastSyncedAt) await syncModels(this.db.system, provider);
+    if (!row.lastSyncedAt) await this.reload(provider);
   }
 
   @Delete('key')
@@ -91,7 +93,45 @@ export class AdminAiController {
   async sync() {
     const provider = await this.ai.provider();
     await provider.checkKey();
-    return syncModels(this.db.system, provider);
+    return this.reload(provider);
+  }
+
+  /** Chat must not depend on the picture and video lists, so trouble with those is only logged. */
+  private async reload(provider: AiProvider) {
+    const result = await syncModels(this.db.system, provider);
+    await syncMediaModels(this.db.system, provider).catch((e: Error) => this.logger.error({ err: e.message }, 'could not load media models'));
+    return result;
+  }
+
+  @Get('media-models')
+  async mediaModels(): Promise<AdminMediaModelItem[]> {
+    const rows = await this.db.system.mediaModel.findMany({ where: { OR: [{ removedAt: null }, { isEnabled: true }] }, orderBy: [{ kind: 'asc' }, { isEnabled: 'desc' }, { name: 'asc' }] });
+    return rows.map((m) => {
+      const video = m.capabilities as unknown as VideoCapabilities;
+      const seconds = m.kind === 'VIDEO' ? (video.durations.find((d) => d >= 5) ?? video.durations.at(-1)!) : 0;
+      const exampleUsd = m.kind === 'IMAGE'
+        ? estimateImageCost(m.pricing as unknown as ImagePricing, m.capabilities as unknown as ImageCapabilities, { count: 1, resolution: '1K', references: 0 })
+        : (estimateVideoCost(m.pricing as unknown as VideoPricing, video, { duration: seconds, resolution: video.resolutions.includes('720p') ? '720p' : video.resolutions[0], audio: false, mode: 'text', images: 0 }) ?? NaN) * (5 / seconds) || null;
+      return { id: m.id, externalId: m.externalId, kind: m.kind, name: m.name, isEnabled: m.isEnabled, isDefault: m.isDefault, removed: m.removedAt !== null, exampleUsd };
+    });
+  }
+
+  @Patch('media-models/:id')
+  @HttpCode(204)
+  @DocBody(updateModelSchema)
+  async updateMediaModel(@Ctx() ctx: AuthedContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateModelSchema)) body: z.output<typeof updateModelSchema>) {
+    await this.db.system.$transaction(async (tx) => {
+      const model = await tx.mediaModel.findUnique({ where: { id } });
+      if (!model) throw new AppError(404, 'NOT_FOUND');
+      if (body.isDefault) {
+        if (model.removedAt) throw new AppError(409, 'MODEL_UNAVAILABLE');
+        await tx.mediaModel.updateMany({ where: { kind: model.kind, isDefault: true }, data: { isDefault: false } });
+        await tx.mediaModel.update({ where: { id }, data: { isDefault: true, isEnabled: true } });
+      } else if (body.isEnabled !== undefined) {
+        await tx.mediaModel.update({ where: { id }, data: { isEnabled: body.isEnabled, ...(!body.isEnabled && { isDefault: false }) } });
+      }
+      await this.audit.record(tx, ctx, 'admin.ai_model_changed', null, { model: model.externalId, change: JSON.stringify(body) });
+    });
   }
 
   @Get('models')

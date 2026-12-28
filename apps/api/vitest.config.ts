@@ -19,6 +19,7 @@ export default defineConfig({
       AI_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       RESEND_BASE_URL: 'http://localhost:4556/resend',
       PRIVATE_FETCH_HOSTS: 'localhost:4556',
+      S3_ENDPOINT: 'http://localhost:4556/s3', S3_BUCKET: 'test-media', S3_ACCESS_KEY_ID: 'test-key', S3_SECRET_ACCESS_KEY: 'test-secret', S3_PATH_STYLE: 'true',
       OPENROUTER_BASE_URL: 'http://localhost:4556/api/v1',
     },
   },

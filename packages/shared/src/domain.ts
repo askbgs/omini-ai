@@ -7,7 +7,7 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const PERMISSIONS = [
   'org.read', 'org.update', 'members.read', 'members.invite', 'members.manage', 'billing.read', 'billing.manage', 'audit.read', 'chat.use',
-  'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage',
+  'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage', 'media.use',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -22,6 +22,7 @@ export const ERROR_CODES = [
   'EMAIL_KEY_INVALID', 'EMAIL_DOMAIN_UNVERIFIED', 'EMAIL_TEST_ONLY', 'EMAIL_REJECTED', 'EMAIL_UNREACHABLE',
   'PAGE_BLOCKED', 'PAGE_UNREACHABLE', 'PAGE_UNSUPPORTED', 'PAGE_TOO_LARGE', 'LIMIT_REACHED',
   'MODEL_NO_TOOLS', 'AGENT_BUSY', 'AGENT_COST_LIMIT', 'AGENT_TIMEOUT', 'APPROVAL_CLOSED',
+  'STORAGE_NOT_CONFIGURED', 'STORAGE_FULL', 'PICTURE_UNSUPPORTED', 'MEDIA_BUSY', 'MEDIA_NO_REFERENCES', 'MEDIA_LOST', 'PRICE_UNKNOWN',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -141,6 +142,41 @@ export type AgentRunEvent =
   | { type: 'step'; step: RunStep }
   | { type: 'end'; run: RunItem };
 
+// --- Images and videos ---
+export type MediaKind = 'IMAGE' | 'VIDEO';
+export type GenerationStatus = 'QUEUED' | 'SUBMITTING' | 'RUNNING' | 'COMPLETE' | 'FAILED' | 'CANCELLED';
+export const IMAGE_OPERATIONS = ['CREATE', 'EDIT', 'VARIATION', 'BACKGROUND', 'ENLARGE'] as const;
+export type ImageOperation = (typeof IMAGE_OPERATIONS)[number];
+/** Words added to the prompt for each style. English, because every model understands it best. */
+export const MEDIA_STYLES = {
+  photo: 'Realistic photograph, natural light, fine detail', product: 'Clean product photo on a plain background, soft studio light', poster: 'Bold graphic poster, strong shapes, few colours', illustration: 'Modern flat illustration, clean lines',
+  watercolor: 'Watercolour painting on textured paper', render3d: 'Polished 3D render, soft shadows', cinematic: 'Cinematic look, dramatic light, shallow depth of field', sketch: 'Hand-drawn pencil sketch',
+} as const;
+export type MediaStyle = keyof typeof MEDIA_STYLES;
+export const MAX_IMAGES = 4;
+export const MAX_SCENES = 12;
+
+export interface ImageOptions { aspectRatios: string[]; resolutions: string[]; qualities: string[]; maxReferences: number; transparent: boolean }
+export interface VideoOptions { aspectRatios: string[]; resolutions: string[]; durations: number[]; firstFrame: boolean; lastFrame: boolean; audio: boolean }
+export type MediaModelItem = { id: string; name: string; isDefault: boolean } & ({ kind: 'IMAGE'; options: ImageOptions } | { kind: 'VIDEO'; options: VideoOptions });
+export interface MediaSetup { storageReady: boolean; models: MediaModelItem[] }
+
+export interface MediaAssetItem {
+  id: string; kind: MediaKind; origin: 'GENERATED' | 'UPLOAD'; name: string; mimeType: string; size: number; width: number | null; height: number | null; isFavorite: boolean; folderId: string | null;
+  /** Links that work for a limited time. */
+  url: string; thumbnailUrl: string | null; downloadUrl: string;
+  generationId: string | null; prompt: string | null; modelName: string | null; createdAt: string;
+}
+export interface GenerationItem {
+  id: string; kind: MediaKind; modelId: string | null; modelName: string; prompt: string; params: Record<string, unknown>; status: GenerationStatus; errorCode: ErrorCode | null;
+  /** The most it can cost while it runs, and what it did cost afterwards. */
+  estimate: number; credits: number; assets: MediaAssetItem[]; createdAt: string; finishedAt: string | null;
+}
+export interface CharacterItem { id: string; name: string; description: string; asset: MediaAssetItem }
+export interface Scene { id: string; title: string; prompt: string; characterIds: string[]; generationId: string | null }
+export interface StoryboardItem { id: string; title: string; scenes: number; updatedAt: string }
+export interface StoryboardDetail { id: string; title: string; idea: string; scenes: Scene[]; generations: GenerationItem[]; updatedAt: string }
+
 // --- Platform administration ---
 export interface AdminAiOverview {
   provider: { name: string; keySource: 'saved' | 'environment' | null; keyHint: string | null; encryptionReady: boolean; lastSyncedAt: string | null; lastError: string | null };
@@ -160,6 +196,7 @@ export interface AdminEmailOverview {
   encryptionReady: boolean;
 }
 export interface EmbeddingModelItem { externalId: string; name: string; usdPerMillion: number; maxTokens: number }
+export interface AdminMediaModelItem { id: string; externalId: string; kind: MediaKind; name: string; isEnabled: boolean; isDefault: boolean; removed: boolean; /** Dollars for one ordinary image or a five-second clip. */ exampleUsd: number | null }
 export interface AdminModelItem {
   id: string; externalId: string; name: string; contextWindow: number; inputUsdPerMillion: number; outputUsdPerMillion: number;
   vision: boolean; tools: boolean; reasoning: boolean; isEnabled: boolean; isDefault: boolean; removed: boolean;

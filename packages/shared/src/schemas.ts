@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AGENT_AVATARS, AGENT_TOOLS, LOCALES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, SHARE_ACCESS, VISIBILITIES } from './domain.js';
+import { AGENT_AVATARS, AGENT_TOOLS, IMAGE_OPERATIONS, LOCALES, MAX_IMAGES, MAX_SCENES, MAX_FILES_PER_MESSAGE, ROLE_KEYS, MEDIA_STYLES, SHARE_ACCESS, VISIBILITIES, type MediaStyle } from './domain.js';
 
 // Messages are translation keys, so the web form and the API reject input with the same localized text.
 const email = z.string().trim().toLowerCase().max(254, 'tooLong').pipe(z.email('email'));
@@ -74,6 +74,32 @@ export const executeAgentSchema = z.object({ input: z.string().trim().min(1, 're
 export const decideSchema = z.object({ approve: z.array(z.uuid()).max(20).default([]), decline: z.array(z.uuid()).max(20).default([]) });
 export const executionListSchema = z.object({ threadId: z.uuid().optional() });
 export const embeddingModelSchema = z.object({ model: z.string().trim().min(3).max(200) });
+
+const mediaPrompt = z.string().trim().max(4000, 'tooLong');
+const option = z.string().max(20).optional();
+const style = z.enum(Object.keys(MEDIA_STYLES) as [MediaStyle, ...MediaStyle[]]).nullable().default(null);
+export const imageSchema = z.object({
+  modelId: z.uuid(), operation: z.enum(IMAGE_OPERATIONS).default('CREATE'), prompt: mediaPrompt.default(''), avoid: z.string().trim().max(500, 'tooLong').default(''), style,
+  count: whole(1, MAX_IMAGES).default(1), aspectRatio: option, resolution: option, quality: option, transparent: z.boolean().default(false), referenceIds: z.array(z.uuid()).max(8).default([]),
+}).refine((v) => v.prompt || ['VARIATION', 'BACKGROUND', 'ENLARGE'].includes(v.operation), { path: ['prompt'], message: 'required' })
+  .refine((v) => v.operation === 'CREATE' || v.referenceIds.length > 0, { path: ['referenceIds'], message: 'required' });
+export const videoSchema = z.object({
+  modelId: z.uuid(), prompt: mediaPrompt.min(1, 'required'), avoid: z.string().trim().max(500, 'tooLong').default(''), style, duration: z.number().int().min(1).max(60), aspectRatio: option, resolution: option, audio: z.boolean().default(false),
+  firstFrameId: z.uuid().nullable().default(null), lastFrameId: z.uuid().nullable().default(null), referenceIds: z.array(z.uuid()).max(4).default([]),
+  scene: z.object({ storyboardId: z.uuid(), sceneId: z.uuid() }).nullable().default(null),
+}).refine((v) => !v.lastFrameId || v.firstFrameId, { path: ['firstFrameId'], message: 'required' });
+export const estimateSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('IMAGE'), modelId: z.uuid(), count: whole(1, MAX_IMAGES), resolution: option, quality: option, references: whole(0, 8).default(0) }),
+  z.object({ kind: z.literal('VIDEO'), modelId: z.uuid(), duration: whole(1, 60), resolution: option, aspectRatio: option, audio: z.boolean(), frames: whole(0, 2).default(0), references: whole(0, 4).default(0) }),
+]);
+export const assetListSchema = pageSchema.extend({ kind: z.enum(['IMAGE', 'VIDEO']).optional(), favorite: z.literal('true').optional(), uploads: z.literal('true').optional(), folderId: z.uuid().optional(), q: z.string().trim().max(200).optional() });
+export const assetUpdateSchema = z.object({ name: name.optional(), isFavorite: z.boolean().optional(), folderId: z.uuid().nullable().optional() });
+export const characterSchema = z.object({ name, description: z.string().trim().max(500, 'tooLong').default(''), assetId: z.uuid('required') });
+export const enhanceSchema = z.object({ prompt: mediaPrompt.min(1, 'required'), kind: z.enum(['IMAGE', 'VIDEO']) });
+export const storyboardCreateSchema = z.object({ idea: z.string().trim().min(1, 'required').max(4000, 'tooLong'), scenes: whole(2, MAX_SCENES).default(4) });
+export const storyboardSchema = z.object({
+  title: name, scenes: z.array(z.object({ id: z.uuid(), title: z.string().trim().max(120), prompt: mediaPrompt, characterIds: z.array(z.uuid()).max(4).default([]) })).max(MAX_SCENES),
+});
 
 export const providerKeySchema = z.object({ apiKey: z.string().trim().min(10, 'required').max(500, 'tooLong') });
 export const emailSettingsSchema = z.object({

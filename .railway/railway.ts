@@ -2,6 +2,7 @@
  * The whole Railway project: two databases and three services.
  *   railway config plan     shows what would change
  *   railway config apply    does it, after asking
+ * The file storage bucket is not described here: create it in the dashboard (docs/DEPLOYMENT.md, "File storage").
  */
 import { defineRailway, github, postgres, preserve, project, redis, service } from 'railway/iac';
 
@@ -70,6 +71,6 @@ export default defineRailway(() => {
   return project('omniai', {
     resources: [db, cache, api, worker, web],
     // Set in the dashboard, so `apply` must leave them alone.
-    variables: { ignore: ['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM', 'OPENROUTER_API_KEY'] },
+    variables: { ignore: ['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM', 'OPENROUTER_API_KEY', 'S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_REGION', 'S3_PATH_STYLE', 'MEDIA_ORIGIN'] },
   });
 });

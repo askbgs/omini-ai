@@ -22,7 +22,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "html-to-text": "^10.0.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.0"
   },
   "devDependencies": {

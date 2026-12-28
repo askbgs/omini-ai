@@ -21,7 +21,7 @@ test('an administrator connects OpenRouter and picks models', async ({ page }) =
   await page.getByLabel('OpenRouter key').fill('sk-or-v1-test-key-9876');
   await page.getByRole('button', { name: 'Test and save key' }).click();
   await expect(page.getByText('Key …9876 is saved and encrypted.')).toBeVisible();
-  await expect(page.getByLabel('Offer Google: Test Flash')).toBeChecked();
+  await expect(page.getByLabel('Offer Google: Test Flash', { exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.getByLabel('Offer Acme: Unlisted').check();
   await expect(page.getByLabel('Offer Acme: Unlisted')).toBeChecked();

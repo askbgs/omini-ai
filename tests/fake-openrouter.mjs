@@ -4,6 +4,8 @@
  */
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { handleMedia } from './fake-media.mjs';
+import { handleStorage } from './fake-storage.mjs';
 
 const model = (id, name, input, output, extra = {}) => ({
   id, name, created: extra.created ?? 1_790_000_000, context_length: extra.context ?? 200_000,
@@ -34,10 +36,12 @@ export const EMBEDDINGS = [
 export const RESEND_OWNER = /^boss\./;
 
 export function startFakeOpenRouter(port = 4555) {
-  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], embedFails: 0, apiCalls: [] };
+  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map() };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
+    if (url.pathname.startsWith('/s3/')) return handleStorage(req, res, url, state.files);
+    if (/^\/api\/v1\/(images|videos)/.test(url.pathname) && (await handleMedia(req, res, url, state, json))) return;
     if (url.pathname === '/resend/emails') { // also stands in for Resend, with its real error texts
       let raw = '';
       for await (const chunk of req) raw += chunk;
@@ -132,7 +136,11 @@ export function startFakeOpenRouter(port = 4555) {
       for (let i = 1; i <= 300 && !closed; i++) { say(`word${i} `); await new Promise((r) => setTimeout(r, 100)); }
       if (closed) return;
     } else if (!prompt.includes('[silent]')) {
-      const reply = process.env.FAKE_REPLY ?? `You said: **${prompt.slice(-200)}**\n\n\`\`\`js\nconst total = 1500;\n\`\`\`\n`;
+      const system = body.messages[0].role === 'system' ? JSON.stringify(body.messages[0].content) : '';
+      const scenes = Number(/exactly (\d+) scenes/.exec(system)?.[1]);
+      const reply = scenes ? (prompt.includes('[nojson]') ? 'Sorry, no.' : `Here it is:\n${JSON.stringify({ title: 'A morning at the harbour', scenes: Array.from({ length: scenes }, (_, i) => ({ title: ['The boats return', 'The first buyers', 'Tea by the water', 'The market fills'][i % 4], prompt: `Scene ${i + 1}: a fishing harbour at sunrise, warm light on wet nets, the camera moves slowly forward.` })) })}`)
+        : system.includes('You improve prompts') ? 'A clay cup of milk tea on a wooden table by the sea, warm morning light, soft steam, shallow depth of field.'
+        : process.env.FAKE_REPLY ?? `You said: **${prompt.slice(-200)}**\n\n\`\`\`js\nconst total = 1500;\n\`\`\`\n`;
       for (const part of reply.match(/[\s\S]{1,12}/gu)) { say(part); await new Promise((r) => setTimeout(r, Number(process.env.FAKE_DELAY ?? 1))); }
     }
     const usage = { prompt_tokens: 100, completion_tokens: 40, total_tokens: 140, ...(prompt.includes('[nocost]') ? {} : { cost: 0.001 }) };

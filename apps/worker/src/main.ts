@@ -3,14 +3,15 @@
  * maintenance schedule is stored in Redis, so no separate scheduler service is needed.
  */
 import { createServer } from 'node:http';
-import { AiError, resolveProvider, syncModels } from '@omniai/ai';
+import { AiError, resolveProvider, syncMediaModels, syncModels } from '@omniai/ai';
 import { createPrisma } from '@omniai/database';
-import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettings, type EmailJob, type Env, type KnowledgeJob } from '@omniai/shared/server';
+import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettings, Storage, type EmailJob, type Env, type KnowledgeJob, type MediaJob } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { deliverEmail } from './email.js';
 import { indexDocument } from './knowledge.js';
+import { checkGeneration, startGeneration, sweepMedia } from './media.js';
 import { runMaintenance } from './maintenance.js';
 
 let env: Env;
@@ -30,12 +31,20 @@ const deadLetter = new Queue(QUEUES.deadLetter, { connection });
 const maintenance = new Queue(QUEUES.maintenance, { connection });
 const knowledge = new Queue<KnowledgeJob>(QUEUES.knowledge, { connection, defaultJobOptions: JOB_DEFAULTS });
 await maintenance.upsertJobScheduler('hourly', { every: 3_600_000 }, { name: 'cleanup', opts: { removeOnComplete: true, removeOnFail: 20 } });
+const storage = Storage.from(env);
+const media = new Queue<MediaJob>(QUEUES.media, { connection, defaultJobOptions: { ...JOB_DEFAULTS, attempts: 1 } });
+const mediaDeps = storage && { prisma, env, storage, queue: media, logger };
+if (storage) await maintenance.upsertJobScheduler('media', { every: 5 * 60_000 }, { name: 'media-sweep', opts: { removeOnComplete: true, removeOnFail: 20 } });
 // Keeps prices current: charges are based on them when the provider reports no cost.
 await maintenance.upsertJobScheduler('models', { every: 6 * 3_600_000 }, { name: 'sync-models', opts: { removeOnComplete: true, removeOnFail: 20 } });
 
 async function refreshModels() {
   try {
-    return await syncModels(prisma, await resolveProvider(prisma, aiConfig(env)));
+    const provider = await resolveProvider(prisma, aiConfig(env));
+    const models = await syncModels(prisma, provider);
+    // Chat must not depend on the picture and video lists.
+    const media = await syncMediaModels(prisma, provider).catch((e: Error) => ({ error: e.message }));
+    return { ...models, media };
   } catch (error) {
     if (error instanceof AiError && error.code === 'AI_NOT_CONFIGURED') return { skipped: error.message };
     throw error;
@@ -52,7 +61,11 @@ const workers = [
     const result = await indexDocument(prisma, env, job.data, { number: job.attemptsMade, last: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
     logger['failed' in result ? 'warn' : 'info']({ documentId: job.data.documentId, requestId: job.data.requestId, ...result }, 'document processed');
   }, { connection, concurrency: Math.max(1, Math.ceil(env.WORKER_CONCURRENCY / 2)), lockDuration: 120_000 }),
-  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
+  ...(mediaDeps ? [new Worker<MediaJob>(QUEUES.media, async (job) => {
+    if (job.name === 'start') await startGeneration(mediaDeps, job.data);
+    else await checkGeneration(mediaDeps, job.data, { last: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
+  }, { connection, concurrency: Math.max(2, env.WORKER_CONCURRENCY), lockDuration: 120_000 })] : []),
+  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : job.name === 'media-sweep' ? await sweepMedia(mediaDeps!) : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
 ];
 
 const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;
@@ -77,11 +90,13 @@ const health = createServer((_, res) => {
   res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify({ status: ok ? 'ok' : 'degraded' }));
 }).listen(env.PORT ?? 4001);
 
-logger.info({ transport: env.EMAIL_TRANSPORT }, 'worker ready');
+logger.info({ transport: env.EMAIL_TRANSPORT, storage: !!storage }, 'worker ready');
+// After an update that added these lists, do not wait hours for them.
+if (!(await prisma.mediaModel.count())) await maintenance.add('sync-models', {}, { jobId: 'first-media-sync', removeOnComplete: true, removeOnFail: true });
 
 async function stop() {
   await Promise.allSettled(workers.map((w) => w.close())); // lets running jobs finish
-  await Promise.allSettled([deadLetter.close(), maintenance.close(), knowledge.close()]);
+  await Promise.allSettled([deadLetter.close(), maintenance.close(), knowledge.close(), media.close()]);
   await Promise.allSettled([prisma.$disconnect(), connection.quit()]);
   health.close();
   process.exit(0);

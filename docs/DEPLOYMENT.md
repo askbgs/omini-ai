@@ -51,6 +51,22 @@ account can be reached, so OmniAI keeps treating email as off for customers.
 To do it with variables instead, set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` (from Resend) on omniai-api and omniai-worker in the dashboard, change
 `EMAIL_TRANSPORT` to `'resend'` in the file, and run `railway config apply`.
 
+## File storage
+
+The studios need private S3 storage. In the project, a Railway bucket named `media` holds the files. omniai-api and omniai-worker read it through:
+
+| Variable | Value |
+|---|---|
+| `S3_ENDPOINT` | `${{media.ENDPOINT}}` |
+| `S3_BUCKET` | `${{media.BUCKET}}` |
+| `S3_ACCESS_KEY_ID` | `${{media.ACCESS_KEY_ID}}` |
+| `S3_SECRET_ACCESS_KEY` | `${{media.SECRET_ACCESS_KEY}}` |
+| `S3_REGION` | `${{media.REGION}}` |
+
+omniai-web needs `MEDIA_ORIGIN`, the address the signed links start with (scheme and host, no path), so that the page's security policy lets the browser
+load them. Set `S3_PATH_STYLE=true` if the storage puts the bucket name in the path instead of the host name; then `MEDIA_ORIGIN` is the endpoint itself.
+Without these variables the studios say that storage is not set up, and everything else works. Cloudflare R2 works too.
+
 ## Without the CLI
 
 Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:
