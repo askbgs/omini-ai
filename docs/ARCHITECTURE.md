@@ -1,0 +1,55 @@
+# Architecture
+
+```
+browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQL
+                                        │  └────────> Redis <──── worker (BullMQ) ──> email provider
+                                        └── later: AI gateway ──> AI providers
+```
+
+| Service | Public | Job |
+|---|---|---|
+| web | yes | Pages. Forwards `/api` to the API over the private network |
+| api | no | All business rules, one NestJS app split into modules |
+| worker | no | Email, scheduled cleanup; later media, documents and agents |
+
+`packages/shared` holds validation, permissions and email templates. `packages/database` holds the schema, migrations,
+the tenant helper and the credit ledger.
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| One API app, not ten services | Modules stay separate in code. Split one out when its load differs |
+| Browser talks only to the web origin | First-party cookies, no CORS. Railway's `*.up.railway.app` addresses count as different sites, so cookies across them would fail |
+| Session tokens stored as hashes and checked on every request, no JWT | Logging out, suspending or resetting a password takes effect at once |
+| Two layers of tenant isolation | The guard checks membership; PostgreSQL row-level security hides other tenants even if a query forgets its filter |
+| No separate scheduler service | BullMQ keeps schedules in Redis and runs each once, however many workers there are |
+| Credits are whole millicredits (1 credit = 1000) | No rounding errors, and small AI calls can cost a fraction of a credit |
+| Starting credits once per person, after email confirmation | Stops people farming free credits with many workspaces |
+| Language in a cookie and on the account, not in the URL | Everything is behind a login. A public marketing site would want `/ta` and `/si` addresses |
+| Prisma 7, TypeScript 5.9 | Prisma 8 was released days before this build. TypeScript 7 is untested here with Nest's decorators |
+| Own migration runner | Uses Prisma's format, so `prisma migrate deploy` also works, without downloading an engine at deploy time |
+
+## Security in place
+
+Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
+writes; Redis rate limits by IP and by account (sign-in refuses to run if they are unavailable); Content-Security-Policy
+with nonces; column-level grants so tenant queries cannot read password hashes; append-only credit ledger; audit log
+written in the same transaction as the action; no tokens or passwords in logs.
+
+Known gaps, planned for phase 9: two-step login, custom roles, admin panel. Registration reveals whether an address is
+taken (it is rate limited). Queued email jobs hold their link in Redis until sent, so Redis must stay private.
+
+## Risks that change later phases
+
+1. **n8n licence (phase 6).** n8n's [licence FAQ](https://docs.n8n.io/n8n-community-license/community-license/license-faq.md)
+   says a SaaS where customers build their own automations with n8n as the backend is not allowed under the free licence, even
+   if they never see n8n. Workflows *you* built and customers only trigger are allowed. So either buy a commercial licence, or
+   run customer workflows on OmniAI's own engine (BullMQ) and use n8n only for your own workflows. The second is the default plan.
+2. **WhatsApp AI policy (phase 5).** Since 15 January 2026 Meta bars general-purpose AI assistants from the Business API.
+   Customer-service bots for a specific business are allowed. WhatsApp agents therefore need a business purpose and must
+   decline unrelated topics. The Personal Assistant cannot be offered on WhatsApp.
+3. **Stripe and Sri Lanka (phase 8).** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. A Sri Lankan
+   company needs PayHere or another local gateway, or a merchant-of-record service for foreign cards. Confirm before phase 8.
+4. **Video cost (phase 4).** One clip can cost more than a month of chat. Plan allowances must be set from real provider prices.
+5. **Translations.** Tamil and Sinhala were written for this build and need a native reader's review before launch.

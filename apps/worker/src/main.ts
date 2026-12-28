@@ -1,0 +1,68 @@
+/**
+ * Background jobs. Safe to run several copies: BullMQ gives each job to one worker, and the
+ * maintenance schedule is stored in Redis, so no separate scheduler service is needed.
+ */
+import { createServer } from 'node:http';
+import { createPrisma } from '@omniai/database';
+import { loadEnv, QUEUES, type EmailJob, type Env } from '@omniai/shared/server';
+import { Queue, Worker, type Job } from 'bullmq';
+import { Redis } from 'ioredis';
+import { pino } from 'pino';
+import { deliverEmail } from './email.js';
+import { runMaintenance } from './maintenance.js';
+
+let env: Env;
+try {
+  env = loadEnv();
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(1);
+}
+
+const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
+const prisma = createPrisma(env.DATABASE_URL, env.WORKER_CONCURRENCY + 1);
+const connection = new Redis(env.REDIS_URL, { family: 0, maxRetriesPerRequest: null });
+connection.on('error', (error: Error) => logger.error({ err: error.message }, 'redis error'));
+
+const deadLetter = new Queue(QUEUES.deadLetter, { connection });
+const maintenance = new Queue(QUEUES.maintenance, { connection });
+await maintenance.upsertJobScheduler('hourly', { every: 3_600_000 }, { name: 'cleanup', opts: { removeOnComplete: true, removeOnFail: 20 } });
+
+const workers = [
+  new Worker<EmailJob>(QUEUES.email, (job) => deliverEmail(env, job.data, job.id!), { connection, concurrency: env.WORKER_CONCURRENCY }),
+  new Worker(QUEUES.maintenance, async () => logger.info(await runMaintenance(prisma), 'maintenance done'), { connection }),
+];
+
+const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;
+
+for (const worker of workers) {
+  worker.on('error', (error) => logger.error({ queue: worker.name, err: error.message }, 'worker error'));
+  worker.on('completed', (job) => logger.info({ queue: worker.name, jobId: job.id, job: job.name, requestId: requestIdOf(job) }, 'job done'));
+  worker.on('failed', (job, error) => {
+    const final = !job || error.name === 'UnrecoverableError' || job.attemptsMade >= (job.opts.attempts ?? 1);
+    logger[final ? 'error' : 'warn']({ queue: worker.name, jobId: job?.id, job: job?.name, attempt: job?.attemptsMade, requestId: requestIdOf(job), err: error.message }, 'job failed');
+    // Kept for inspection without the payload, because email payloads contain sign-in links.
+    if (final && job) {
+      deadLetter
+        .add(job.name, { queue: worker.name, jobId: job.id, reason: error.message, requestId: requestIdOf(job), failedAt: new Date().toISOString() }, { removeOnFail: false })
+        .catch((e: Error) => logger.error({ err: e.message }, 'dead-letter write failed'));
+    }
+  });
+}
+
+const health = createServer((_, res) => {
+  const ok = connection.status === 'ready' && workers.every((w) => w.isRunning());
+  res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' }).end(JSON.stringify({ status: ok ? 'ok' : 'degraded' }));
+}).listen(env.PORT ?? 4001);
+
+logger.info({ transport: env.EMAIL_TRANSPORT }, 'worker ready');
+
+async function stop() {
+  await Promise.allSettled(workers.map((w) => w.close())); // lets running jobs finish
+  await Promise.allSettled([deadLetter.close(), maintenance.close()]);
+  await Promise.allSettled([prisma.$disconnect(), connection.quit()]);
+  health.close();
+  process.exit(0);
+}
+process.once('SIGTERM', () => void stop());
+process.once('SIGINT', () => void stop());

@@ -1,0 +1,70 @@
+import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { sha256, type Env } from '@omniai/shared/server';
+import type { Permission, RoleKey } from '@omniai/shared';
+import type { Request } from 'express';
+import { SessionService, SESSION_COOKIE } from '../modules/auth/session.service.js';
+import { PERMISSION, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
+import { AppError } from './errors.js';
+import { Database, ENV } from './infra.module.js';
+import { RateLimiter } from './rate-limiter.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** Runs on every route: origin check, rate limit, session, then workspace permission. */
+@Injectable()
+export class AccessGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly sessions: SessionService,
+    private readonly limiter: RateLimiter,
+    private readonly db: Database,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  async canActivate(host: ExecutionContext): Promise<boolean> {
+    const req = host.switchToHttp().getRequest<Request>();
+    const read = <T>(key: string) => this.reflector.getAllAndOverride<T | undefined>(key, [host.getHandler(), host.getClass()]);
+    const cookie: unknown = req.cookies?.[SESSION_COOKIE];
+
+    // CSRF: browsers always send Origin on writes, so a cookie without our Origin is not our page.
+    if (!SAFE.has(req.method)) {
+      const origin = req.headers.origin;
+      if (origin ? origin !== new URL(this.env.APP_URL).origin : cookie) throw new AppError(403, 'BAD_ORIGIN');
+    }
+
+    const rule = read<RateLimitRule>(RATE_LIMIT);
+    if (rule) {
+      const route = `${host.getClass().name}.${host.getHandler().name}`;
+      await this.limiter.hit(`${route}:ip:${req.ctx.ip}`, { ...rule, limit: rule.limit * 5 }, true);
+      const email: unknown = (req.body as { email?: unknown } | undefined)?.email;
+      if (typeof email === 'string') await this.limiter.hit(`${route}:email:${sha256(email.trim().toLowerCase())}`, rule, true);
+    }
+
+    if (read<boolean>(PUBLIC)) return true;
+
+    const session = typeof cookie === 'string' ? await this.sessions.resolve(cookie) : null;
+    if (!session) throw new AppError(401, 'UNAUTHENTICATED');
+    if (session.user.suspendedAt) throw new AppError(403, 'ACCOUNT_SUSPENDED');
+    req.ctx.user = session.user;
+    req.ctx.sessionId = session.id;
+    req.ctx.shouldRefresh = session.shouldRefresh;
+    await this.limiter.hit(`user:${session.user.id}`, { limit: 600, windowSec: 60 }, false);
+
+    const permission = read<Permission>(PERMISSION);
+    if (permission) {
+      const orgId = req.headers['x-organization-id'];
+      // Not a member and no such workspace look the same from outside.
+      if (typeof orgId !== 'string' || !UUID.test(orgId)) throw new AppError(403, 'FORBIDDEN');
+      const member = await this.db.system.organizationMember.findFirst({
+        where: { organizationId: orgId, userId: session.user.id, organization: { deletedAt: null } },
+        include: { role: { include: { permissions: true } } },
+      });
+      const permissions = member?.role.permissions.map((p) => p.permissionKey as Permission) ?? [];
+      if (!member || !permissions.includes(permission)) throw new AppError(403, 'FORBIDDEN');
+      req.ctx.org = { id: member.organizationId, memberId: member.id, role: member.role.key as RoleKey, permissions };
+    }
+    return true;
+  }
+}

@@ -1,0 +1,37 @@
+# Database
+
+PostgreSQL 16 or newer. `packages/database/prisma/schema.prisma` describes the tables; `prisma/migrations` creates them.
+
+| Area | Tables |
+|---|---|
+| Identity | users, sessions, verification_tokens |
+| Workspaces | organizations, organization_members, roles, permissions, role_permissions, invitations |
+| Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions |
+| System | notifications, audit_logs |
+
+Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.
+
+## Tenant isolation
+
+`withTenant(prisma, orgId, fn)` opens a transaction, sets `app.org_id` and switches to the role `omniai_tenant`. That role
+cannot bypass row-level security, and it has no access to sessions, tokens or password hashes. Both settings end with the
+transaction, so pooled connections stay clean. The first migration creates the role, so the database user needs `CREATEROLE`
+(Railway's default user has it).
+
+## Credit rules
+
+`available = balance - reserved`. `reserve` holds credits, `settle` charges the measured cost and frees the rest, `release`
+gives everything back. A row lock makes operations on one wallet run in turn. Constraints forbid negative balances, and a
+trigger rejects changes to past transactions. The sum of a wallet's transactions always equals its balance. Holds left by
+crashed jobs are released hourly.
+
+## Migrations
+
+1. Edit `schema.prisma`.
+2. Add `prisma/migrations/<timestamp>_<name>/migration.sql`. `npx prisma migrate dev --create-only` can draft it. Review the draft:
+   Prisma does not know about the policies, partial indexes, triggers or `updated_at` defaults, and may suggest removing some.
+3. For a table with `organization_id`, add RLS, a policy and grants, as in the first migration.
+4. `pnpm db:migrate`, then `pnpm test`. One test compares the tables with the schema.
+
+Migrations only go forward. An edited, already applied migration is refused. For destructive changes, take a backup and
+split the work: first stop using the column, then drop it in a later release.

@@ -1,0 +1,29 @@
+# Development
+
+## Commands
+
+| | |
+|---|---|
+| `pnpm dev` | Web on 3000, API on 4000, worker on 4001 |
+| `pnpm build`, `pnpm typecheck` | Everything |
+| `pnpm test` | Unit and integration tests. Run `pnpm build` first |
+| `pnpm test:e2e` | Browser tests against a running stack |
+| `pnpm docs:api` | Regenerates docs/API.md. Needs the same settings as the API |
+
+Integration tests use a real Postgres and Redis. They **delete and recreate** the database in `TEST_DATABASE_URL`
+(default `omniai_test` on localhost:5432; the name must end in `_test`) and clear the Redis database in `TEST_REDIS_URL`
+(default `localhost:6379/15`).
+
+Browser tests need `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
+once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with
+`docker compose exec redis redis-cli flushdb`.
+
+## Adding a module
+
+1. Tables and policies (see [DATABASE](DATABASE.md)).
+2. Zod schemas and response types in `packages/shared`.
+3. A folder in `apps/api/src/modules` with a controller and service. Put `@RequirePermission` on workspace routes.
+4. Slow or paid work goes to a queue in `apps/worker`, wrapped in `reserve` and `settle`.
+5. A route in `apps/web/src/app/(app)`. In `apps/web/src/lib/nav.ts`, remove the module's `phase` and point its link at the route.
+6. Text in all three message files.
+7. Tests, including one where another tenant tries to reach the data.

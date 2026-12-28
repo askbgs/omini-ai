@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource-variable/noto-sans-tamil';
+@import '@fontsource-variable/noto-sans-sinhala';
+
+/* Dark is the default look; light overrides the same tokens. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0f1e;
+  --panel: #10172b;
+  --raised: #18213b;
+  --line: #243050;
+  --ink: #e9edf9;
+  --muted: #9aa6c6;
+  --blue: #6c93ff;
+  --cyan: #45d2e6;
+  --violet: #a58bff;
+  --action: #3f69f0;
+  --action-hover: #5178f5;
+  --good: #54d3a0;
+  --bad: #ff8b8b;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f3f5fb;
+  --panel: #ffffff;
+  --raised: #e9edf8;
+  --line: #d5dbeb;
+  --ink: #131a30;
+  --muted: #55607f;
+  --blue: #2c55d8;
+  --cyan: #0b7f93;
+  --violet: #6a45d6;
+  --action: #2f57de;
+  --action-hover: #2348c2;
+  --good: #0e7a51;
+  --bad: #c22f3c;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-blue: var(--blue);
+  --color-cyan: var(--cyan);
+  --color-violet: var(--violet);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --font-sans: 'Hanken Grotesk Variable', 'Noto Sans Tamil Variable', 'Noto Sans Sinhala Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  /* Tamil and Sinhala letters stack marks above and below the line, so they need more room. */
+  html:lang(ta) body, html:lang(si) body { line-height: 1.65; }
+  :is(h1, h2, h3) { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  button:not(:disabled), [role='menuitem'], select { cursor: pointer; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,29 @@
+'use client';
+import type { MeResponse, Permission } from '@omniai/shared';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { createContext, useContext, type ReactNode } from 'react';
+import { api } from '@/lib/api';
+
+export interface Workspace {
+  me: MeResponse;
+  org: MeResponse['organizations'][number];
+  can: (permission: Permission) => boolean;
+}
+
+const Context = createContext<Workspace | null>(null);
+
+export function WorkspaceProvider({ me, org, children }: { me: MeResponse; org: Workspace['org']; children: ReactNode }) {
+  return <Context value={{ me, org, can: (p) => org.permissions.includes(p) }}>{children}</Context>;
+}
+
+export function useWorkspace(): Workspace {
+  const value = useContext(Context);
+  if (!value) throw new Error('useWorkspace needs a WorkspaceProvider');
+  return value;
+}
+
+/** Workspace data. The workspace id is part of the cache key, so switching never shows another tenant's data. */
+export function useOrgQuery<T>(path: string, options?: Omit<UseQueryOptions<T>, 'queryKey' | 'queryFn'>) {
+  const { org } = useWorkspace();
+  return useQuery<T>({ queryKey: ['org', org.id, path], queryFn: () => api<T>(path, { org: org.id }), ...options });
+}

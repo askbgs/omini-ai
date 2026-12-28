@@ -1,0 +1,138 @@
+'use client';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive, Slot } from 'radix-ui';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { ApiError } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+export const buttonStyles = cva(
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 [&_svg]:size-4',
+  {
+    variants: {
+      variant: {
+        primary: 'bg-action text-white hover:bg-action-hover',
+        secondary: 'border bg-panel hover:bg-raised',
+        ghost: 'text-muted hover:bg-raised hover:text-ink',
+        danger: 'border border-bad/40 text-bad hover:bg-bad/10',
+      },
+      size: { md: 'min-h-10 px-4 py-2', sm: 'min-h-8 px-3 py-1', icon: 'size-10' },
+    },
+    defaultVariants: { variant: 'primary', size: 'md' },
+  },
+);
+
+type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonStyles> & { asChild?: boolean; busy?: boolean };
+
+export function Button({ className, variant, size, asChild, busy, disabled, children, type = 'button', ...props }: ButtonProps) {
+  if (asChild) return <Slot.Root className={cn(buttonStyles({ variant, size }), className)} {...props}>{children}</Slot.Root>;
+  return (
+    <button type={type} className={cn(buttonStyles({ variant, size }), className)} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
+      {busy && <LoaderCircle className="animate-spin" />}
+      {children}
+    </button>
+  );
+}
+
+export const controlStyles =
+  'w-full min-h-11 rounded-lg border bg-bg px-3 py-2 text-base outline-offset-0 placeholder:text-muted/70 aria-invalid:border-bad sm:text-sm';
+
+type FieldProps = ComponentProps<'input'> & { label: string; error?: string; hint?: string; trailing?: ReactNode };
+
+export function Field({ label, error, hint, trailing, className, ...props }: FieldProps) {
+  const t = useTranslations('validation');
+  const id = useId();
+  const message = error && (t.has(error as 'invalid') ? t(error as 'invalid') : t('invalid'));
+  return (
+    <div className={cn('space-y-1.5', className)}>
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <div className="relative">
+        <input id={id} className={cn(controlStyles, trailing && 'pr-12')} aria-invalid={!!error} aria-describedby={message || hint ? `${id}-note` : undefined} {...props} />
+        {trailing && <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>}
+      </div>
+      {(message || hint) && <p id={`${id}-note`} className={cn('text-sm', message ? 'text-bad' : 'text-muted')}>{message || hint}</p>}
+    </div>
+  );
+}
+
+export function Card({ title, action, className, children, ...props }: ComponentProps<'section'> & { title?: string; action?: ReactNode }) {
+  return (
+    <section className={cn('rounded-2xl border bg-panel p-5 sm:p-6', className)} {...props}>
+      {title && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{title}</h2>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('animate-pulse rounded-lg bg-raised', className)} />;
+
+export const PageTitle = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
+  <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{children}</h1>
+    {action}
+  </div>
+);
+
+/** Translates any failure into a sentence the reader can act on. */
+export function useErrorText() {
+  const t = useTranslations('errors');
+  return (error: unknown) => t(error instanceof ApiError ? error.code : 'INTERNAL');
+}
+
+export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const text = useErrorText();
+  const t = useTranslations('common');
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2.5 text-sm">
+      <CircleAlert className="size-4 shrink-0 text-bad" />
+      <span className="min-w-0 flex-1">{text(error)}</span>
+      {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}>{t('retry')}</Button>}
+    </div>
+  );
+}
+
+const overlay = 'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]';
+const sheet = 'fixed left-1/2 top-[12vh] z-50 max-h-[80vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-2xl border bg-panel p-6 shadow-2xl shadow-black/40 [animation:rise_.18s_ease-out]';
+
+export function Dialog({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: ReactNode }) {
+  const t = useTranslations('common');
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className={overlay} />
+        <DialogPrimitive.Content className={sheet} aria-describedby={undefined}>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Close className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), '-mr-2 -mt-1 px-2')} aria-label={t('close')}><X /></DialogPrimitive.Close>
+          </div>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+export function ConfirmDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; title: string; body: string; action: string; busy: boolean; onConfirm: () => void }) {
+  const t = useTranslations('common');
+  return (
+    <AlertPrimitive.Root open={props.open} onOpenChange={props.onOpenChange}>
+      <AlertPrimitive.Portal>
+        <AlertPrimitive.Overlay className={overlay} />
+        <AlertPrimitive.Content className={sheet}>
+          <AlertPrimitive.Title className="text-lg font-semibold">{props.title}</AlertPrimitive.Title>
+          <AlertPrimitive.Description className="mt-2 text-sm text-muted">{props.body}</AlertPrimitive.Description>
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <AlertPrimitive.Cancel className={buttonStyles({ variant: 'secondary' })}>{t('cancel')}</AlertPrimitive.Cancel>
+            <Button variant="danger" busy={props.busy} onClick={props.onConfirm}>{props.action}</Button>
+          </div>
+        </AlertPrimitive.Content>
+      </AlertPrimitive.Portal>
+    </AlertPrimitive.Root>
+  );
+}

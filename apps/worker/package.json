@@ -1,0 +1,27 @@
+{
+  "name": "@omniai/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "dev": "node ../../scripts/dev-service.mjs",
+    "start": "node dist/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@omniai/database": "workspace:*",
+    "@omniai/shared": "workspace:*",
+    "bullmq": "^6.9.0",
+    "ioredis": "^6.2.0",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "^5.1.0"
+  }
+}

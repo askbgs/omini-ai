@@ -1,0 +1,21 @@
+import { Injectable } from '@nestjs/common';
+import type { Tx } from '@omniai/database';
+import type { RequestContext } from '../../common/context.js';
+
+export type AuditAction =
+  | 'user.registered' | 'user.logged_in' | 'user.login_failed' | 'user.email_verified' | 'user.password_reset' | 'user.password_changed' | 'user.session_revoked'
+  | 'org.created' | 'org.updated' | 'member.invited' | 'member.invite_revoked' | 'member.joined' | 'member.role_changed' | 'member.removed' | 'member.left'
+  | 'credits.granted';
+
+@Injectable()
+export class AuditService {
+  /** Written in the caller's transaction, so an action and its audit entry commit together. */
+  async record(tx: Tx, ctx: RequestContext, action: AuditAction, organizationId: string | null, metadata: Record<string, string> = {}) {
+    await tx.auditLog.create({
+      data: {
+        action, organizationId, metadata,
+        actorId: ctx.user?.id ?? null, actorName: ctx.user?.name ?? null, ipAddress: ctx.ip, requestId: ctx.requestId,
+      },
+    });
+  }
+}

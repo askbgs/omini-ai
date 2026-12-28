@@ -1,0 +1,39 @@
+import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
+import type { Permission, RoleKey } from '@omniai/shared';
+import type { Request } from 'express';
+import type { User } from '@omniai/database';
+
+export interface TenantContext { id: string; memberId: string; role: RoleKey; permissions: Permission[] }
+
+/** Filled in by the middleware and AccessGuard; everything a service needs to know about the caller. */
+export interface RequestContext {
+  requestId: string;
+  ip: string;
+  userAgent: string | null;
+  user?: User;
+  sessionId?: string;
+  shouldRefresh?: boolean;
+  org?: TenantContext;
+}
+
+export type AuthedContext = RequestContext & Required<Pick<RequestContext, 'user' | 'sessionId'>>;
+export type OrgContext = AuthedContext & { org: TenantContext };
+
+declare module 'express' {
+  interface Request { ctx: RequestContext }
+}
+
+export const Ctx = createParamDecorator((_: unknown, host: ExecutionContext) => host.switchToHttp().getRequest<Request>().ctx);
+
+export const PUBLIC = 'omniai:public';
+export const PERMISSION = 'omniai:permission';
+export const RATE_LIMIT = 'omniai:rate-limit';
+
+/** Routes need a signed-in user unless marked public. */
+export const Public = () => SetMetadata(PUBLIC, true);
+/** Requires the X-Organization-Id header, membership in that workspace, and this permission. */
+export const RequirePermission = (permission: Permission) => SetMetadata(PERMISSION, permission);
+
+export interface RateLimitRule { limit: number; windowSec: number }
+/** Counted per route, separately by IP address and by the email in the body. */
+export const RateLimit = (limit: number, windowSec: number) => SetMetadata(RATE_LIMIT, { limit, windowSec } satisfies RateLimitRule);

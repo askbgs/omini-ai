@@ -1,0 +1,127 @@
+import { expect, test } from '@playwright/test';
+import { linkFrom, newEmail, PASSWORD, register } from './helpers';
+
+test('sign up, confirm email, receive credits, log out and back in', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(e.message));
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login/);
+  const email = newEmail('nila');
+  await register(page, 'Nila', email);
+  await expect(page.getByText('0 credits')).toBeVisible();
+
+  await page.goto(await linkFrom(email, 'verify'));
+  await page.getByRole('button', { name: 'Confirm email' }).click();
+  await page.getByRole('link', { name: 'Continue to OmniAI' }).click();
+  await expect(page.getByText('500 credits')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Usage & Billing' }).click();
+  await expect(page.getByRole('cell', { name: '+500' })).toBeVisible();
+  await expect(page.getByText('Price not set')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('wrong password');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Email or password is wrong.')).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome, Nila' })).toBeVisible();
+  expect(problems.filter((p) => !p.includes('401'))).toEqual([]); // the wrong password above
+});
+
+test('reset a forgotten password', async ({ page }) => {
+  const email = newEmail('reset');
+  await register(page, 'Reset', email);
+  await page.context().clearCookies();
+  await page.goto('/forgot-password');
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Send link' }).click();
+  await page.goto(await linkFrom(email, 'reset'));
+  await page.getByLabel('New password', { exact: true }).fill('a brand new password');
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('a brand new password');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome, Reset' })).toBeVisible();
+});
+
+test('invite a teammate who signs up from the link, then change and remove them', async ({ page, browser }) => {
+  const [owner, guest] = [newEmail('owner'), newEmail('guest')];
+  await register(page, 'Owner', owner);
+  await page.goto('/settings/workspace');
+  await page.getByLabel('Workspace name').fill('Trinco Traders');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Workspace: Trinco Traders' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Members' }).click();
+  await page.getByLabel('Email').fill(guest);
+  await page.getByRole('button', { name: 'Create invitation' }).click();
+  await expect(page.getByText(`Invitation sent to ${guest}`)).toBeVisible();
+
+  const other = await browser.newContext({ locale: 'en-US' });
+  const theirs = await other.newPage();
+  await theirs.goto(await linkFrom(guest, 'invite'));
+  await expect(theirs.getByRole('heading', { name: 'Join Trinco Traders' })).toBeVisible();
+  await theirs.getByRole('link', { name: 'Create account' }).click();
+  await theirs.getByLabel('Your name').fill('Guest');
+  await expect(theirs.getByLabel('Email')).toHaveValue(guest);
+  await theirs.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await theirs.getByRole('button', { name: 'Create account' }).click();
+  await theirs.getByRole('button', { name: 'Join workspace' }).click();
+  await expect(theirs.getByRole('button', { name: 'Workspace: Trinco Traders' })).toBeVisible();
+
+  await page.reload();
+  await page.getByLabel('Role for Guest').selectOption('VIEWER');
+  await expect(page.getByText('Saved')).toBeVisible();
+  await theirs.goto('/billing');
+  await expect(theirs.getByText('Your role cannot see billing.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByLabel('Role for Guest')).toHaveCount(0);
+  await theirs.goto('/');
+  await expect(theirs.getByRole('button', { name: 'Workspace: Guest' })).toBeVisible(); // back to their own
+  await other.close();
+});
+
+test('the interface switches to Tamil and Sinhala, and the choice follows the account', async ({ page }) => {
+  const email = newEmail('kavi');
+  await register(page, 'Kavi', email);
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'தமிழ்' }).click();
+  await expect(page.getByRole('heading', { name: 'வருக, Kavi' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+  await page.getByRole('button', { name: 'கணக்குப் பட்டி' }).click();
+  await page.getByRole('menuitem', { name: 'සිංහල' }).click();
+  await expect(page.getByRole('heading', { name: 'සාදරයෙන් පිළිගනිමු, Kavi' })).toBeVisible();
+
+  await page.context().clearCookies(); // a new device, opening in English
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'සාදරයෙන් පිළිගනිමු, Kavi' })).toBeVisible();
+});
+
+for (const [name, width] of [['phone', 360], ['tablet', 820], ['laptop', 1280]] as const) {
+  test(`no sideways scrolling on a ${name}, in any language`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await register(page, 'Wide', newEmail(`w${width}`));
+    for (const locale of ['en', 'ta', 'si']) {
+      await page.context().addCookies([{ name: 'locale', value: locale, url: page.url() }]);
+      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/m/whatsapp', '/m/nope']) {
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(extra, `${path} in ${locale}`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}

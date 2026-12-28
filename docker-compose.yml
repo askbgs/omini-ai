@@ -1,0 +1,14 @@
+# Local infrastructure only. The apps run with `pnpm dev`.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: omniai }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    # noeviction: BullMQ loses jobs if Redis evicts keys.
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis:/data]
+volumes: { postgres: {}, redis: {} }

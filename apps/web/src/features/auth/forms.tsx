@@ -1,0 +1,181 @@
+'use client';
+import {
+  forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema,
+  type ForgotPasswordInput, type InvitationPreview, type LoginInput, type MeResponse, type RegisterInput,
+} from '@omniai/shared';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Button, ErrorNote, Field, Skeleton } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useApiForm } from '@/lib/use-api-form';
+import { setCookie } from '@/lib/utils';
+
+const Title = ({ children }: { children: ReactNode }) => <h1 className="mb-6 text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{children}</h1>;
+const TextLink = (props: ComponentProps<typeof Link>) => <Link {...props} className="font-medium text-blue underline-offset-4 hover:underline" />;
+const withNext = (path: string, next: string) => (next === '/' ? path : `${path}?next=${encodeURIComponent(next)}`);
+
+/** A full page load, so nothing cached from another account survives a change of user. */
+async function enter(next: string) {
+  const me = await api<MeResponse>('/auth/me');
+  setCookie('locale', me.user.locale);
+  location.assign(next);
+}
+
+export function PasswordField(props: Omit<ComponentProps<typeof Field>, 'trailing' | 'type'>) {
+  const t = useTranslations('auth');
+  const [visible, setVisible] = useState(false);
+  return (
+    <Field
+      {...props} type={visible ? 'text' : 'password'}
+      trailing={
+        <Button variant="ghost" size="sm" className="px-2" aria-label={t(visible ? 'hidePassword' : 'showPassword')} onClick={() => setVisible(!visible)}>
+          {visible ? <EyeOff /> : <Eye />}
+        </Button>
+      }
+    />
+  );
+}
+
+export function LoginForm({ next }: { next: string }) {
+  const t = useTranslations('auth');
+  const form = useApiForm<LoginInput>({
+    schema: loginSchema, defaultValues: { email: '', password: '' },
+    submit: (body) => api('/auth/login', { method: 'POST', body }).then(() => enter(next)),
+  });
+  return (
+    <>
+      <Title>{t('login.title')}</Title>
+      <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+        {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+        <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
+        <PasswordField label={t('password')} autoComplete="current-password" {...form.field('password')} />
+        <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('login.submit')}</Button>
+      </form>
+      <p className="mt-5 text-sm"><TextLink href="/forgot-password">{t('login.forgot')}</TextLink></p>
+      <p className="mt-3 text-sm text-muted">{t('login.other')} <TextLink href={withNext('/register', next)}>{t('register.submit')}</TextLink></p>
+    </>
+  );
+}
+
+export function RegisterForm({ next, email = '' }: { next: string; email?: string }) {
+  const t = useTranslations('auth');
+  const locale = useLocale();
+  const form = useApiForm<RegisterInput>({
+    schema: registerSchema, defaultValues: { name: '', email, password: '', locale },
+    submit: (body) => api('/auth/register', { method: 'POST', body: { ...body, locale } }).then(() => enter(next)),
+  });
+  return (
+    <>
+      <Title>{t('register.title')}</Title>
+      <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+        {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+        <Field label={t('name')} autoComplete="name" {...form.field('name')} />
+        <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
+        <PasswordField label={t('password')} autoComplete="new-password" hint={t('passwordHint')} {...form.field('password')} />
+        <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('register.submit')}</Button>
+      </form>
+      <p className="mt-5 text-sm text-muted">{t('register.other')} <TextLink href={withNext('/login', next)}>{t('login.submit')}</TextLink></p>
+    </>
+  );
+}
+
+export function ForgotForm() {
+  const t = useTranslations('auth');
+  const form = useApiForm<ForgotPasswordInput>({
+    schema: forgotPasswordSchema, defaultValues: { email: '' },
+    submit: (body) => api('/auth/forgot-password', { method: 'POST', body }),
+  });
+  return (
+    <>
+      <Title>{t('forgot.title')}</Title>
+      {form.mutation.isSuccess ? <p role="status">{t('forgot.done')}</p> : (
+        <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+          <p className="text-muted">{t('forgot.body')}</p>
+          {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+          <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
+          <Button type="submit" className="w-full" busy={form.mutation.isPending}>{t('forgot.submit')}</Button>
+        </form>
+      )}
+      <p className="mt-5 text-sm"><TextLink href="/login">{t('login.submit')}</TextLink></p>
+    </>
+  );
+}
+
+export function ResetForm({ token }: { token: string }) {
+  const t = useTranslations('auth');
+  const form = useApiForm<{ password: string }>({
+    schema: resetPasswordSchema.pick({ password: true }), defaultValues: { password: '' },
+    submit: ({ password }) => api('/auth/reset-password', { method: 'POST', body: { token, password } }),
+  });
+  return (
+    <>
+      <Title>{t('reset.title')}</Title>
+      {form.mutation.isSuccess ? (
+        <><p role="status" className="mb-5">{t('reset.done')}</p><Button asChild className="w-full"><Link href="/login">{t('login.submit')}</Link></Button></>
+      ) : (
+        <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+          {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+          <PasswordField label={t('newPassword')} autoComplete="new-password" hint={t('passwordHint')} {...form.field('password')} />
+          <Button type="submit" className="w-full" busy={form.mutation.isPending}>{t('reset.submit')}</Button>
+        </form>
+      )}
+    </>
+  );
+}
+
+/** Needs a click, because mail scanners open links and would use the token up. */
+export function VerifyEmail({ token }: { token: string }) {
+  const t = useTranslations('auth');
+  const verify = useMutation({ mutationFn: () => api('/auth/verify-email', { method: 'POST', body: { token } }) });
+  return (
+    <>
+      <Title>{t('verify.title')}</Title>
+      <p className="mb-5" role="status">{t(verify.isSuccess ? 'verify.done' : 'verify.body')}</p>
+      {verify.error && <div className="mb-4"><ErrorNote error={verify.error} /></div>}
+      {verify.isSuccess || verify.isError
+        ? <Button asChild className="w-full"><a href="/">{t('verify.continue')}</a></Button>
+        : <Button className="w-full" busy={verify.isPending} onClick={() => verify.mutate()}>{t('verify.submit')}</Button>}
+    </>
+  );
+}
+
+export function Invite({ token, signedInAs }: { token: string; signedInAs: string | null }) {
+  const t = useTranslations();
+  const preview = useQuery({
+    queryKey: ['invitation', token], retry: false, staleTime: Infinity,
+    queryFn: () => api<InvitationPreview>('/organizations/invitations/preview', { method: 'POST', body: { token } }),
+  });
+  const accept = useMutation({
+    mutationFn: () => api<{ organizationId: string }>('/organizations/invitations/accept', { method: 'POST', body: { token } }),
+    onSuccess: ({ organizationId }) => { setCookie('org', organizationId); location.assign('/'); },
+  });
+  const logout = useMutation({ mutationFn: () => api('/auth/logout', { method: 'POST' }), onSuccess: () => location.reload() });
+  const here = `/invite?token=${token}`;
+
+  if (preview.isPending) return <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-20" /></div>;
+  if (preview.error) return <><Title>{t('auth.verify.continue')}</Title><ErrorNote error={preview.error} /></>;
+  const { organizationName, email, role } = preview.data;
+  return (
+    <>
+      <Title>{t('auth.invite.title', { organization: organizationName })}</Title>
+      <p className="mb-5 text-muted [overflow-wrap:anywhere]">{t('auth.invite.body', { role: t(`roles.${role}`), email })}</p>
+      {accept.error && <div className="mb-4"><ErrorNote error={accept.error} /></div>}
+      {!signedInAs ? (
+        <div className="grid gap-2">
+          <Button asChild><Link href={`${withNext('/register', here)}&email=${encodeURIComponent(email)}`}>{t('auth.register.submit')}</Link></Button>
+          <Button asChild variant="secondary"><Link href={withNext('/login', here)}>{t('auth.login.submit')}</Link></Button>
+        </div>
+      ) : signedInAs === email ? (
+        <Button className="w-full" busy={accept.isPending || accept.isSuccess} onClick={() => accept.mutate()}>{t('auth.invite.accept')}</Button>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm [overflow-wrap:anywhere]">{t('auth.invite.wrongAccount', { email: signedInAs })}</p>
+          <Button variant="secondary" className="w-full" busy={logout.isPending} onClick={() => logout.mutate()}>{t('header.logout')}</Button>
+        </div>
+      )}
+    </>
+  );
+}

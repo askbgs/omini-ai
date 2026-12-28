@@ -1,0 +1,21 @@
+import { defineConfig } from 'vitest/config';
+
+// Tests run against the compiled app (`pnpm build` first), a real Postgres and a real Redis.
+export default defineConfig({
+  test: {
+    include: ['test/**/*.test.ts'],
+    globalSetup: './test/global-setup.ts',
+    fileParallelism: false,
+    hookTimeout: 30_000,
+    testTimeout: 20_000,
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5432/omniai_test',
+      REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15',
+      APP_URL: 'http://localhost:3000',
+      EMAIL_TRANSPORT: 'file',
+      LOG_LEVEL: 'silent',
+      TRUST_PROXY_HOPS: '1',
+    },
+  },
+});
