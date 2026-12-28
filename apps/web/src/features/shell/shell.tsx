@@ -222,11 +222,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-bg lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-bg lg:flex print:hidden">
         <Link href="/" className="flex h-16 items-center px-6"><Logo /></Link>
         <NavLinks />
       </aside>
-      <header className="sticky top-0 z-40 flex h-16 items-center gap-1 border-b bg-bg px-3 sm:gap-2 sm:px-6">
+      <header className="sticky top-0 z-40 flex h-16 items-center gap-1 border-b bg-bg px-3 sm:gap-2 sm:px-6 print:hidden">
         <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogPrimitive.Trigger asChild><Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('nav.open')}><Menu className="size-5!" /></Button></DialogPrimitive.Trigger>
           <DialogPrimitive.Portal>
@@ -247,7 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Notifications />
         <AccountMenu />
       </header>
-      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12'}>{children}</main>
+      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12 print:p-0'}>{children}</main>
     </div>
   );
 }

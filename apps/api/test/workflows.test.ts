@@ -63,7 +63,7 @@ beforeAll(async () => {
   viewer = await t.join(owner, 'VIEWER', 'Fviewer');
   outsider = await t.signUp('Foutsider');
 });
-beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n } }); const keys = [...(await t.redis.keys('rl:*')), ...(await t.redis.keys('wf:*'))]; if (keys.length) await t.redis.del(...keys); fake.state.outside = Object.assign(fake.state.outside, newOutside()); });
+beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n, planBalance: 0 } }); const keys = [...(await t.redis.keys('rl:*')), ...(await t.redis.keys('wf:*'))]; if (keys.length) await t.redis.del(...keys); fake.state.outside = Object.assign(fake.state.outside, newOutside()); });
 afterAll(async () => { delete process.env.OPENROUTER_API_KEY; await t.prisma.whatsappConnection.deleteMany(); await t.prisma.systemSetting.deleteMany({ where: { key: 'google' } }); await t.stop(); await fake.close(); });
 
 describe('building', () => {
@@ -147,7 +147,7 @@ describe('running', () => {
     const bad = await go([['a', 'ai_extract', { text: '[nojson]', fields: [{ key: 'x', description: 'x' }] }]], ['t>a']);
     expect(bad).toMatchObject({ status: 'FAILED', errorCode: 'WF_AI_FORMAT' });
     expect(bad.credits).toBeGreaterThan(0); // the model did answer
-    await t.prisma.creditWallet.updateMany({ data: { balance: 10n } });
+    await t.prisma.creditWallet.updateMany({ data: { balance: 10n, planBalance: 0 } });
     expect(await go([['a', 'ai_text', { prompt: 'x' }]], ['t>a'])).toMatchObject({ status: 'FAILED', errorCode: 'INSUFFICIENT_CREDITS' });
   });
   it('gives an agent only what the workspace shares, and no action that needs a person', async () => {

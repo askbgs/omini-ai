@@ -20,6 +20,7 @@ test('sign up, confirm email, receive credits, log out and back in', async ({ pa
 
   await page.getByRole('link', { name: 'Usage & Billing' }).click();
   await expect(page.getByRole('cell', { name: '+500' })).toBeVisible();
+  await page.getByRole('link', { name: 'Plans and credits' }).click();
   await expect(page.getByText('Price not set')).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Account menu' }).click();

@@ -2,6 +2,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive, Slot } from 'radix-ui';
 import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
@@ -44,7 +45,7 @@ export function Button({ className, variant, size, asChild, busy, disabled, chil
 export const controlStyles =
   'w-full min-h-11 rounded-xl border bg-bg px-3.5 py-2 text-base outline-offset-0 placeholder:text-muted/70 aria-invalid:border-bad sm:text-sm';
 
-type FieldProps = ComponentProps<'input'> & { label: string; error?: string; hint?: string; trailing?: ReactNode };
+type FieldProps = ComponentProps<'input'> & { label: string; error?: string; hint?: ReactNode; trailing?: ReactNode };
 
 export function Field({ label, error, hint, trailing, className, ...props }: FieldProps) {
   const t = useTranslations('validation');
@@ -130,13 +131,18 @@ export function useErrorText() {
   return (error: unknown) => t(error instanceof ApiError ? error.code : 'INTERNAL');
 }
 
+const PLAN_ERRORS = ['PLAN_LIMIT', 'PLAN_VIDEO', 'INSUFFICIENT_CREDITS', 'MEMBER_LIMIT_REACHED'];
+/** The words of a payment gateway, for administrators who set it up. */
+const said = (e: unknown) => (e instanceof ApiError && e.code.startsWith('GATEWAY_') && Array.isArray(e.details) ? (e.details as { field: string; message: string }[]).find((d) => d.field === 'said')?.message : null);
+
 export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const text = useErrorText();
   const t = useTranslations('common');
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2.5 text-sm">
       <CircleAlert className="size-4 shrink-0 text-bad" />
-      <span className="min-w-0 flex-1">{text(error)}</span>
+      <span className="min-w-0 flex-1">{text(error)}{said(error) && <span className="mt-0.5 block text-muted [overflow-wrap:anywhere]">{said(error)}</span>}</span>
+      {error instanceof ApiError && PLAN_ERRORS.includes(error.code) && <Button asChild variant="secondary" size="sm"><Link href="/billing/plans">{t('seePlans')}</Link></Button>}
       {onRetry && <Button variant="secondary" size="sm" onClick={onRetry}>{t('retry')}</Button>}
     </div>
   );

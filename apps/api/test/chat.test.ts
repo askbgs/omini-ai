@@ -97,7 +97,7 @@ describe('chat', () => {
     expect(chat.messages[1]!.credits).toBe(1.2); // $0.001 x 1.2 x 1000
     expect(await wallet()).toMatchObject({ balance: 498_800n, reserved: 0n });
     const usage = (await t.api('get', '/billing/usage', as(u)).expect(200)).body;
-    expect(usage).toEqual([{ model: 'google/test-flash', requests: 1, inputTokens: 100, outputTokens: 40, credits: 1.2 }]);
+    expect(usage.byModel).toEqual([{ model: 'google/test-flash', requests: 1, inputTokens: 100, outputTokens: 40, credits: 1.2 }]);
     expect(lastRequest().model).toBe('google/test-flash');
   });
 
@@ -177,7 +177,7 @@ describe('chat', () => {
   });
 
   it('shortens the reply to fit a small balance, and refuses an empty one', async () => {
-    const set = (balance: bigint) => t.prisma.creditWallet.update({ where: { organizationId: u.org }, data: { balance } });
+    const set = (balance: bigint) => t.prisma.creditWallet.update({ where: { organizationId: u.org }, data: { balance, planBalance: 0 } });
     await set(5000n); // 5 credits
     await send(await newChat(), 'hi', { modelId: models['openai/test-large'] }).expect(200);
     expect(lastRequest().max_tokens).toBeLessThan(450);
@@ -189,7 +189,7 @@ describe('chat', () => {
   });
 
   it('never spends below zero when many chats run at once', async () => {
-    await t.prisma.creditWallet.update({ where: { organizationId: u.org }, data: { balance: 4000n } });
+    await t.prisma.creditWallet.update({ where: { organizationId: u.org }, data: { balance: 4000n, planBalance: 0 } });
     const ids = await Promise.all(Array.from({ length: 6 }, () => newChat()));
     const results = await Promise.all(ids.map((id) => send(id, 'go', { modelId: models['openai/test-large'] })));
     expect(results.every((r) => r.status === 200 || r.status === 402)).toBe(true);

@@ -8,6 +8,7 @@ import { randomToken, Storage, type Env } from '@omniai/shared/server';
 import type { OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { Database, ENV } from '../../common/infra.module.js';
+import { PlansService } from '../billing/plans.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { WorkflowEngine } from './engine.js';
 import { WorkflowStarter } from './starter.js';
@@ -21,7 +22,7 @@ const triggerOf = (d: WorkflowDefinition) => d.nodes.find((n) => isTrigger(n.typ
 @Injectable()
 export class WorkflowsService {
   private readonly storage: Storage | null;
-  constructor(private readonly db: Database, private readonly starter: WorkflowStarter, private readonly engine: WorkflowEngine, private readonly audit: AuditService, @Inject(ENV) env: Env) { this.storage = Storage.from(env); }
+  constructor(private readonly db: Database, private readonly starter: WorkflowStarter, private readonly engine: WorkflowEngine, private readonly audit: AuditService, private readonly plans: PlansService, @Inject(ENV) env: Env) { this.storage = Storage.from(env); }
 
   // --- Building ---
 
@@ -90,6 +91,7 @@ export class WorkflowsService {
     return this.db.tenant(ctx.org.id, async (tx) => {
       const w = await this.find(tx, id), draft = definitionOf(w.draft), issues = await this.check(tx, draft);
       if (issues.length) throw new AppError(409, 'WF_NOT_READY', issues);
+      if (!w.isActive) await this.plans.assertRoom(tx, ctx, 'maxWorkflows', await tx.workflow.count({ where: { isActive: true } }));
       const definition = this.complete(draft), trigger = triggerOf(definition)!, version = w.version + 1;
       await tx.workflowVersion.create({ data: { organizationId: ctx.org.id, workflowId: id, number: version, definition: asJson(definition), publishedById: ctx.user.id } });
       await tx.workflow.update({ where: { id }, data: { version, publishedRevision: w.revision, isActive: true, trigger: trigger.type, nextRunAt: trigger.type === 'schedule' ? nextTime(trigger.config as NodeConfig<'schedule'>, new Date()) : null } });
@@ -102,6 +104,7 @@ export class WorkflowsService {
       const w = await this.find(tx, id);
       if (!w.version) throw new AppError(409, 'WF_INACTIVE');
       if (w.isActive === active) return;
+      if (active) await this.plans.assertRoom(tx, ctx, 'maxWorkflows', await tx.workflow.count({ where: { isActive: true } }));
       const d = definitionOf((await tx.workflowVersion.findUniqueOrThrow({ where: { workflowId_number: { workflowId: id, number: w.version } } })).definition), trigger = triggerOf(d)!;
       await tx.workflow.update({ where: { id }, data: { isActive: active, nextRunAt: active && trigger.type === 'schedule' ? nextTime(trigger.config as NodeConfig<'schedule'>, new Date()) : null } });
       await this.audit.record(tx, ctx, active ? 'workflow.activated' : 'workflow.deactivated', ctx.org.id, { name: w.name });

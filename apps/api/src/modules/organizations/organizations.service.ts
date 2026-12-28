@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type Tx } from '@omniai/database';
-import type { InvitationItem, InvitationPreview, Locale, MemberItem, RoleKey } from '@omniai/shared';
+import { addMonth, type InvitationItem, InvitationPreview, Locale, MemberItem, RoleKey } from '@omniai/shared';
 import { randomToken, sha256, type Env } from '@omniai/shared/server';
 import { Inject } from '@nestjs/common';
 import type { AuthedContext, OrgContext, RequestContext } from '../../common/context.js';
@@ -54,7 +54,10 @@ export class OrganizationsService {
     });
     const amount = first?.organization.subscription?.plan.monthlyMillicredits;
     if (!first || !amount) return;
-    await this.credits.grant(tx, first.organizationId, amount, 'PROMOTIONAL_ALLOCATION', `signup:${userId}`);
+    await this.credits.grant(tx, first.organizationId, amount, 'PROMOTIONAL_ALLOCATION', `signup:${userId}`, { plan: true });
+    // From now on this workspace gets the free allowance every month. Further workspaces of the same person do not.
+    const now = new Date();
+    await tx.subscription.updateMany({ where: { organizationId: first.organizationId, currentPeriodEnd: null }, data: { currentPeriodStart: now, currentPeriodEnd: addMonth(now, now.getUTCDate()), anchorDay: now.getUTCDate() } });
     const credits = String(Number(amount) / 1000);
     await this.audit.record(tx, ctx, 'credits.granted', first.organizationId, { credits });
     await tx.notification.create({ data: { userId, type: 'credits.granted', params: { credits } } });

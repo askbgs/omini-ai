@@ -18,7 +18,12 @@ import { SessionService } from './modules/auth/session.service.js';
 import { ChatController, SharedChatController } from './modules/chat/chat.controller.js';
 import { ChatService } from './modules/chat/chat.service.js';
 import { GenerationService } from './modules/chat/generation.service.js';
-import { BillingController } from './modules/credits/billing.controller.js';
+import { AdminBillingController } from './modules/billing/admin-billing.controller.js';
+import { BillingController, BillingWebhookController } from './modules/billing/billing.controller.js';
+import { BillingService } from './modules/billing/billing.service.js';
+import { BillingClock } from './modules/billing/clock.js';
+import { PlansService } from './modules/billing/plans.service.js';
+import { BillingSettings } from './modules/billing/settings.service.js';
 import { CreditsService } from '@omniai/database';
 import { DashboardController } from './modules/dashboard/dashboard.controller.js';
 import { HealthController } from './modules/health/health.controller.js';
@@ -52,13 +57,13 @@ import { UsersController } from './modules/users/users.controller.js';
 
 /** Identity and tenancy: the core every later module depends on. */
 @Module({
-  controllers: [AuthController, UsersController, OrganizationsController, BillingController, DashboardController, NotificationsController, HealthController, AdminEmailController],
+  controllers: [AuthController, UsersController, OrganizationsController, DashboardController, NotificationsController, HealthController, AdminEmailController],
   providers: [
-    AuditService, AuthService, CreditsService, MailService, OrganizationsService, RateLimiter, SessionService,
+    AuditService, AuthService, CreditsService, MailService, OrganizationsService, PlansService, RateLimiter, SessionService,
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
-  exports: [AuditService, CreditsService, MailService],
+  exports: [AuditService, CreditsService, MailService, PlansService],
 })
 export class CoreModule {}
 
@@ -93,5 +98,8 @@ export class WorkflowsModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule, AgentsModule, IntegrationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantClock] })
 export class AssistantModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule] })
+@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
+export class BillingModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule] })
 export class AppModule {}

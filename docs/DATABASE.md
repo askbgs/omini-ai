@@ -6,7 +6,8 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 |---|---|
 | Identity | users, sessions, verification_tokens |
 | Workspaces | organizations, organization_members, roles, permissions, role_permissions, invitations |
-| Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions |
+| Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions, credit_packs |
+| Billing | billing_profiles, invoices, payments, coupons, billing_events (messages of the gateways), gateway_cancellations, invoice_counters. The brief's SubscriptionItem is not needed: a subscription is one plan |
 | AI | model_providers, provider_credentials, ai_models, usage_records |
 | Chat | conversations, conversation_folders, conversation_messages, conversation_attachments, conversation_shares |
 | Knowledge | knowledge_bases, knowledge_documents, knowledge_chunks |
@@ -50,6 +51,14 @@ Words for exact matching are split in the application, not by PostgreSQL, whose 
 gives everything back. A row lock makes operations on one wallet run in turn. Constraints forbid negative balances, and a
 trigger rejects changes to past transactions. The sum of a wallet's transactions always equals its balance. Holds left by
 crashed jobs are released hourly.
+
+`plan_balance` is the part of the balance that came with the plan. It is spent first and ends with the month; bought credits do not end.
+
+## Billing rules
+
+An order is an invoice without a number. It gets its number (`INV-<year>-00001`, without gaps) in the transaction that records the payment, and
+a trigger then refuses every change except "refunded". A payment is unique by gateway and the gateway's own number, so a message that
+arrives twice counts once. Tenants can read their invoices and payments but only the platform connection writes them.
 
 ## Migrations
 

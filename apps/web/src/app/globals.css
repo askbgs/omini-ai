@@ -137,3 +137,8 @@
 .react-flow .wf-line .react-flow__edge-path { stroke-width: 2; }
 .react-flow .wf-line-used .react-flow__edge-path { stroke: var(--good); }
 .react-flow .wf-line.selected .react-flow__edge-path { stroke: var(--fill); stroke-width: 3; }
+
+@media print {
+  @page { margin: 18mm; }
+  body { background: #ffffff; }
+}

@@ -17,7 +17,7 @@ const saved = () => expect(page.getByRole('status').filter({ hasText: /^(On|Off|
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   await register(page, 'Harbour Shop', email);
-  sql('UPDATE credit_wallets SET balance = 500000');
+  sql('UPDATE credit_wallets SET plan_balance = 0, balance = 500000');
   sql(`UPDATE users SET platform_role = 'ADMIN' WHERE email = '${email}'`);
 });
 test.afterAll(() => page.close());

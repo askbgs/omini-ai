@@ -5,6 +5,7 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { handleMedia } from './fake-media.mjs';
+import { handlePayments, newPayments } from './fake-payments.mjs';
 import { handleOutside, newOutside, workflowReply } from './fake-integrations.mjs';
 import { handleMeta, incoming, newMetaState, sign } from './fake-meta.mjs';
 import { handleStorage } from './fake-storage.mjs';
@@ -38,10 +39,12 @@ export const EMBEDDINGS = [
 export const RESEND_OWNER = /^boss\./;
 
 export function startFakeOpenRouter(port = 4555) {
-  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], speech: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map(), meta: newMetaState(), outside: newOutside() };
+  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], speech: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map(), meta: newMetaState(), outside: newOutside(), payments: newPayments() };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
+    if (url.pathname === '/favicon.ico') return json(404, {});
+    if (/^\/(payhere|stripe)\//.test(url.pathname)) return handlePayments(req, res, url, state.payments, json);
     if (/^\/((google|microsoft|telegram|n8n)\/|calendar\.ics|not-a-calendar)/.test(url.pathname)) return handleOutside(req, res, url, state.outside, json);
     if (url.pathname === '/outside') return json(200, state.outside);
     if (url.pathname.startsWith('/graph/')) return handleMeta(req, res, url, state.meta, json);

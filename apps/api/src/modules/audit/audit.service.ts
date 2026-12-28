@@ -10,6 +10,7 @@ export type AuditAction =
   | 'whatsapp.connected' | 'whatsapp.disconnected' | 'whatsapp.number_changed' | 'whatsapp.contact_removed'
   | 'workflow.created' | 'workflow.published' | 'workflow.activated' | 'workflow.deactivated' | 'workflow.removed' | 'integration.connected' | 'integration.removed' | 'admin.google_saved' | 'admin.google_removed'
   | 'assistant.account_connected' | 'assistant.account_removed' | 'assistant.email_sent' | 'assistant.event_changed' | 'admin.microsoft_saved' | 'admin.microsoft_removed' | 'admin.speech_changed'
+  | 'billing.started' | 'billing.trial' | 'billing.cancelled' | 'billing.refunded' | 'billing.chargeback' | 'billing.given' | 'credits.adjusted' | 'admin.plan_changed' | 'admin.billing_settings'
   | 'admin.embedding_changed' | 'chat.shared' | 'chat.unshared';
 
 @Injectable()

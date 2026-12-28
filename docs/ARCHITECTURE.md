@@ -201,6 +201,33 @@ an unverified publisher.
 Not built: inviting others to events, several calendars of one account (only the main one), attachments of mails, deleting or sorting mail, CalDAV, IMAP,
 push messages on the phone (reminders arrive at the bell and by email).
 
+## Billing
+
+```
+browser -> order (invoice, OPEN) -> PayHere form / Stripe page / bank details
+gateway -> signed message -> billing_events -> one transaction: payment, invoice number, plan, credits
+```
+
+- **Only the gateway's message counts.** Coming back to the site proves nothing. The page waits, and after a few seconds the server asks the gateway itself.
+- **Everything that changes a plan locks its subscription first.** The amount and currency must match the order; if not, or if an order is paid twice, the
+  payment is kept as "needs a look" and an administrator decides. Nothing is given out and nothing is lost.
+- **The gateway charges each month**, not OmniAI, so no card data ever reaches us. A new month starts with the message of that charge. If it does not come,
+  the sweep (every 5 minutes) asks the gateway, then marks the plan as late, and ends it after the days of patience (7).
+- **Cancelling** is written down and sent at once, and repeated until the gateway confirms. The plan stays until the end of the paid month.
+- **Changing** the plan is a new order. The new month starts today, unused credits of the old plan stay, the old agreement is cancelled. There is no
+  proration, because PayHere cannot change a running agreement.
+- **Prices** are set by the administrator, include tax, and stay the same for running agreements. Nothing is for sale without a price and a gateway.
+- **Limits** (agents, active workflows, WhatsApp accounts, video, members) are checked when something is added. What exists stays when a plan gets smaller.
+  Platform administrators are exempt.
+
+| Gateway | Currency | Notes |
+|---|---|---|
+| PayHere | LKR, and USD if PayHere allows it for the account | Recurring API for plans. The Merchant API cancels, refunds and finds lost payments |
+| Stripe | USD | Checkout and customer portal. OmniAI registers its webhook itself |
+| Bank transfer | both | An administrator confirms each transfer. The next month is announced five days before |
+
+Not built: yearly plans, proration, partial refunds, several plans at once, wallets of other gateways.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
@@ -226,8 +253,8 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
    forces it to allow them. Customer-service assistants of a business are allowed, with a clear way to reach a person. The assistant's rules say both.
    Meta decides who counts as an "AI provider", so read its [terms](https://www.whatsapp.com/legal/business-solution-terms) before selling this widely.
    The Personal Assistant (phase 7) cannot be offered on WhatsApp.
-3. **Stripe and Sri Lanka (phase 8).** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. A Sri Lankan
-   company needs PayHere or another local gateway, or a merchant-of-record service for foreign cards. Confirm before phase 8.
+3. **Stripe and Sri Lanka.** Sri Lanka is not on [Stripe's list](https://stripe.com/global) of countries. Stripe is built in, but needs a company in
+   a country on that list. Without one, use PayHere, in dollars too if PayHere allows it.
 4. **Video cost.** One clip can cost more than a month of chat. The 500 free credits pay for about 12 images or 3 short silent clips, and every credit
-   used costs the platform real money. Set plan allowances from real provider prices in phase 8.
+   used costs the platform real money. The plan editor shows what an allowance costs at most.
 5. **Translations.** Tamil and Sinhala were written for this build and need a native reader's review before launch.

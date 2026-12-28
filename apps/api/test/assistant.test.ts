@@ -51,7 +51,7 @@ beforeAll(async () => {
   boss = await t.signUp('Pboss');
   nila = await t.join(boss, 'MEMBER', 'Pnila');
   viewer = await t.join(boss, 'VIEWER', 'Pviewer');
-  await t.prisma.creditWallet.update({ where: { organizationId: boss.org }, data: { balance: 5_000_000n } });
+  await t.prisma.creditWallet.update({ where: { organizationId: boss.org }, data: { balance: 5_000_000n, planBalance: 0 } });
   await t.prisma.user.update({ where: { id: boss.userId }, data: { platformRole: 'ADMIN' } });
 });
 beforeEach(() => { fake.state.outside = newOutside(); });

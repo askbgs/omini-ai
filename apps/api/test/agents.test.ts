@@ -39,7 +39,7 @@ beforeAll(async () => {
   await t.prisma.user.update({ where: { id: boss.userId }, data: { platformRole: 'ADMIN' } });
   await t.api('post', '/admin/ai/sync', { cookie: boss.cookie }).expect(200);
   for (const m of await t.prisma.aiModel.findMany()) { models[m.externalId] = m.id; await t.prisma.aiModel.update({ where: { id: m.id }, data: { isEnabled: true } }); }
-  await t.prisma.creditWallet.update({ where: { organizationId: boss.org }, data: { balance: 100_000_000n } });
+  await t.prisma.creditWallet.update({ where: { organizationId: boss.org }, data: { balance: 100_000_000n, planBalance: 0 } });
 });
 beforeEach(async () => { const keys = await t.redis.keys('rl:*'); if (keys.length) await t.redis.del(keys); fake.state.apiCalls.length = 0; });
 afterAll(async () => {
@@ -148,7 +148,7 @@ describe('running', () => {
 
   it('refuses to start without credits or with a model that cannot use tools', async () => {
     const id = await create({ tools: ['calculator'] }, {}, as(outsider));
-    await t.prisma.creditWallet.update({ where: { organizationId: outsider.org }, data: { balance: 0 } });
+    await t.prisma.creditWallet.update({ where: { organizationId: outsider.org }, data: { balance: 0, planBalance: 0 } });
     await t.api('post', `/agents/${id}/execute`, { ...as(outsider), body: { input: 'hi' } }).expect(402);
     expect(await t.prisma.agentExecution.count({ where: { agentId: id } })).toBe(0);
     await t.prisma.aiModel.update({ where: { id: models['qwen/test-tiny']! }, data: { tools: false } });

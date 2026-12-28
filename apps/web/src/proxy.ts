@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     `img-src 'self' data: blob: ${media}`.trim(),
     `media-src 'self' blob: ${media}`.trim(),
     `connect-src 'self'${dev ? ' ws:' : ''}`,
-    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    "object-src 'none'", "base-uri 'self'", `form-action 'self' https://*.payhere.lk ${process.env.INTEGRATIONS_TEST_URL ?? ''}`.trim(), "frame-ancestors 'none'",
   ].join('; ');
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', csp); // Next reads the nonce from here

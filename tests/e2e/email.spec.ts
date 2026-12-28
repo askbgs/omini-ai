@@ -7,7 +7,7 @@ test('an administrator sees why the AI is not answering, and sets up email', asy
   const email = newEmail('boss');
   await register(page, 'Boss', email);
   execFileSync('node', ['packages/database/dist/grant-admin-cli.js', email]);
-  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
+  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET plan_balance = 0, balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
 
   await page.goto('/chat');
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('hello [poor]');

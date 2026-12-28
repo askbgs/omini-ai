@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import type { OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER, REDIS } from '../../common/infra.module.js';
+import { PlansService } from '../billing/plans.service.js';
 import { AiService } from '../ai/ai.service.js';
 
 type ImageInput = z.output<typeof imageSchema>;
@@ -37,7 +38,7 @@ export class MediaService implements OnApplicationShutdown {
   private readonly storage: Storage | null;
 
   constructor(
-    private readonly db: Database, private readonly ai: AiService, private readonly credits: CreditsService,
+    private readonly db: Database, private readonly ai: AiService, private readonly credits: CreditsService, private readonly plans: PlansService,
     @Inject(ENV) env: Env, @Inject(REDIS) redis: Redis, @Inject(LOGGER) private readonly logger: Logger,
   ) {
     this.queue = new Queue(QUEUES.media, { connection: redis, defaultJobOptions: { attempts: 1, removeOnComplete: true, removeOnFail: true } });
@@ -85,6 +86,7 @@ export class MediaService implements OnApplicationShutdown {
   }
 
   async video(ctx: OrgContext, input: VideoInput): Promise<GenerationItem> {
+    await this.db.tenant(ctx.org.id, (tx) => this.plans.assertVideo(tx, ctx));
     const model = await this.model(input.modelId, 'VIDEO');
     const c = model.capabilities as unknown as VideoCapabilities;
     if (!c.durations.includes(input.duration)) throw new AppError(400, 'VALIDATION_FAILED', [{ field: 'duration', message: 'invalid' }]);

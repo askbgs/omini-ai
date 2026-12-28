@@ -120,7 +120,7 @@ describe('indexing and search', () => {
     expect((await upload('run.exe', 'MZ')).status).toBe(415);
     const poor = await t.signUp('Kpoor');
     const id = (await t.api('post', '/knowledge-bases', { ...as(poor), body: { name: 'P' } })).body.id;
-    await t.prisma.creditWallet.update({ where: { organizationId: poor.org }, data: { balance: 0 } });
+    await t.prisma.creditWallet.update({ where: { organizationId: poor.org }, data: { balance: 0, planBalance: 0 } });
     const doc = (await t.api('post', `/knowledge-bases/${id}/documents`, as(poor)).attach('file', Buffer.from('text here'), 'a.txt')).body;
     await work();
     expect((await t.api('get', `/knowledge-bases/${id}/documents`, as(poor))).body[0]).toMatchObject({ id: doc.id, status: 'FAILED', errorCode: 'INSUFFICIENT_CREDITS' });

@@ -15,6 +15,7 @@ export function useFormat() {
     const of = supported ? `${locale}-LK` : 'sv-SE';
     const clock = new Intl.DateTimeFormat(of, { timeStyle: 'short' });
     const day = new Intl.DateTimeFormat(of, { dateStyle: supported ? 'full' : 'short' });
+    const dayLong = new Intl.DateTimeFormat(of, { dateStyle: supported ? 'medium' : 'short' });
     const dayShort = new Intl.DateTimeFormat(of, supported ? { day: 'numeric', month: 'short' } : { day: '2-digit', month: '2-digit' });
     return {
       number: (n: number) => number.format(n),
@@ -24,6 +25,7 @@ export function useFormat() {
       date: (iso: string) => date.format(new Date(iso)),
       time: (iso: string) => clock.format(new Date(iso)),
       day: (iso: string) => day.format(new Date(iso)),
+      dayLong: (iso: string) => dayLong.format(new Date(iso)),
       dayShort: (iso: string) => dayShort.format(new Date(iso)),
       ago: (iso: string) => {
         const minutes = (new Date(iso).getTime() - Date.now()) / 60_000;

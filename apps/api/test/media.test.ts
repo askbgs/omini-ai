@@ -56,7 +56,7 @@ beforeAll(async () => {
   member = await t.join(owner, 'MEMBER', 'Mmember');
   outsider = await t.signUp('Moutsider');
 });
-beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 1_000_000n } }); await t.redis.del(...(await t.redis.keys('*rate*').then((k) => (k.length ? k : ['none'])))); });
+beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 1_000_000n, planBalance: 0 } }); await t.redis.del(...(await t.redis.keys('*rate*').then((k) => (k.length ? k : ['none'])))); });
 afterAll(async () => { delete process.env.OPENROUTER_API_KEY; await queue.close(); await t.stop(); await fake.close(); });
 
 describe('images', () => {
@@ -142,9 +142,9 @@ describe('images', () => {
     const noPrice = await t.prisma.mediaModel.findFirst({ where: { externalId: 'acme/no-price' } });
     if (noPrice) expect((await image({ modelId: noPrice.id }).expect(409)).body.error.code).toBe('PRICE_UNKNOWN');
     await image({ modelId: veo }).expect(409);
-    await t.prisma.creditWallet.updateMany({ where: { organizationId: owner.org }, data: { balance: 10_000n } });
+    await t.prisma.creditWallet.updateMany({ where: { organizationId: owner.org }, data: { balance: 10_000n, planBalance: 0 } });
     expect((await image({}).expect(402)).body.error.code).toBe('INSUFFICIENT_CREDITS');
-    await t.prisma.creditWallet.updateMany({ data: { balance: 1_000_000n } });
+    await t.prisma.creditWallet.updateMany({ data: { balance: 1_000_000n, planBalance: 0 } });
     const codes = (await Promise.all(Array.from({ length: 7 }, () => image({})))).map((r) => r.status).sort();
     expect(codes).toEqual([201, 201, 201, 201, 409, 409, 409]);
     const { items } = (await t.api('get', '/images?limit=1', as(owner)).expect(200)).body as { items: GenerationItem[] };

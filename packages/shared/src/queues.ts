@@ -1,6 +1,6 @@
 import type { EmailMessage } from './emails.js';
 
-export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', whatsapp: 'whatsapp', workflows: 'workflows', assistant: 'assistant', deadLetter: 'dead-letter' } as const;
+export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', whatsapp: 'whatsapp', workflows: 'workflows', assistant: 'assistant', billing: 'billing', deadLetter: 'dead-letter' } as const;
 
 /** One id follows a request from the API into the worker logs. */
 export type EmailJob = EmailMessage & { requestId: string };

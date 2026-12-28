@@ -42,7 +42,7 @@ test('chat: stream, format, edit, rewrite, switch versions, reload', async ({ pa
   await expect(composer(page)).toHaveValue('too early');
   problems.length = 0;
 
-  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.name = 'Nila')`]);
+  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET plan_balance = 0, balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.name = 'Nila')`]);
   await say(page, 'வணக்கம் OmniAI');
   await expect(page).toHaveURL(/\/chat\/[\w-]{36}/);
   await finished(page);
@@ -146,6 +146,7 @@ test('files, model choice, folders, search, sharing, deleting', async ({ page, b
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('What are you working on?')).toBeVisible();
   await page.goto('/billing');
+  await page.getByText('By model').click();
   await expect(page.getByRole('cell', { name: 'openai/test-large' })).toBeVisible();
 });
 
@@ -206,7 +207,7 @@ for (const width of [360, 820, 1280]) {
 async function signInWithCredits(page: Page, name: string) {
   const email = newEmail(name.toLowerCase());
   await register(page, name, email);
-  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
+  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET plan_balance = 0, balance = 500000 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
   await page.goto('/chat');
 }
 

@@ -67,7 +67,7 @@ beforeAll(async () => {
   kb = (await t.api('post', '/knowledge-bases', { ...as(owner), body: { name: 'Shop' } }).expect(201)).body.id;
   agentId = (await t.api('post', '/agents', { ...as(owner), body: { name: 'Nila', visibility: 'WORKSPACE', config: { instructions: 'You sell tea.', modelId, knowledgeBaseIds: [kb], tools: ['calculator', 'memory'] } } }).expect(201)).body.id;
 });
-beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n } }); const keys = await t.redis.keys('rl:*'); if (keys.length) await t.redis.del(...keys); });
+beforeEach(async () => { await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n, planBalance: 0 } }); const keys = await t.redis.keys('rl:*'); if (keys.length) await t.redis.del(...keys); });
 afterAll(async () => { delete process.env.OPENROUTER_API_KEY; await t.stop(); await fake.close(); });
 
 describe('connecting', () => {
@@ -247,9 +247,9 @@ describe('the assistant', () => {
     expect((await run('[fail]')).sent).toEqual(['A colleague will answer.']);
     expect(before - (await wallet())).toBeLessThan(10); // at most the document search, and that is free too when nothing was answered
     expect(await wallet()).toBe(before);
-    await t.prisma.creditWallet.updateMany({ where: { organizationId: owner.org }, data: { balance: 0n } });
+    await t.prisma.creditWallet.updateMany({ where: { organizationId: owner.org }, data: { balance: 0n, planBalance: 0 } });
     expect((await run('hello')).sent).toEqual(['A colleague will answer.']);
-    await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n } });
+    await t.prisma.creditWallet.updateMany({ data: { balance: 500_000n, planBalance: 0 } });
     await configure({ dailyCredits: 1 }).expect(204);
     expect((await run('hello')).sent).toEqual(['A colleague will answer.']);
     await configure().expect(204);

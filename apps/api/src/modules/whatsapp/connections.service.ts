@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import type { OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER } from '../../common/infra.module.js';
+import { PlansService } from '../billing/plans.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ChannelService } from './channel.service.js';
 import { MetaError } from './meta.js';
@@ -25,7 +26,7 @@ export const explained = (error: unknown): never => {
 
 @Injectable()
 export class ConnectionsService {
-  constructor(private readonly db: Database, private readonly channel: ChannelService, private readonly audit: AuditService, @Inject(ENV) private readonly env: Env, @Inject(LOGGER) private readonly logger: Logger) {}
+  constructor(private readonly db: Database, private readonly channel: ChannelService, private readonly audit: AuditService, private readonly plans: PlansService, @Inject(ENV) private readonly env: Env, @Inject(LOGGER) private readonly logger: Logger) {}
 
   private get webhookBase() { return `${this.env.APP_URL}/api/v1/whatsapp/webhook/`; }
 
@@ -51,6 +52,11 @@ export class ConnectionsService {
 
   /** From a token and a secret to a working connection: finds the account and its numbers, and tells Meta where to deliver. */
   async connect(ctx: OrgContext, input: z.output<typeof waConnectSchema>): Promise<{ id: string }> {
+    await this.db.tenant(ctx.org.id, async (tx) => {
+      const live = await tx.whatsappConnection.findMany({ where: { status: { not: 'DISCONNECTED' } }, select: { wabaId: true } });
+      // New keys for a connected account always work.
+      if (!live.length || !live.some((c) => c.wabaId === input.wabaId)) await this.plans.assertRoom(tx, ctx, 'maxWhatsapp', live.length);
+    });
     const client = this.channel.fresh(input.accessToken, input.appSecret);
     const { appId, expiresAt, accounts } = await client.inspect().catch(explained);
     const wabaId = input.wabaId || (accounts.length === 1 ? accounts[0]! : '');

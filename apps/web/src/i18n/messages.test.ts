@@ -7,7 +7,15 @@ import { safeNext } from '../lib/utils';
 
 const flat = (o: object, p = ''): [string, string][] => Object.entries(o).flatMap(([k, v]) => (typeof v === 'string' ? [[p + k, v] as [string, string]] : flat(v as object, `${p}${k}.`)));
 /** {name} and {count, plural, …}: English needs plural forms, Tamil and Sinhala phrase it without. */
-const holes = (s: string) => [...new Set([...s.matchAll(/\{(\w+)[,}]/g)].map((m) => m[1]))].sort();
+const holes = (s: string) => {
+  const found = new Set<string>();
+  let depth = 0; // even: text, odd: inside an argument, whose own braces hold text again
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '}') depth--;
+    if (s[i] === '{' && depth++ % 2 === 0) { const name = /^\w+/.exec(s.slice(i + 1)); if (name) found.add(name[0]); } // a quoted brace has no name
+  }
+  return [...found].sort();
+};
 
 describe.each([['ta', ta], ['si', si]] as const)('%s dictionary', (_, dict) => {
   const base = new Map(flat(en)), other = new Map(flat(dict));

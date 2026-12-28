@@ -27,7 +27,7 @@ export const ERROR_CODES = [
   'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
   'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
   'WF_NOT_READY', 'WF_CHANGED', 'WF_INACTIVE', 'WF_TOO_MANY_RUNS', 'WF_STEP', 'WF_INTERRUPTED', 'WF_TOO_LARGE', 'WF_TOO_LONG', 'WF_DAY_LIMIT', 'WF_AI_FORMAT', 'WF_NOT_A_LIST', 'WF_AGENT', 'WF_NO_ADDRESS', 'WF_NOT_A_COLLEAGUE', 'WF_NO_CONVERSATION',
-  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'MICROSOFT_NOT_READY', 'CALENDAR_UNREADABLE', 'ACCOUNT_EXISTS', 'EVENT_GONE', 'SPEECH_EMPTY', 'SPEECH_UNAVAILABLE', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
+  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'MICROSOFT_NOT_READY', 'CALENDAR_UNREADABLE', 'ACCOUNT_EXISTS', 'EVENT_GONE', 'PLAN_LIMIT', 'PLAN_VIDEO', 'NOT_FOR_SALE', 'COUPON_INVALID', 'GATEWAY_NOT_READY', 'GATEWAY_KEY', 'GATEWAY_REFUSED', 'GATEWAY_UNREACHABLE', 'PROFILE_MISSING', 'PAYMENT_CLOSED', 'TRIAL_USED', 'PLAN_UNCHANGED', 'SPEECH_EMPTY', 'SPEECH_UNAVAILABLE', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -40,7 +40,7 @@ export interface MeResponse {
   emailEnabled: boolean;
 }
 
-export interface CreditBalance { balance: number; reserved: number; available: number }
+export interface CreditBalance { balance: number; reserved: number; available: number; /** Of the balance: ends with the month of the plan. */ plan: number }
 
 export interface DashboardResponse {
   plan: { key: string; status: string } | null;
@@ -56,7 +56,6 @@ export interface InvitationItem { id: string; email: string; role: RoleKey; expi
 export interface SessionItem { id: string; userAgent: string | null; ipAddress: string | null; lastSeenAt: string; current: boolean }
 export interface NotificationItem { id: string; type: string; params: Record<string, string>; readAt: string | null; createdAt: string }
 export interface CreditTransactionItem { id: string; type: string; amount: number; balanceAfter: number; module: string | null; createdAt: string }
-export interface PlanItem { key: string; priceLkrCents: number | null; priceUsdCents: number | null; monthlyCredits: number; maxMembers: number }
 export interface Page<T> { items: T[]; nextCursor: string | null }
 export interface InvitationPreview { organizationName: string; email: string; role: RoleKey }
 
@@ -92,6 +91,7 @@ export type ChatStreamEvent =
   | { type: 'text'; text: string }
   | { type: 'end'; status: Exclude<MessageStatus, 'STREAMING'>; errorCode: ErrorCode | null };
 
+export interface UsageReport { byModel: UsageByModel[]; byModule: { module: string; credits: number; requests: number }[]; byProvider: { provider: string; credits: number }[]; /** One entry for each day, oldest first. */ days: { date: string; credits: number }[] }
 export interface UsageByModel { model: string; requests: number; inputTokens: number; outputTokens: number; credits: number }
 
 // --- Knowledge ---

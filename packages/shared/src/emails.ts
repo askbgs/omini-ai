@@ -10,6 +10,7 @@ export type EmailMessage = { to: string; locale: Locale } & (
   | { template: 'workflow'; vars: { sender: string; organization: string; subject: string; body: string; url: string } }
   /** A reminder, or the result of a scheduled task, to the person whose assistant it is. */
   | { template: 'assistant'; vars: { subject: string; body: string; url: string } }
+  | { template: 'billingPaid' | 'billingLate' | 'billingRenewal'; vars: { plan: string; amount: string; number: string; date: string; url: string } }
   | { template: 'agent'; vars: { sender: string; organization: string; subject: string; body: string; url: string } }
 );
 
@@ -23,6 +24,9 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     test: { subject: 'OmniAI email is working', body: 'This is a test from your email settings. Messages from OmniAI will look like this.', button: 'Open OmniAI', note: 'You received this because an administrator tested the email settings.' },
     agent: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: '{sender} sent this from the workspace {organization}, with the help of an AI agent.' },
     assistant: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: 'Your assistant sent this because you asked it to. You can switch it off in the assistant.' },
+    billingPaid: { subject: 'Payment received: {amount}', body: 'Thank you. We received {amount}. Your invoice {number} is ready.', button: 'Open invoice', note: 'You receive this because you look after the payments of a workspace on OmniAI.' },
+    billingLate: { subject: 'Your payment did not go through', body: 'We could not collect {amount} for the plan {plan}. We will try again. Please check your card, or choose another way to pay. Your plan stays active for a few days.', button: 'Open billing', note: 'You receive this because you look after the payments of a workspace on OmniAI.' },
+    billingRenewal: { subject: 'Your plan {plan} continues on {date}', body: 'The next month of the plan {plan} costs {amount}. Please transfer it by {date}. The bank details are on the order.', button: 'Open order', note: 'You receive this because you look after the payments of a workspace on OmniAI.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: 'The workflow “{sender}” in the workspace {organization} sent this.' },
   },
   ta: {
@@ -32,6 +36,9 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     test: { subject: 'OmniAI மின்னஞ்சல் வேலை செய்கிறது', body: 'இது உங்கள் மின்னஞ்சல் அமைப்புகளிலிருந்து வந்த சோதனை. OmniAI அனுப்பும் செய்திகள் இப்படித்தான் இருக்கும்.', button: 'OmniAI-ஐத் திற', note: 'நிர்வாகி ஒருவர் மின்னஞ்சல் அமைப்புகளைச் சோதித்ததால் இது உங்களுக்கு வந்தது.' },
     agent: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: '{organization} பணியிடத்திலிருந்து {sender} இதை AI முகவரின் உதவியுடன் அனுப்பினார்.' },
     assistant: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: 'நீங்கள் கேட்டதால் உங்கள் உதவியாளர் இதை அனுப்பியது. உதவியாளர் பக்கத்தில் இதை நிறுத்தலாம்.' },
+    billingPaid: { subject: 'கட்டணம் கிடைத்தது: {amount}', body: 'நன்றி. {amount} கிடைத்தது. உங்கள் விலைப்பட்டியல் {number} தயாராக உள்ளது.', button: 'விலைப்பட்டியலைத் திற', note: 'OmniAI-இல் ஒரு பணியிடத்தின் கட்டணங்களை நீங்கள் கவனிப்பதால் இது வந்தது.' },
+    billingLate: { subject: 'உங்கள் கட்டணம் செலுத்தப்படவில்லை', body: '{plan} திட்டத்திற்கான {amount} பெற முடியவில்லை. மீண்டும் முயல்வோம். உங்கள் அட்டையைச் சரிபாருங்கள், அல்லது வேறு வழியில் செலுத்துங்கள். உங்கள் திட்டம் சில நாட்கள் தொடரும்.', button: 'கட்டணப் பக்கத்தைத் திற', note: 'OmniAI-இல் ஒரு பணியிடத்தின் கட்டணங்களை நீங்கள் கவனிப்பதால் இது வந்தது.' },
+    billingRenewal: { subject: 'உங்கள் {plan} திட்டம் {date} அன்று தொடர்கிறது', body: '{plan} திட்டத்தின் அடுத்த மாதக் கட்டணம் {amount}. {date}-க்குள் வங்கிக்கு அனுப்புங்கள். வங்கி விவரங்கள் ஆர்டரில் உள்ளன.', button: 'ஆர்டரைத் திற', note: 'OmniAI-இல் ஒரு பணியிடத்தின் கட்டணங்களை நீங்கள் கவனிப்பதால் இது வந்தது.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: '{organization} பணியிடத்தில் உள்ள “{sender}” பணிப்பாய்வு இதை அனுப்பியது.' },
   },
   si: {
@@ -41,6 +48,9 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     test: { subject: 'OmniAI ඊමේල් ක්‍රියා කරයි', body: 'මෙය ඔබගේ ඊමේල් සැකසුම් වලින් එවූ පරීක්ෂණයකි. OmniAI වෙතින් එන පණිවිඩ මෙලෙස පෙනෙනු ඇත.', button: 'OmniAI විවෘත කරන්න', note: 'පරිපාලකයෙකු ඊමේල් සැකසුම් පරීක්ෂා කළ නිසා ඔබට මෙය ලැබුණි.' },
     agent: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: '{organization} වැඩබිමෙන් {sender} AI නියෝජිතයෙකුගේ සහාය ඇතිව මෙය එවීය.' },
     assistant: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: 'ඔබ ඉල්ලූ නිසා ඔබේ සහායක මෙය එවීය. සහායක පිටුවෙන් මෙය නවත්වන්න පුළුවන්.' },
+    billingPaid: { subject: 'ගෙවීම ලැබුණි: {amount}', body: 'ස්තූතියි. {amount} ලැබුණි. ඔබේ ඉන්වොයිසිය {number} සූදානම්.', button: 'ඉන්වොයිසිය විවෘත කරන්න', note: 'OmniAI හි වැඩබිමක ගෙවීම් ඔබ බලන නිසා මෙය ලැබුණි.' },
+    billingLate: { subject: 'ඔබේ ගෙවීම සිදු නොවීය', body: '{plan} සැලැස්ම සඳහා {amount} ලබාගත නොහැකි විය. අපි නැවත උත්සාහ කරමු. ඔබේ කාඩ්පත පරීක්ෂා කරන්න, නැතහොත් වෙනත් ක්‍රමයකින් ගෙවන්න. ඔබේ සැලැස්ම දින කිහිපයක් ක්‍රියාත්මකයි.', button: 'ගෙවීම් පිටුව විවෘත කරන්න', note: 'OmniAI හි වැඩබිමක ගෙවීම් ඔබ බලන නිසා මෙය ලැබුණි.' },
+    billingRenewal: { subject: 'ඔබේ {plan} සැලැස්ම {date} දින දිගටම යයි', body: '{plan} සැලැස්මේ ඊළඟ මාසයට {amount} වැය වේ. {date} වන විට බැංකුවට යවන්න. බැංකු විස්තර ඇණවුමේ ඇත.', button: 'ඇණවුම විවෘත කරන්න', note: 'OmniAI හි වැඩබිමක ගෙවීම් ඔබ බලන නිසා මෙය ලැබුණි.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: '{organization} වැඩබිමේ “{sender}” කාර්ය ප්‍රවාහය මෙය යැව්වේය.' },
   },
 };

@@ -15,7 +15,7 @@ const day = (n: number) => new Date(Date.now() + n * 86_400_000 + 5.5 * 3_600_00
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ permissions: ['microphone'], locale: 'en-US', timezoneId: 'Asia/Colombo' });
   await register(page, 'Nila', email);
-  sql('UPDATE credit_wallets SET balance = 500000');
+  sql('UPDATE credit_wallets SET plan_balance = 0, balance = 500000');
   sql(`UPDATE users SET platform_role = 'ADMIN' WHERE email = '${email}'`);
 });
 test.afterAll(() => page.close());

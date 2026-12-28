@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PlansService } from '../billing/plans.service.js';
 import type { Agent, AgentVersion, Prisma, Tx } from '@omniai/database';
 import {
   agentConfigSchema, MILLICREDITS, type AgentAvatar, type AgentConfig, type AgentDetail, type AgentItem, type AgentVersionItem, type MemoryItem, type RunItem, type ThreadItem, type Visibility,
@@ -18,7 +19,7 @@ const shownName = (a: { name: string; visibility: Visibility }) => (a.visibility
 /** A private agent exists only for its author. Runs and memories always belong to the person who made them. */
 @Injectable()
 export class AgentsService {
-  constructor(private readonly db: Database, private readonly audit: AuditService) {}
+  constructor(private readonly db: Database, private readonly audit: AuditService, private readonly plans: PlansService) {}
 
   list(ctx: OrgContext): Promise<AgentItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
@@ -40,7 +41,9 @@ export class AgentsService {
 
   create(ctx: OrgContext, { config, ...agent }: AgentInput): Promise<{ id: string }> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      if ((await tx.agent.count({ where: { ownerId: null } })) >= MAX_AGENTS) throw new AppError(409, 'LIMIT_REACHED');
+      const count = await tx.agent.count({ where: { ownerId: null } });
+      if (count >= MAX_AGENTS) throw new AppError(409, 'LIMIT_REACHED');
+      await this.plans.assertRoom(tx, ctx, 'maxAgents', count);
       await this.validate(tx, ctx, config);
       const { id } = await tx.agent.create({ data: { ...agent, organizationId: ctx.org.id, createdById: ctx.user.id } });
       await this.addVersion(tx, ctx, id, 1, config);

@@ -84,6 +84,20 @@ Tasks, reminders, memory, scheduled tasks, voice and calendar links work at once
 Administration → AI. For Google Calendar and Gmail, switch on the Google Calendar API and the Gmail API in the project entered under Administration →
 Google (the redirect address stays the same). For Outlook, enter an app under Administration → Microsoft; the page lists the steps.
 
+## Billing
+
+No new variables. Keys are entered in the app under **Platform settings, Payment set-up**, tested, and stored encrypted with `AI_ENCRYPTION_KEY`.
+
+1. **Prices**: *Billing* tab. Plans and credit sizes without a price are not sold.
+2. **PayHere**: start with a sandbox account. Add the domain under *Integrations*, create an API key with *Automated Charging API*. For the live account,
+   PayHere has to approve the business and allow the domain **and the server's address** for the Merchant API. On Railway the api service needs
+   [static outbound IPs](https://docs.railway.com/networking/static-outbound-ips) for that. Without the Merchant API the key test fails and nothing is saved, because plans could not be cancelled.
+3. **Stripe**: paste the secret key; the webhook is registered by itself. Save the customer portal settings once in Stripe.
+4. **Bank transfer**: enter the account. Transfers to confirm appear under *Payments*, and administrators get a notification.
+5. Buy something yourself in test mode, cancel it, and refund it before you switch to live keys.
+
+`APP_URL` must be the public address: gateways send their messages there.
+
 ## Without the CLI
 
 Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:

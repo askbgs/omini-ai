@@ -14,4 +14,9 @@ export default async function setup() {
   await client.query(`CREATE DATABASE ${name}`);
   await client.end();
   await migrate(url.href, undefined, () => undefined);
+  // Every other test works in a workspace without limits. billing.test.ts sets its own.
+  const own = new pg.Client({ connectionString: url.href });
+  await own.connect();
+  await own.query("UPDATE plans SET max_agents = NULL, max_workflows = NULL, max_whatsapp = NULL, video = true WHERE key = 'FREE'");
+  await own.end();
 }

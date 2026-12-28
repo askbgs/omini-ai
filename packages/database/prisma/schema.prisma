@@ -46,6 +46,7 @@ enum CreditTransactionType {
   ADMIN_ADJUSTMENT
   PROMOTIONAL_ALLOCATION
   EXPIRATION
+  PURCHASE
 }
 
 enum ReservationStatus {
@@ -163,6 +164,8 @@ model Organization {
   conversations Conversation[]
   attachments   ConversationAttachment[]
 
+  invoices Invoice[]
+  payments Payment[]
   knowledgeBases KnowledgeBase[]
   agents         Agent[]
 
@@ -248,10 +251,17 @@ model Plan {
   priceUsdCents       Int?     @map("price_usd_cents")
   monthlyMillicredits BigInt   @map("monthly_millicredits")
   maxMembers          Int      @map("max_members")
+  maxAgents Int? @map("max_agents")
+  maxWorkflows Int? @map("max_workflows")
+  maxWhatsapp Int? @map("max_whatsapp")
+  video Boolean @default(true)
+  trialDays Int @default(0) @map("trial_days")
+  trialMillicredits BigInt @default(0) @map("trial_millicredits")
   isActive            Boolean  @default(true) @map("is_active")
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  invoices Invoice[]
   subscriptions Subscription[]
 
   @@map("plans")
@@ -264,12 +274,23 @@ model Subscription {
   status             SubscriptionStatus @default(ACTIVE)
   currentPeriodStart DateTime           @default(now()) @map("current_period_start") @db.Timestamptz(3)
   currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(3)
+  gateway PaymentGateway?
+  gatewaySubscriptionId String? @map("gateway_subscription_id")
+  gatewayCustomerId String? @map("gateway_customer_id")
+  currency String?
+  priceCents Int? @map("price_cents")
+  couponCode String? @map("coupon_code")
+  anchorDay Int? @map("anchor_day")
+  trialUsedAt DateTime? @map("trial_used_at") @db.Timestamptz(3)
+  giftUntil DateTime? @map("gift_until") @db.Timestamptz(3)
+  lastProblem String? @map("last_problem")
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   plan         Plan         @relation(fields: [planId], references: [id])
 
+  @@unique([gateway, gatewaySubscriptionId])
   @@map("subscriptions")
 }
 
@@ -279,6 +300,8 @@ model CreditWallet {
   organizationId String   @unique @map("organization_id") @db.Uuid
   balance        BigInt   @default(0)
   reserved       BigInt   @default(0)
+  /// The part of the balance that came with the plan and ends with its month.
+  planBalance BigInt @default(0) @map("plan_balance")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1409,4 +1432,168 @@ model AssistantRoutine {
 
   @@index([organizationId, userId])
   @@map("assistant_routines")
+}
+
+enum PaymentGateway {
+  PAYHERE
+  STRIPE
+  MANUAL
+  GIFT
+}
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  VOID
+  REFUNDED
+}
+
+enum InvoiceKind {
+  PLAN
+  CREDITS
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  CHARGEBACK
+  REVIEW
+}
+
+model CreditPack {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  millicredits BigInt
+  priceLkrCents Int? @map("price_lkr_cents")
+  priceUsdCents Int? @map("price_usd_cents")
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("credit_packs")
+}
+
+model Coupon {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code String @unique
+  percent Int
+  maxUses Int? @map("max_uses")
+  uses Int @default(0)
+  endsAt DateTime? @map("ends_at") @db.Timestamptz(3)
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("coupons")
+}
+
+model BillingProfile {
+  organizationId String @id @map("organization_id") @db.Uuid
+  name String
+  email String
+  phone String
+  address String
+  city String
+  country String
+  taxNumber String @default("") @map("tax_number")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("billing_profiles")
+}
+
+/// An order until it is paid. Then it gets a number and a trigger keeps it as it is.
+model Invoice {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  number String? @unique
+  kind InvoiceKind
+  status InvoiceStatus @default(OPEN)
+  gateway PaymentGateway
+  gatewaySessionId String? @map("gateway_session_id")
+  planId String? @map("plan_id") @db.Uuid
+  millicredits BigInt
+  currency String
+  listCents Int @map("list_cents")
+  couponCode String? @map("coupon_code")
+  totalCents Int @map("total_cents")
+  taxPercent Decimal @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  taxCents Int @default(0) @map("tax_cents")
+  buyer Json
+  seller Json
+  periodStart DateTime? @map("period_start") @db.Timestamptz(3)
+  periodEnd DateTime? @map("period_end") @db.Timestamptz(3)
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(3)
+  claimNote String? @map("claim_note")
+  paidAt DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  plan Plan? @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("invoices")
+}
+
+model Payment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  invoiceId String? @map("invoice_id") @db.Uuid
+  gateway PaymentGateway
+  gatewayPaymentId String @map("gateway_payment_id")
+  gatewaySubscriptionId String? @map("gateway_subscription_id")
+  status PaymentStatus
+  currency String
+  amountCents Int @map("amount_cents")
+  method String @default("")
+  note String @default("")
+  decidedById String? @map("decided_by_id") @db.Uuid
+  paidAt DateTime @map("paid_at") @db.Timestamptz(3)
+  refundedAt DateTime? @map("refunded_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@unique([gateway, gatewayPaymentId])
+  @@index([organizationId, paidAt(sort: Desc)])
+  @@map("payments")
+}
+
+model BillingEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gateway PaymentGateway
+  eventKey String @map("event_key")
+  payload Json
+  attempts Int @default(0)
+  error String?
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([gateway, eventKey])
+  @@map("billing_events")
+}
+
+model GatewayCancellation {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  gateway PaymentGateway
+  gatewaySubscriptionId String @map("gateway_subscription_id")
+  attempts Int @default(0)
+  error String?
+  doneAt DateTime? @map("done_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([gateway, gatewaySubscriptionId], map: "gateway_cancellations_subscription_key")
+  @@map("gateway_cancellations")
+}
+
+model InvoiceCounter {
+  year Int @id
+  last Int
+
+  @@map("invoice_counters")
 }

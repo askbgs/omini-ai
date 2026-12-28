@@ -7,7 +7,8 @@ export class InsufficientCreditsError extends Error {
   override readonly name = 'InsufficientCreditsError';
 }
 
-type Wallet = { id: string; balance: bigint; reserved: bigint };
+type Wallet = { id: string; balance: bigint; reserved: bigint; plan_balance: bigint };
+const least = (a: bigint, b: bigint) => (a < b ? a : b);
 
 /**
  * The only code that changes a wallet. All amounts are integer millicredits.
@@ -21,18 +22,39 @@ export class CreditsService {
     const wallet = await tx.creditWallet.findUnique({ where: { organizationId } });
     if (!wallet) return null;
     const toCredits = (m: bigint) => Number(m) / MILLICREDITS;
-    return { balance: toCredits(wallet.balance), reserved: toCredits(wallet.reserved), available: toCredits(wallet.balance - wallet.reserved) };
+    return { balance: toCredits(wallet.balance), reserved: toCredits(wallet.reserved), available: toCredits(wallet.balance - wallet.reserved), plan: toCredits(wallet.planBalance) };
   }
 
-  async grant(tx: Tx, organizationId: string, amount: bigint, type: CreditTransactionType, idempotencyKey: string): Promise<boolean> {
+  async grant(tx: Tx, organizationId: string, amount: bigint, type: CreditTransactionType, idempotencyKey: string, options: { /** Ends with the month of the plan. */ plan?: boolean; metadata?: Record<string, string> } = {}): Promise<boolean> {
     if (amount <= 0n) throw new Error('grant amount must be positive');
     const wallet = await this.lock(tx, organizationId);
     const existing = await tx.creditTransaction.findUnique({ where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } } });
     if (existing) return false;
     const balance = wallet.balance + amount;
-    await tx.creditWallet.update({ where: { id: wallet.id }, data: { balance } });
-    await tx.creditTransaction.create({ data: { organizationId, walletId: wallet.id, type, amount, balanceAfter: balance, idempotencyKey } });
+    await tx.creditWallet.update({ where: { id: wallet.id }, data: { balance, ...(options.plan && { planBalance: wallet.plan_balance + amount }) } });
+    await tx.creditTransaction.create({ data: { organizationId, walletId: wallet.id, type, amount, balanceAfter: balance, idempotencyKey, metadata: options.metadata ?? {} } });
     return true;
+  }
+
+  /**
+   * Takes credits back: unused ones of a finished month, a refund, or a correction. Never more than is free, so work in progress
+   * can still be paid. Returns what was really taken.
+   */
+  async take(tx: Tx, organizationId: string, wanted: bigint | 'PLAN', type: CreditTransactionType, idempotencyKey: string, metadata: Record<string, string> = {}): Promise<bigint> {
+    const wallet = await this.lock(tx, organizationId);
+    if (await tx.creditTransaction.findUnique({ where: { organizationId_idempotencyKey: { organizationId, idempotencyKey } } })) return 0n;
+    const amount = least(wanted === 'PLAN' ? wallet.plan_balance : wanted, wallet.balance - wallet.reserved);
+    if (amount <= 0n) return 0n;
+    const balance = wallet.balance - amount;
+    await tx.creditWallet.update({ where: { id: wallet.id }, data: { balance, planBalance: wallet.plan_balance > amount ? wallet.plan_balance - amount : 0n } });
+    await tx.creditTransaction.create({ data: { organizationId, walletId: wallet.id, type, amount: -amount, balanceAfter: balance, idempotencyKey, metadata } });
+    return amount;
+  }
+
+  /** What is left of the plan's credits now belongs to the customer for good. For a change of plan in the middle of a month. */
+  async keepPlanCredits(tx: Tx, organizationId: string) {
+    const wallet = await this.lock(tx, organizationId);
+    await tx.creditWallet.update({ where: { id: wallet.id }, data: { planBalance: 0n } });
   }
 
   async reserve(tx: Tx, organizationId: string, input: { amount: bigint; module: string; idempotencyKey: string; ttlMs?: number }) {
@@ -64,7 +86,7 @@ export class CreditsService {
     const chargeable = wallet.balance - wallet.reserved + hold.amount;
     const charged = actual > chargeable ? chargeable : actual;
     const balance = wallet.balance - charged;
-    await tx.creditWallet.update({ where: { id: wallet.id }, data: { balance, reserved: wallet.reserved - hold.amount } });
+    await tx.creditWallet.update({ where: { id: wallet.id }, data: { balance, reserved: wallet.reserved - hold.amount, planBalance: wallet.plan_balance > charged ? wallet.plan_balance - charged : 0n } }); // the plan's credits go first
     await tx.creditTransaction.create({
       data: {
         organizationId, walletId: wallet.id, reservationId, type: 'USAGE_SETTLEMENT', amount: -charged, balanceAfter: balance,
@@ -85,7 +107,7 @@ export class CreditsService {
 
   /** Row lock: concurrent operations on one wallet run one after another. */
   private async lock(tx: Tx, organizationId: string): Promise<Wallet> {
-    const [wallet] = await tx.$queryRaw<Wallet[]>`SELECT id, balance, reserved FROM credit_wallets WHERE organization_id = ${organizationId}::uuid FOR UPDATE`;
+    const [wallet] = await tx.$queryRaw<Wallet[]>`SELECT id, balance, reserved, plan_balance FROM credit_wallets WHERE organization_id = ${organizationId}::uuid FOR UPDATE`;
     if (!wallet) throw new Error(`no wallet for organization ${organizationId}`);
     return wallet;
   }

@@ -10,7 +10,7 @@ let cookies: Cookie[] = [];
 const signIn = async (page: Page, balance: number) => {
   if (cookies.length) await page.context().addCookies(cookies);
   else { await register(page, 'Studio', email); cookies = await page.context().cookies(); }
-  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET balance = ${balance * 1000} WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
+  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET plan_balance = 0, balance = ${balance * 1000} WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.email = '${email}')`]);
   await page.goto('/');
 };
 

@@ -74,7 +74,7 @@
 - [x] Templates, copy, import and export as a file, credit limit per workflow
 - [ ] First run with real Google, Telegram and n8n accounts (everything so far used stand-ins)
 - [ ] Google's review of the app, before customers can connect
-- [ ] Incoming email as a start; workflows as a tool for agents; step charges (phase 8)
+- [ ] Incoming email as a start; workflows as a tool for agents; step charges
 
 ## Phase 7: Personal assistant ✅ (29 December 2026)
 
@@ -89,8 +89,19 @@
 - [ ] Google's review, and its yearly security assessment before customers can let the assistant read Gmail
 - [ ] CalDAV and IMAP, attachments, invitations, push messages
 
+## Phase 8: Billing ✅ (29 December 2026)
+
+- [x] Plans with prices in LKR and USD, limits and trial, all changed by the administrator; limits enforced
+- [x] Credits: monthly allowance that ends, bought credits that stay, corrections by the administrator
+- [x] PayHere (LKR, optionally USD), Stripe (USD), bank transfer with confirmation; signed messages, each counted once
+- [x] Trial, active, late, cancelled, renewal, change of plan, days of patience, refunds, chargebacks, reconciliation with the gateway
+- [x] Numbered invoices with tax, printable; discount codes; usage by day, area and model
+- [x] Administration: income, plans, credit sizes, codes, payments, workspaces, payment set-up
+- [ ] Set real prices, and buy, renew, cancel and refund once in each gateway's own test mode (everything so far used stand-ins)
+- [ ] PayHere live approval; a company in a Stripe country before Stripe can go live; an accountant's look at the invoice for VAT
+- [ ] Yearly plans, proration, partial refunds
+
 ## Later
 
-- [ ] Phase 8 (next): plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**
-- [ ] Phase 9: admin panel, two-step login, custom roles, audit viewer
+- [ ] Phase 9 (next): admin panel, two-step login, custom roles, audit viewer
 - [ ] Phase 10: monitoring, load tests, acceptance against the definition of done
