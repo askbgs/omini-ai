@@ -3,7 +3,7 @@
  *   railway config plan     shows what would change
  *   railway config apply    does it, after asking
  */
-import { defineRailway, github, postgres, project, redis, service } from 'railway/iac';
+import { defineRailway, github, postgres, preserve, project, redis, service } from 'railway/iac';
 
 // The GitHub repository Railway builds from.
 const REPO = 'askbgs/omini-ai';
@@ -15,6 +15,9 @@ const EMAIL_TRANSPORT = 'disabled';
 const source = github(REPO, { branch: 'main' });
 const dockerfile = (name: string) => ({ builder: 'DOCKERFILE' as const, dockerfilePath: `infrastructure/docker/${name}.Dockerfile` });
 const restart = { restartPolicyType: 'ON_FAILURE' as const, restartPolicyMaxRetries: 10 };
+
+// Singapore: the closest region to Sri Lanka.
+const replicas = { 'asia-southeast1-eqsg3a': 1 };
 
 export default defineRailway(() => {
   const db = postgres('Postgres');
@@ -35,11 +38,12 @@ export default defineRailway(() => {
     healthcheck: '/health/ready',
     healthcheckTimeout: 120,
     deploy: restart,
+    replicas,
     env: {
       ...shared,
       PORT: '4000',
-      // Made once by Railway, the same as `openssl rand -base64 32`.
-      AI_ENCRYPTION_KEY: { generator: '${{secret(43, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/")}}=' },
+      // Set by hand in the dashboard (openssl rand -base64 32). Replacing it makes saved provider keys unreadable.
+      AI_ENCRYPTION_KEY: preserve(),
     },
   });
 
@@ -49,7 +53,8 @@ export default defineRailway(() => {
     healthcheck: '/',
     healthcheckTimeout: 120,
     deploy: restart,
-    env: { ...shared, PORT: '4001', AI_ENCRYPTION_KEY: api.env.AI_ENCRYPTION_KEY! },
+    replicas,
+    env: { ...shared, PORT: '4001', AI_ENCRYPTION_KEY: '${{omniai-api.AI_ENCRYPTION_KEY}}' },
   });
 
   const web = service('omniai-web', {
@@ -58,6 +63,7 @@ export default defineRailway(() => {
     healthcheck: '/login',
     healthcheckTimeout: 120,
     deploy: restart,
+    replicas,
     env: { PORT: '3000', API_INTERNAL_URL: 'http://${{omniai-api.RAILWAY_PRIVATE_DOMAIN}}:4000' },
   });
 

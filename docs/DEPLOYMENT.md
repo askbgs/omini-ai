@@ -1,7 +1,7 @@
 # Deploying to Railway
 
-Not deployed yet. The packaged API and worker were run in production mode, but the Docker images themselves have not been
-built, because the build machine had no Docker. Expect to check the first build log.
+Live since 28 December 2026 at https://omniai-web-production.up.railway.app (Railway project `omniai`, Singapore). It was set up through
+Railway's API, not with the file below, so run `railway config plan` and read it before the first `apply`.
 
 `.railway/railway.ts` describes the whole project: Postgres, Redis, API, worker and web, with their variables. (Railway's older
 `railway.json` files are deprecated and new services cannot use them.)
@@ -30,8 +30,8 @@ built, because the build machine had no Docker. Expect to check the first build 
    ```
 
    If a service has no successful build yet, add `--from-source`.
-5. Copy `AI_ENCRYPTION_KEY` from the variables of omniai-api into a password manager. Railway makes it once. Without it, a saved
-   OpenRouter key cannot be read.
+5. Set `AI_ENCRYPTION_KEY` on omniai-api (`openssl rand -base64 32`), and on omniai-worker as `${{omniai-api.AI_ENCRYPTION_KEY}}`. Keep a copy in a
+   password manager: without it, a saved OpenRouter key cannot be read.
 
 Only omniai-web gets a public domain. Never expose the API: it trusts the client address that the web service forwards.
 

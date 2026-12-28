@@ -11,7 +11,7 @@
 - [x] English, Tamil and Sinhala, including emails and errors
 - [x] Worker with retries, dead-letter queue and hourly cleanup
 - [x] Dockerfiles and Railway config
-- [ ] First Railway deploy
+- [x] First Railway deploy (Singapore)
 - [ ] Native review of the Tamil and Sinhala text
 
 ## Phase 2: AI infrastructure ✅ (28 December 2026)
