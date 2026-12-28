@@ -4,7 +4,7 @@
  */
 import { createServer } from 'node:http';
 import { AiError, resolveProvider, syncMediaModels, syncModels } from '@omniai/ai';
-import { createPrisma } from '@omniai/database';
+import { createPrisma, waitForMigrations } from '@omniai/database';
 import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettings, Storage, type EmailJob, type Env, type KnowledgeJob, type MediaJob } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -23,6 +23,7 @@ try {
 }
 
 const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
+await waitForMigrations(env.DATABASE_URL);
 const prisma = createPrisma(env.DATABASE_URL, env.WORKER_CONCURRENCY + 1);
 const connection = new Redis(env.REDIS_URL, { family: 0, maxRetriesPerRequest: null });
 connection.on('error', (error: Error) => logger.error({ err: error.message }, 'redis error'));
@@ -91,6 +92,8 @@ const health = createServer((_, res) => {
 }).listen(env.PORT ?? 4001);
 
 logger.info({ transport: env.EMAIL_TRANSPORT, storage: !!storage }, 'worker ready');
+storage?.check().then((r) => logger[r.link && !r.open ? 'info' : 'error'](r, r.open ? 'STORAGE IS PUBLIC: anyone can read files without a link' : r.link ? 'storage works' : 'storage links do not work'))
+  .catch((e: Error) => logger.error({ err: e.message }, 'storage does not work'));
 // After an update that added these lists, do not wait hours for them.
 if (!(await prisma.mediaModel.count())) await maintenance.add('sync-models', {}, { jobId: 'first-media-sync', removeOnComplete: true, removeOnFail: true });
 

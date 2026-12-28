@@ -31,6 +31,20 @@ export class Storage {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  /** Writes, reads through a signed link without any login, and removes a tiny file. Proves that keys, address style and links are right. */
+  async check(): Promise<{ origin: string; link: boolean; open: boolean }> {
+    const key = `check/${crypto.randomUUID()}.txt`;
+    await this.put(key, Buffer.from('ok'), 'text/plain');
+    try {
+      const signed = await fetch(await this.link(key, 'text/plain'), { signal: AbortSignal.timeout(20_000) });
+      const bare = await fetch(this.url(key), { signal: AbortSignal.timeout(20_000) });
+      await bare.body?.cancel();
+      return { origin: new URL(this.url(key)).origin, link: signed.ok && (await signed.text()) === 'ok', open: bare.ok };
+    } finally {
+      await this.remove(key);
+    }
+  }
+
   /** A file that is already gone counts as removed. */
   async remove(key: string): Promise<void> {
     const res = await this.aws.fetch(this.url(key), { method: 'DELETE', signal: AbortSignal.timeout(30_000) });

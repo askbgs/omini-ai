@@ -95,7 +95,13 @@ export async function syncMediaModels(prisma: PrismaClient, provider: AiProvider
       await tx.mediaModel.updateMany({ where: { providerId, kind, removedAt: null, externalId: { notIn: models.map((m) => m.externalId) } }, data: { removedAt: new Date(), isDefault: false } });
     }, { timeout: 60_000 });
   }
-  return { total: catalog.length };
+  const rows = await prisma.mediaModel.findMany({ where: { providerId, removedAt: null } });
+  const price = (m: (typeof rows)[number]) => {
+    if (m.kind === 'IMAGE') return estimateImageCost(m.pricing as unknown as ImagePricing, m.capabilities as unknown as ImageCapabilities, { count: 1, references: 0 });
+    const c = m.capabilities as unknown as VideoCapabilities;
+    return estimateVideoCost(m.pricing as unknown as VideoPricing, c, { duration: c.durations[0]!, resolution: c.resolutions.includes('720p') ? '720p' : c.resolutions[0], audio: false, mode: 'text', images: 0 });
+  };
+  return { total: catalog.length, withoutPrice: rows.filter((m) => price(m) === null).map((m) => m.externalId), on: rows.filter((m) => m.isEnabled).map((m) => `${m.externalId} $${price(m)?.toFixed(3) ?? '?'}`) };
 }
 
 /** First sync only. Google and OpenAI, whose services filter harmful pictures themselves. The cheapest family is the default. */

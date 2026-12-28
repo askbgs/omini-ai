@@ -59,3 +59,19 @@ export async function migrate(connectionString: string, dir = DEFAULT_DIR, log: 
     await client.end(); // also releases the advisory lock
   }
 }
+
+/** The worker is deployed together with the API, which runs the migrations. This waits until they are in. */
+export async function waitForMigrations(connectionString: string, { timeoutMs = 180_000, everyMs = 2000 } = {}) {
+  const wanted = (await readdir(DEFAULT_DIR, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+  for (const end = Date.now() + timeoutMs; ; await new Promise((r) => setTimeout(r, everyMs))) {
+    const client = new pg.Client({ connectionString });
+    let missing = wanted;
+    try {
+      await client.connect();
+      const { rows } = await client.query<{ migration_name: string }>('SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL');
+      missing = wanted.filter((name) => !rows.some((r) => r.migration_name === name));
+    } catch { /* not reachable, or never migrated: the same as missing */ } finally { await client.end().catch(() => undefined); }
+    if (!missing.length) return;
+    if (Date.now() > end) throw new Error(`The database is missing migrations: ${missing.join(', ')}`);
+  }
+}
