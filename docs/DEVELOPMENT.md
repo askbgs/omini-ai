@@ -28,7 +28,7 @@ S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true` and the web app with `MEDIA
 
 The whole browser suite signs up more accounts than one address may in a short time. Run `whatsapp` and `workflows` separately, after emptying the test Redis.
 
-`tests/fake-integrations.mjs` stands in for Google, Telegram and n8n; start the API with `INTEGRATIONS_TEST_URL=http://localhost:4555`. Production refuses this
+`tests/fake-integrations.mjs` stands in for Google, Microsoft, Telegram and n8n; start the API with `INTEGRATIONS_TEST_URL=http://localhost:4555`. Production refuses this
 variable.
 
 After adding a package to the API or worker, run `pnpm build && pnpm check:production`. It installs each service without test tools, as Railway does.

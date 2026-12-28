@@ -1,6 +1,6 @@
 import type { EmailMessage } from './emails.js';
 
-export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', whatsapp: 'whatsapp', workflows: 'workflows', deadLetter: 'dead-letter' } as const;
+export const QUEUES = { email: 'email', maintenance: 'maintenance', knowledge: 'knowledge', media: 'media', whatsapp: 'whatsapp', workflows: 'workflows', assistant: 'assistant', deadLetter: 'dead-letter' } as const;
 
 /** One id follows a request from the API into the worker logs. */
 export type EmailJob = EmailMessage & { requestId: string };
@@ -16,6 +16,9 @@ export type WhatsappJob = { eventId: string } | { organizationId: string; conver
 
 /** Carries a run on from where it is, or looks after everything that is due. */
 export type WorkflowJob = { organizationId: string; runId: string } | Record<string, never>;
+
+/** `routineId` does one scheduled task of a personal assistant, `sweep` rings reminders and finds what is due. */
+export type AssistantJob = { organizationId: string; routineId: string } | Record<string, never>;
 
 export const JOB_DEFAULTS = {
   attempts: 5,

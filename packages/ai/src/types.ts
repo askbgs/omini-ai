@@ -54,6 +54,7 @@ export interface CatalogModel {
   releasedAt: Date | null;
 }
 
+export interface SpeechRequest { model: string; data: Uint8Array; format: string; /** Two letters. Left out, the model listens for itself. */ language?: string; allowDataCollection: boolean }
 export interface EmbeddingModel { externalId: string; name: string; usdPerMillion: number; maxTokens: number }
 
 // --- Images and video ---
@@ -115,6 +116,9 @@ export interface AiProvider {
   /** One vector per text, in the same order. */
   embed(model: string, texts: string[], options: { allowDataCollection: boolean }): Promise<{ vectors: number[][]; usage: Usage }>;
   listEmbeddingModels(): Promise<EmbeddingModel[]>;
+  listSpeechModels(): Promise<{ externalId: string; name: string }[]>;
+  /** Speech to text. `seconds` is what the provider measured, if it says so. */
+  transcribe(request: SpeechRequest, signal: AbortSignal): Promise<{ text: string; seconds: number | null; usage: Usage }>;
   listMediaModels(): Promise<MediaCatalogModel[]>;
   /** Never retried: a lost answer may already have been billed. */
   generateImages(request: ImageRequest): Promise<{ images: Uint8Array[]; costUsd: number | null }>;

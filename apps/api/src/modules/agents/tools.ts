@@ -1,5 +1,5 @@
 import type { AiProvider, AiSettings, ChatMessage, ToolDefinition } from '@omniai/ai';
-import type { AiModel } from '@omniai/database';
+import type { AiModel, Tx } from '@omniai/database';
 import type { AgentConfig, RunSource, StepTool } from '@omniai/shared';
 import { readWebPage, safeFetch } from '@omniai/shared/server';
 import { z } from 'zod';
@@ -17,6 +17,16 @@ export interface RunState {
   urls: string[];
   emails: number;
   pending: { stepId: string; callId: string; name: string; args: unknown }[];
+  /** Short names a personal assistant gave to things it listed, such as m1 for a mail, so that a model never has to copy long ids. */
+  refs?: Record<string, Record<string, unknown>>;
+}
+
+/** What makes an agent somebody's personal assistant. The assistant module fills this in, so agents know nothing about calendars or mail. */
+export interface PersonalAgent {
+  /** Its settings, taken from the person's own page instead of a stored version. */
+  config(tx: Tx, ctx: OrgContext): Promise<AgentConfig>;
+  prompt(tx: Tx, ctx: OrgContext): Promise<string[]>;
+  tools(run: ToolRun): Promise<Tool[]>;
 }
 
 /** Money is shared with the parent, so a chain of agents cannot spend more than the first one may. */
@@ -47,18 +57,20 @@ export interface Tool<T = unknown> {
   definition: ToolDefinition;
   schema: z.ZodType<T>;
   needsApproval(args: T, run: ToolRun): boolean;
+  /** What a person sees of this call, when the plain arguments would not tell them enough to decide. */
+  shown?(args: T, run: ToolRun): object;
   execute(args: T, run: ToolRun, stepId: string): Promise<string>;
 }
 
 /** Shown to the model as an ordinary result, so it can correct itself. */
 export class ToolError extends Error { override readonly name = 'ToolError'; }
 
-function tool<S extends z.ZodType>(key: StepTool, name: string, description: string, schema: S, o: Pick<Tool<z.output<S>>, 'execute'> & Partial<Pick<Tool<z.output<S>>, 'needsApproval'>>): Tool {
+export function tool<S extends z.ZodType>(key: StepTool, name: string, description: string, schema: S, o: Pick<Tool<z.output<S>>, 'execute'> & Partial<Pick<Tool<z.output<S>>, 'needsApproval' | 'shown'>>): Tool {
   const { $schema: _, ...parameters } = z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>;
-  return { key, schema, definition: { name, description, parameters }, needsApproval: o.needsApproval ?? (() => false), execute: o.execute } as Tool as never;
+  return { key, schema, definition: { name, description, parameters }, needsApproval: o.needsApproval ?? (() => false), shown: o.shown, execute: o.execute } as Tool as never;
 }
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[cut: the rest is ${text.length - max} characters longer]` : text);
+export const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[cut: the rest is ${text.length - max} characters longer]` : text);
 const plainUrl = (url: string) => { try { const u = new URL(url); u.hash = ''; return u.href; } catch { return url; } };
 
 /** Host names a trusted text mentions, with or without https:// in front. */

@@ -78,6 +78,12 @@ Need no variables, only `AI_ENCRYPTION_KEY` on omniai-api. Documents that workfl
 webhooks at `APP_URL/api/v1/hooks/<code>`. For Google, a platform administrator enters an OAuth client under **Administration → Google**; the page
 lists the steps and the redirect address. If `APP_URL` changes, add the new redirect address at Google.
 
+## Personal assistant
+
+Tasks, reminders, memory, scheduled tasks, voice and calendar links work at once. Voice uses the OpenRouter key; the model is chosen under
+Administration → AI. For Google Calendar and Gmail, switch on the Google Calendar API and the Gmail API in the project entered under Administration →
+Google (the redirect address stays the same). For Outlook, enter an app under Administration → Microsoft; the page lists the steps.
+
 ## Without the CLI
 
 Create Postgres, Redis and three services from the repository in the dashboard, and set on each service:

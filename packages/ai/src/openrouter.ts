@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { readSse } from './sse.js';
-import { AiError, type AiProvider, type CatalogModel, type ChatMessage, type EmbeddingModel, type ImageRequest, type InlineImage, type MediaCatalogModel, type StreamEvent, type TextRequest, type ToolCall, type Usage, type VideoJob, type VideoRequest } from './types.js';
+import { AiError, type AiProvider, type CatalogModel, type ChatMessage, type EmbeddingModel, type ImageRequest, type InlineImage, type MediaCatalogModel, type SpeechRequest, type StreamEvent, type TextRequest, type ToolCall, type Usage, type VideoJob, type VideoRequest } from './types.js';
 
 export interface OpenRouterOptions { apiKey: string; baseUrl?: string; appUrl?: string; fetch?: typeof fetch }
 
@@ -38,6 +38,7 @@ const embeddingSchema = z.object({
   data: z.array(z.object({ index: z.number(), embedding: z.array(z.number()).min(1) })),
   usage: z.object({ prompt_tokens: z.number().catch(0), cost: z.number().nullish() }).nullish(),
 });
+const speechSchema = z.object({ text: z.string(), usage: z.object({ cost: z.number().nullish(), seconds: z.number().nullish(), input_tokens: z.number().nullish(), output_tokens: z.number().nullish() }).nullish() });
 const paramSchema = z.record(z.string(), z.looseObject({ values: z.array(z.union([z.string(), z.number()])).nullish(), min: z.number().nullish(), max: z.number().nullish() }).nullish());
 const imageModelSchema = z.object({ id: z.string(), name: z.string(), supported_parameters: paramSchema.nullish(), architecture: z.object({ input_modalities: z.array(z.string()).nullish(), output_modalities: z.array(z.string()).nullish() }).nullish() });
 const imageEndpointsSchema = z.object({ endpoints: z.array(z.object({ supported_parameters: paramSchema.nullish(), pricing: z.array(z.object({ billable: z.string(), unit: z.string(), cost_usd: z.coerce.number(), variant: z.string().nullish() })).nullish() })) });
@@ -108,6 +109,19 @@ export class OpenRouterProvider implements AiProvider {
     const vectors = [...parsed.data.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
     if (vectors.length !== texts.length || vectors.some((v) => v.length !== vectors[0]!.length)) throw new AiError('AI_UNAVAILABLE', 'embedding response does not match the request');
     return { vectors, usage: { inputTokens: parsed.data.usage?.prompt_tokens ?? 0, outputTokens: 0, costUsd: parsed.data.usage?.cost ?? null } };
+  }
+
+  async listSpeechModels() {
+    const body = z.object({ data: z.array(z.unknown()) }).parse(await this.json('/models?output_modalities=transcription'));
+    return body.data.flatMap((raw) => { const m = z.object({ id: z.string(), name: z.string() }).safeParse(raw); return m.success ? [{ externalId: m.data.id, name: m.data.name }] : []; });
+  }
+
+  async transcribe(r: SpeechRequest, signal: AbortSignal) {
+    const body = JSON.stringify({ model: r.model, input_audio: { data: Buffer.from(r.data).toString('base64'), format: r.format }, ...(r.language && { language: r.language }), provider: { data_collection: r.allowDataCollection ? 'allow' : 'deny' } });
+    const parsed = speechSchema.safeParse(await (await this.request('/audio/transcriptions', { method: 'POST', body }, signal, 75_000)).json());
+    if (!parsed.success) throw new AiError('AI_UNAVAILABLE', 'unexpected transcription response');
+    const { text, usage: u } = parsed.data;
+    return { text: text.trim(), seconds: u?.seconds ?? null, usage: { inputTokens: u?.input_tokens ?? 0, outputTokens: u?.output_tokens ?? 0, costUsd: u?.cost ?? null } };
   }
 
   async listMediaModels(): Promise<MediaCatalogModel[]> {

@@ -23,9 +23,12 @@ export const STEP_CONNECTION: Partial<Record<NodeType, { kinds: ConnectionKind[]
   google_sheets: { kinds: ['GOOGLE'] }, google_drive: { kinds: ['GOOGLE'] }, telegram: { kinds: ['TELEGRAM'] }, postgres: { kinds: ['POSTGRES'] }, n8n: { kinds: ['N8N'] },
   email: { kinds: ['GOOGLE', 'RESEND'], optional: true }, http: { kinds: ['HTTP'], optional: true },
 };
-export const GOOGLE_SERVICES = { sheets: 'https://www.googleapis.com/auth/spreadsheets', drive: 'https://www.googleapis.com/auth/drive.file', gmail: 'https://www.googleapis.com/auth/gmail.send' } as const;
+export const GOOGLE_SERVICES = { sheets: 'https://www.googleapis.com/auth/spreadsheets', drive: 'https://www.googleapis.com/auth/drive.file', gmail: 'https://www.googleapis.com/auth/gmail.send', calendar: 'https://www.googleapis.com/auth/calendar.events', gmail_read: 'https://www.googleapis.com/auth/gmail.readonly' } as const;
 export type GoogleService = keyof typeof GOOGLE_SERVICES;
-export const STEP_GOOGLE: Partial<Record<NodeType, GoogleService>> = { google_sheets: 'sheets', google_drive: 'drive', email: 'gmail' };
+/** What a whole workspace may share. A calendar and reading mail are only ever connected by one person for themselves. */
+export const SHARED_GOOGLE = ['sheets', 'drive', 'gmail'] as const;
+export type SharedGoogle = (typeof SHARED_GOOGLE)[number];
+export const STEP_GOOGLE: Partial<Record<NodeType, SharedGoogle>> = { google_sheets: 'sheets', google_drive: 'drive', email: 'gmail' };
 
 export const MAX_NODES = 60;
 export const MAX_LOOP = 200;
@@ -145,9 +148,9 @@ export const connectionSchema = z.discriminatedUnion('kind', [
     .refine((c) => c.auth !== 'basic' || c.user, { path: ['user'], message: 'required' }).refine((c) => c.auth !== 'header' || c.header, { path: ['header'], message: 'required' }),
   z.object({ kind: z.literal('N8N'), url: site, apiKey: secret }),
 ]);
-export const googleStartSchema = z.object({ services: z.array(z.enum(['sheets', 'drive', 'gmail'])).min(1, 'required') });
+export const googleStartSchema = z.object({ services: z.array(z.enum(SHARED_GOOGLE)).min(1, 'required') });
 export const googleAppSchema = z.object({ clientId: z.string().trim().regex(/^[\w-]+\.apps\.googleusercontent\.com$/, 'googleClientId'), clientSecret: z.string().trim().min(10, 'required').max(200) });
-export interface ConnectionItem { id: string; kind: ConnectionKind; name: string; account: string; status: 'CONNECTED' | 'ERROR'; errorCode: string | null; services: GoogleService[]; lastUsedAt: string | null; createdAt: string; usedBy: string[] }
+export interface ConnectionItem { id: string; kind: ConnectionKind; name: string; account: string; status: 'CONNECTED' | 'ERROR'; errorCode: string | null; services: SharedGoogle[]; lastUsedAt: string | null; createdAt: string; usedBy: string[] }
 export interface IntegrationsOverview { connections: ConnectionItem[]; googleReady: boolean; encryptionReady: boolean; whatsapp: number }
 export interface AdminGoogleOverview { clientId: string | null; hint: string | null; redirectUrl: string; encryptionReady: boolean }
 export interface N8nWorkflow { path: string; name: string }

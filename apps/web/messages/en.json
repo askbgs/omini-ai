@@ -10,8 +10,8 @@
     "copy": "Copy link",
     "copied": "Link copied",
     "language": "Language",
-    "phase": "Phase {n}",
-    "open": "Open"
+    "open": "Open",
+    "back": "Back to overview"
   },
   "nav": {
     "label": "Main menu",
@@ -32,11 +32,6 @@
     "integrations": "Integrations",
     "billing": "Usage & Billing",
     "settings": "Settings"
-  },
-  "modules": {
-    "notBuilt": "This module is not built yet. It arrives in phase {n}.",
-    "back": "Back to overview",
-    "assistant": "Tasks, reminders, calendar and email, with a memory you control."
   },
   "header": {
     "search": "Search pages",
@@ -115,7 +110,8 @@
     "templateName": "Start with a small letter. Use small English letters, digits and _ only.",
     "templateBlanks": "Number the blanks 1, 2, 3 in order, each once, and do not start or end with one.",
     "queryBlanks": "Do not put data into the query itself. Write $1, $2 and add the values below.",
-    "googleClientId": "This ends with .apps.googleusercontent.com."
+    "googleClientId": "This ends with .apps.googleusercontent.com.",
+    "microsoftClientId": "This looks like 00000000-0000-0000-0000-000000000000."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -215,7 +211,13 @@
     "GOOGLE_NOT_READY": "Google is not set up on this platform yet.",
     "SHEET_NOT_FOUND": "This spreadsheet was not found. Check the link, and that the connected Google account can open it.",
     "SHEET_COLUMN": "The first row of the sheet has no column with this name.",
-    "SHEET_NO_ROW": "No row fits."
+    "SHEET_NO_ROW": "No row fits.",
+    "MICROSOFT_NOT_READY": "Microsoft is not set up on this platform yet.",
+    "CALENDAR_UNREADABLE": "There is no calendar at this address. Copy the address that ends in .ics.",
+    "ACCOUNT_EXISTS": "This calendar is already connected.",
+    "EVENT_GONE": "This is not there any more. Load the page again.",
+    "SPEECH_EMPTY": "No words were heard. Speak a little closer to the microphone.",
+    "SPEECH_UNAVAILABLE": "Speech cannot be turned into text right now. Type instead, or ask the platform administrator to choose another voice model."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -285,6 +287,12 @@
     "integration": {
       "connected": "{actor} connected {name}",
       "removed": "{actor} disconnected {name}"
+    },
+    "assistant": {
+      "account_connected": "{actor} connected a personal {purpose, select, EMAIL {mailbox} other {calendar}}",
+      "account_removed": "{actor} disconnected a personal {purpose, select, EMAIL {mailbox} other {calendar}}",
+      "email_sent": "{actor} sent a mail with the assistant",
+      "event_changed": "{actor} changed their own calendar"
     }
   },
   "notifications": {
@@ -316,6 +324,14 @@
     },
     "integration": {
       "failed": "The connection {name} stopped working. Connect it again under Integrations."
+    },
+    "assistant": {
+      "reminder": "Reminder: {text}",
+      "account": "{name} has to be connected again, so your assistant can use it.",
+      "routineDone": "“{name}” is ready.",
+      "routineFailed": "“{name}” did not work this time.",
+      "routineOff": "“{name}” failed five times in a row and is switched off.",
+      "approval": "“{name}” needs your approval to go on."
     }
   },
   "roles": {
@@ -543,7 +559,11 @@
     "perClip": "about {price} per 5 seconds",
     "noPrice": "no price published",
     "storageMissing": "File storage is not connected, so the studios are closed. Set the S3 variables on the API and the worker.",
-    "tabGoogle": "Google"
+    "tabGoogle": "Google",
+    "tabMicrosoft": "Microsoft",
+    "speechModel": "Voice",
+    "speechModelLabel": "Model that turns speech into text",
+    "speechModelHint": "Used when people talk to their assistant. Try it with Tamil and Sinhala before you decide."
   },
   "adminEmail": {
     "title": "Email settings",
@@ -716,7 +736,14 @@
       "email": "Email",
       "api": "API call",
       "delegate": "Asked an agent",
-      "unknown": "Tried a missing tool"
+      "unknown": "Tried a missing tool",
+      "tasks": "Tasks",
+      "reminder": "Reminders",
+      "calendar": "Looked at the calendar",
+      "calendar_change": "Calendar",
+      "mail": "Looked at the mail",
+      "mail_send": "Mail",
+      "documents": "Your documents"
     },
     "ask": {
       "knowledge": "Search your documents?",
@@ -727,7 +754,14 @@
       "email": "Send this email?",
       "api": "Send this to another system?",
       "delegate": "Ask another agent?",
-      "unknown": "Use this tool?"
+      "unknown": "Use this tool?",
+      "tasks": "Change your tasks?",
+      "reminder": "Change your reminders?",
+      "calendar": "Look at your calendar?",
+      "calendar_change": "Change your calendar?",
+      "mail": "Look at your mail?",
+      "mail_send": "Send this mail in your name?",
+      "documents": "Read your documents?"
     },
     "field": {
       "query": "Search for",
@@ -742,7 +776,25 @@
       "agent": "Agent",
       "task": "Task",
       "tool": "Tool",
-      "arguments": "Arguments"
+      "arguments": "Arguments",
+      "kind": "Kind",
+      "title": "Title",
+      "when": "When",
+      "location": "Place",
+      "notes": "Notes",
+      "account": "Account",
+      "change": "Until now",
+      "delete": "Delete",
+      "from": "From",
+      "answers": "Answer to",
+      "text": "Text",
+      "at": "At",
+      "repeat": "Repeat",
+      "due": "Due",
+      "priority": "Priority",
+      "project": "Project",
+      "document": "Document",
+      "days": "Days"
     }
   },
   "agentTools": {
@@ -1838,11 +1890,11 @@
   "adminGoogle": {
     "how": "How to set it up",
     "step1": "<a>Create a project</a> at Google Cloud. It is free.",
-    "step2": "In the <a>API library</a>, switch on <b>Google Sheets API</b>, <b>Google Drive API</b> and <b>Gmail API</b>.",
+    "step2": "In the <a>API library</a>, switch on <b>Google Sheets API</b>, <b>Google Drive API</b>, <b>Gmail API</b> and <b>Google Calendar API</b>.",
     "step3": "Under <a>Google Auth Platform</a>, enter the app name and your email, and choose <b>External</b>.",
     "step4": "Under <a>Clients</a>, create a <b>Web application</b> and add this address as an authorised redirect URI:",
     "step5": "Copy the client ID and the client secret into the form on this page.",
-    "review": "Until Google has reviewed the app, only the test users you enter there can connect, and they have to sign in again every 7 days. Ask for the review before you offer this to customers.",
+    "review": "Until Google has reviewed the app, only the test users you enter there can connect, and they have to sign in again every 7 days. Ask for the review before you offer this to customers. Reading Gmail for the personal assistant also needs a yearly security assessment by a company that Google approves.",
     "keys": "Keys",
     "clientId": "Client ID",
     "clientSecret": "Client secret",
@@ -1850,5 +1902,209 @@
     "remove": "Remove",
     "removeTitle": "Remove the Google keys?",
     "removeBody": "All Google connections of all workspaces stop working until new keys are entered."
+  },
+  "asst": {
+    "viewerOnly": "Your role in this workspace cannot use the assistant. Ask an owner to make you a member.",
+    "tabs": {
+      "chat": "Talk",
+      "plan": "Plan",
+      "routines": "Scheduled tasks",
+      "memory": "Memory",
+      "settings": "Settings"
+    },
+    "hello": "Hello, {name}",
+    "intro": "I keep your tasks, reminders and calendar in order. Anything that others would notice waits for your yes.",
+    "message": "Write or speak",
+    "approvalTitle": "May I do this?",
+    "speak": "Speak",
+    "stopRecording": "Stop and use what I said",
+    "listening": "Turning speech into text",
+    "noMic": "This browser cannot record sound.",
+    "micRefused": "The microphone is blocked. Allow it for this site in your browser.",
+    "readAloud": "Read aloud",
+    "stopReading": "Stop reading",
+    "readAnswers": "Read new answers aloud",
+    "noVoice": "This device has no voice for this language.",
+    "uploading": "Reading the file",
+    "attachHint": "Add a file to your documents",
+    "note": "Keep a note of this conversation",
+    "noteWriting": "Writing a short note",
+    "noteLabel": "Your assistant will remember this",
+    "noteHint": "Change it as you like. Nothing is kept until you save it.",
+    "noteSave": "Remember this",
+    "tasks": "Tasks",
+    "task": "Task",
+    "newTask": "What needs doing?",
+    "addTask": "Add task",
+    "due": "Due on",
+    "showDone": "Show finished",
+    "showOpen": "Show open",
+    "noTasks": "Nothing to do. Add a task here, or just tell your assistant.",
+    "noneDone": "Nothing finished yet.",
+    "tick": "Finished: {title}",
+    "groups": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "later": "Later",
+      "noDate": "Without a date"
+    },
+    "what": "What",
+    "priorityLabel": "Priority",
+    "priority": {
+      "LOW": "Low",
+      "NORMAL": "Normal",
+      "HIGH": "High"
+    },
+    "project": "Project",
+    "notes": "Notes",
+    "delete": "Delete",
+    "edit": "Edit",
+    "next": "Next {n} days",
+    "earlier": "Earlier",
+    "laterDays": "Later",
+    "reminder": "Reminder",
+    "newReminder": "New reminder",
+    "event": "Event",
+    "newEvent": "New event",
+    "nothingPlanned": "Nothing is planned in these days.",
+    "laterReminders": "Reminders after that",
+    "noCalendar": "<a>Connect a calendar</a> to see your appointments here, too.",
+    "allDayShort": "all day",
+    "allDay": "All day",
+    "remindOf": "Remind me of",
+    "when": "When",
+    "zoneHint": "Time in {zone}",
+    "repeatLabel": "Repeat",
+    "repeat": {
+      "NONE": "Once",
+      "DAILY": "Every day",
+      "WEEKDAYS": "Monday to Friday",
+      "WEEKLY": "Every week",
+      "MONTHLY": "Every month"
+    },
+    "rings": "You see it at the bell, at the top of the page.",
+    "ringsMail": "You see it at the bell and get an email.",
+    "starts": "Starts",
+    "ends": "Ends",
+    "calendar": "Calendar",
+    "location": "Place",
+    "routinesIntro": "Your assistant does these by itself and tells you when they are ready. Each time costs credits like a conversation.",
+    "newRoutine": "New scheduled task",
+    "editRoutine": "Edit scheduled task",
+    "ideasTitle": "Start from an idea",
+    "idea": {
+      "day": {
+        "name": "My day",
+        "body": "Appointments, tasks and reminders of today, every morning.",
+        "text": "Give me a short summary of today: my appointments, reminders, overdue tasks and tasks due today. If a mailbox is connected, add the unread mails that need an answer. End with the one thing I should do first."
+      },
+      "week": {
+        "name": "The week ahead",
+        "body": "What is coming, every Sunday evening.",
+        "text": "Look at the next seven days. List my appointments by day, the tasks that fall due, and anything that clashes or needs preparing."
+      },
+      "mail": {
+        "name": "Mail check",
+        "body": "New mails that need you, with a suggested answer. Needs a mailbox.",
+        "text": "Go through the unread mails of the last day. Tell me which ones need an answer and suggest one for each. Leave out newsletters and advertising. Do not send anything."
+      }
+    },
+    "everyDay": "Every day at {time}",
+    "everyWeek": "{days} at {time}",
+    "everyMonth": "On day {day} of every month at {time}",
+    "nextRun": "Next: {at}",
+    "off": "Switched off",
+    "switch": "{name} switched on",
+    "byEmailShort": "also by email",
+    "byEmail": "Also send me the result by email",
+    "started": "Started. You will see it at the bell.",
+    "runNow": "Do it now",
+    "deleteRoutine": "Delete “{name}”?",
+    "deleteRoutineBody": "Its earlier results are deleted, too.",
+    "routineName": "Name",
+    "routineText": "What should your assistant do?",
+    "routineTextHint": "Write it as you would say it.",
+    "routineApproval": "Mails and calendar changes still wait for your yes. You get a message at the bell.",
+    "every": {
+      "day": "Every day",
+      "week": "On certain days",
+      "month": "Once a month"
+    },
+    "time": "Time",
+    "onDays": "On",
+    "onDay": "Day of the month",
+    "lastDayHint": "31 means the last day in shorter months.",
+    "memoryIntro": "This is all your assistant remembers about you. It asks before it adds anything, and only you can see it.",
+    "noMemory": "Nothing remembered yet",
+    "noMemoryBody": "Tell your assistant what it should always know, such as how you like to be addressed or what you are working on.",
+    "addMemory": "Add something",
+    "changeMemory": "Change",
+    "editMemory": "Change: {text}",
+    "forget": "Forget: {text}",
+    "forgetTitle": "Forget this?",
+    "forgetAction": "Forget",
+    "memoryCount": "{n} of {max}",
+    "memoryText": "What should your assistant remember?",
+    "memoryHint": "No passwords or card numbers. This text goes to the AI model with every message.",
+    "memoryKind": "Kind",
+    "kinds": {
+      "PREFERENCE": "How I like things",
+      "WORK": "My work",
+      "PROJECT": "Projects",
+      "FACT": "About me",
+      "SUMMARY": "Earlier conversations"
+    },
+    "cancelled": "Nothing was connected.",
+    "connected": "Connected",
+    "calendars": "Calendars",
+    "calendarsBody": "Your assistant can read them. Every change waits for your yes.",
+    "mailboxes": "Mail",
+    "mailboxesBody": "Your assistant can search and read your inbox. It never sends without your yes, and it cannot delete anything.",
+    "connect": "Connect {name}",
+    "addLink": "Add a calendar link",
+    "notReady": "The platform administrator has not set up {x} yet.",
+    "setUp": "Set up {x}",
+    "readOnly": "Read only, from {host}",
+    "disconnectBody": "The saved key is deleted. Nothing changes in the account itself.",
+    "linkBody": "Google, Outlook, Apple and most school or team calendars offer a private address in iCal format, ending in .ics. Paste it here, and your assistant can read that calendar, but not change it.",
+    "linkName": "Your name for it",
+    "linkNameExample": "School",
+    "linkUrl": "Address",
+    "linkHint": "Whoever has this address can read the calendar. It is stored encrypted.",
+    "documents": "My documents",
+    "documentsBody": "Files you give your assistant. Nobody else in the workspace can find them, not even its owner.",
+    "openDocuments": "Open my documents",
+    "behaviour": "How it works for you",
+    "about": "About you and your wishes",
+    "aboutHint": "For example what you do, and how answers should sound.",
+    "timezone": "Time zone",
+    "useDevice": "Use {zone}, like this device",
+    "model": "AI model",
+    "modelDefault": "The platform’s default",
+    "maxCredits": "Credits per message, at most",
+    "maxCreditsHint": "It stops there, even in the middle of something.",
+    "web": "Search the web",
+    "webHint": "For questions about current things. Each search costs about a cent.",
+    "remindByEmail": "Reminders by email, too",
+    "remindByEmailHint": "To the address you sign in with.",
+    "knowledge": "Knowledge bases it may search",
+    "ideas": [
+      "What is on today?",
+      "Remind me tomorrow at 9 to pay the electricity bill",
+      "Add a task: prepare the invoice, due on Friday",
+      "Which mails need an answer from me?"
+    ]
+  },
+  "adminMicrosoft": {
+    "step1": "In the <a>Microsoft Entra admin centre</a>, choose <b>App registrations</b>, then <b>New registration</b>.",
+    "step2": "Allow <b>any organizational directory and personal Microsoft accounts</b>, so Outlook.com works, too.",
+    "step3": "Under <b>Redirect URI</b>, choose <b>Web</b> and enter this address:",
+    "step4": "Under <b>API permissions</b>, add these delegated permissions of Microsoft Graph: <b>Calendars.ReadWrite</b>, <b>Mail.Read</b>, <b>Mail.Send</b>, <b>User.Read</b> and <b>offline_access</b>.",
+    "step5": "Under <b>Certificates & secrets</b>, create a client secret. Copy its <b>Value</b>, not its ID, and the application ID into the form.",
+    "review": "A secret runs out after at most two years; enter a new one here before that. Company accounts may ask their own administrator, or refuse apps whose publisher Microsoft has not verified.",
+    "clientId": "Application (client) ID",
+    "clientSecret": "Client secret (value)",
+    "removeTitle": "Remove the Microsoft keys?",
+    "removeBody": "All Outlook calendars and mailboxes stop working until new keys are entered."
   }
 }

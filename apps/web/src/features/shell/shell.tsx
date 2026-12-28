@@ -27,7 +27,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         <div key={i}>
           {group && <p className="mb-1 px-3 text-xs font-medium text-muted">{t(`nav.${group}`)}</p>}
           <ul className="space-y-0.5">
-            {items.map(({ key, href, icon: Icon, phase }) => {
+            {items.map(({ key, href, icon: Icon }) => {
               const active = href === '/' ? path === '/' : path.startsWith(href);
               return (
                 <li key={key}>
@@ -37,7 +37,6 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   >
                     <Icon className="size-[18px] shrink-0" />
                     <span className="min-w-0 flex-1">{t(`nav.${key}`)}</span>
-                    {phase && <span className="text-xs font-normal whitespace-nowrap opacity-80">{t('common.phase', { n: phase })}</span>}
                   </Link>
                 </li>
               );
@@ -150,7 +149,7 @@ function Notifications() {
           {data?.items.map((n) => (
             <div key={n.id} className="flex gap-2.5 px-3 py-2.5 text-sm">
               <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', !n.readAt && 'bg-fill')} />
-              <div className="min-w-0"><p className="[overflow-wrap:anywhere]">{t(`notifications.${n.type}` as never, n.params as never)}</p>{n.params.run && <Menu_.Item asChild><Link href={`/workflows/runs?run=${n.params.run}`} className="font-medium text-accent underline-offset-4 hover:underline">{t('common.open')}</Link></Menu_.Item>}<p className="text-xs text-muted">{format.ago(n.createdAt)}</p></div>
+              <div className="min-w-0"><p className="[overflow-wrap:anywhere]">{t(`notifications.${n.type}` as never, n.params as never)}</p>{(n.params.run ?? n.params.href) && <Menu_.Item asChild><Link href={(n.params.href ?? `/workflows/runs?run=${n.params.run}`) as never} className="font-medium text-accent underline-offset-4 hover:underline">{t('common.open')}</Link></Menu_.Item>}<p className="text-xs text-muted">{format.ago(n.createdAt)}</p></div>
             </div>
           ))}
         </Menu_.Content>
@@ -213,7 +212,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   // Conversations scroll inside the page, with the text box always in view.
-  const fullHeight = path.startsWith('/chat') || path === '/whatsapp' || /^\/workflows\/[0-9a-f-]{36}$/.test(path) || /^\/agents\/[0-9a-f-]{36}$/.test(path);
+  const fullHeight = path.startsWith('/chat') || path === '/whatsapp' || path === '/assistant' || /^\/workflows\/[0-9a-f-]{36}$/.test(path) || /^\/agents\/[0-9a-f-]{36}$/.test(path);
   const refreshed = useRef(false);
   useEffect(() => {
     if (!me.session.shouldRefresh || refreshed.current) return;

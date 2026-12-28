@@ -13,7 +13,7 @@ export const fromFetch = (e: unknown): never => {
 };
 
 interface Call { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }
-async function json(url: string, { signal, ...call }: Call, refuse: (status: number, body: Record<string, unknown>) => IntegrationError): Promise<Record<string, unknown>> {
+export async function json(url: string, { signal, ...call }: Call, refuse: (status: number, body: Record<string, unknown>) => IntegrationError): Promise<Record<string, unknown>> {
   let res: Response;
   try { res = await fetch(url, { ...call, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])]) }); } catch { throw new IntegrationError('CONNECTION_UNREACHABLE'); }
   const text = await res.text();
@@ -27,7 +27,7 @@ async function json(url: string, { signal, ...call }: Call, refuse: (status: num
 // --- Google ---
 
 export interface GoogleApp { clientId: string; clientSecret: string }
-const googleRefusal = (status: number, body: Record<string, unknown>) => {
+export const googleRefusal = (status: number, body: Record<string, unknown>) => {
   const e = body.error as { message?: string; status?: string } | string | undefined;
   const said = typeof e === 'string' ? String(body.error_description ?? e) : (e?.message ?? '');
   if (e === 'invalid_grant' || status === 401) return new IntegrationError('CONNECTION_KEY', said);
@@ -107,13 +107,13 @@ export class Google {
     return { id: String(r.id), link: String(r.webViewLink ?? '') };
   }
 
-  async mail(token: string, m: { to: string; subject: string; body: string }, signal: AbortSignal) {
-    const raw = [`To: ${m.to}`, `Subject: =?UTF-8?B?${Buffer.from(m.subject).toString('base64')}?=`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(m.body).toString('base64').replace(/.{76}/g, '$&\r\n')].join('\r\n');
-    const r = await json(this.at.gmail, { method: 'POST', headers: auth(token, true), body: JSON.stringify({ raw: Buffer.from(raw).toString('base64url') }), signal }, googleRefusal);
+  async mail(token: string, m: { to: string; subject: string; body: string; /** The conversation it belongs to, and the message it answers. */ threadId?: string; replyTo?: string }, signal?: AbortSignal) {
+    const raw = [...(m.replyTo ? [`In-Reply-To: ${m.replyTo}`, `References: ${m.replyTo}`] : []), `To: ${m.to}`, `Subject: =?UTF-8?B?${Buffer.from(m.subject).toString('base64')}?=`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(m.body).toString('base64').replace(/.{76}/g, '$&\r\n')].join('\r\n');
+    const r = await json(this.at.gmail, { method: 'POST', headers: auth(token, true), body: JSON.stringify({ raw: Buffer.from(raw).toString('base64url'), ...(m.threadId && { threadId: m.threadId }) }), signal }, googleRefusal);
     return { id: String(r.id) };
   }
 }
-const auth = (token: string, isJson = false) => ({ authorization: `Bearer ${token}`, ...(isJson && { 'content-type': 'application/json' }) });
+export const auth = (token: string, isJson = false) => ({ authorization: `Bearer ${token}`, ...(isJson && { 'content-type': 'application/json' }) });
 const quoted = (sheet: string) => `'${sheet.replaceAll("'", "''")}'`;
 const letters = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letters(Math.floor(i / 26) - 1) + letters(i % 26));
 /** Plain numbers become numbers, so the sheet can add them up. Phone numbers and codes keep their zeros and their plus. */

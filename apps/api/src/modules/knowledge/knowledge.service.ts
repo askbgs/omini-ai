@@ -17,9 +17,12 @@ import { AuditService } from '../audit/audit.service.js';
 import { readFile } from '../chat/files.js';
 
 const MAX_TEXT = 1_000_000;
+const PERSONAL_NAME = { en: 'My documents', ta: 'என் ஆவணங்கள்', si: 'මගේ ලේඛන' } as const;
 /** A private document is visible to the person who added it and to nobody else, whatever their role. */
 const visibleTo = (userId: string) => ({ OR: [{ visibility: 'WORKSPACE' as const }, { createdById: userId }] });
 const without = { text: true } as const;
+/** The personal documents of someone else do not exist, not even for administrators. */
+const openTo = (userId: string) => ({ OR: [{ ownerId: null }, { ownerId: userId }] });
 
 @Injectable()
 export class KnowledgeService implements OnApplicationShutdown {
@@ -43,7 +46,7 @@ export class KnowledgeService implements OnApplicationShutdown {
   list(ctx: OrgContext): Promise<KnowledgeBaseItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
       const [bases, counts] = await Promise.all([
-        tx.knowledgeBase.findMany({ orderBy: { name: 'asc' } }),
+        tx.knowledgeBase.findMany({ where: openTo(ctx.user.id), orderBy: { name: 'asc' } }),
         tx.knowledgeDocument.groupBy({ by: ['knowledgeBaseId', 'status'], where: visibleTo(ctx.user.id), _count: true }),
       ]);
       return bases.map((b) => this.item(ctx, b, counts.filter((c) => c.knowledgeBaseId === b.id)));
@@ -53,7 +56,7 @@ export class KnowledgeService implements OnApplicationShutdown {
   async detail(ctx: OrgContext, id: string): Promise<KnowledgeBaseDetail> {
     const { model } = await getEmbeddingSettings(this.db.system);
     return this.db.tenant(ctx.org.id, async (tx) => {
-      const b = await this.base(tx, id);
+      const b = await this.base(tx, ctx, id);
       const counts = await tx.knowledgeDocument.groupBy({ by: ['knowledgeBaseId', 'status'], where: { knowledgeBaseId: id, ...visibleTo(ctx.user.id) }, _count: true });
       return { ...this.item(ctx, b, counts), chunkSize: b.chunkSize, chunkOverlap: b.chunkOverlap, embeddingModel: b.embeddingModel, outdated: b.embeddingModel !== model };
     });
@@ -62,24 +65,33 @@ export class KnowledgeService implements OnApplicationShutdown {
   async create(ctx: OrgContext, input: { name: string; description: string; chunkSize: number; chunkOverlap: number }) {
     const { model } = await getEmbeddingSettings(this.db.system);
     return this.db.tenant(ctx.org.id, async (tx) => {
-      if ((await tx.knowledgeBase.count()) >= MAX_KNOWLEDGE_BASES) throw new AppError(409, 'LIMIT_REACHED');
+      if ((await tx.knowledgeBase.count({ where: { ownerId: null } })) >= MAX_KNOWLEDGE_BASES) throw new AppError(409, 'LIMIT_REACHED');
       const { id } = await tx.knowledgeBase.create({ data: { ...input, organizationId: ctx.org.id, createdById: ctx.user.id, embeddingModel: model } });
       await this.audit.record(tx, ctx, 'knowledge.created', ctx.org.id, { name: input.name });
       return { id };
     });
   }
 
+  /** The documents of one person, made when they are first needed. */
+  async personal(ctx: OrgContext): Promise<{ id: string }> {
+    const { model } = await getEmbeddingSettings(this.db.system);
+    return this.db.tenant(ctx.org.id, async (tx) => {
+      await tx.knowledgeBase.createMany({ data: [{ organizationId: ctx.org.id, createdById: ctx.user.id, ownerId: ctx.user.id, name: PERSONAL_NAME[ctx.user.locale], embeddingModel: model }], skipDuplicates: true });
+      return tx.knowledgeBase.findFirstOrThrow({ where: { ownerId: ctx.user.id }, select: { id: true } });
+    });
+  }
+
   /** New passage sizes only apply to documents indexed afterwards. */
   async update(ctx: OrgContext, id: string, input: { name: string; description: string; chunkSize: number; chunkOverlap: number }) {
     await this.db.tenant(ctx.org.id, async (tx) => {
-      this.assertManage(ctx, await this.base(tx, id));
+      this.assertManage(ctx, await this.base(tx, ctx, id));
       await tx.knowledgeBase.update({ where: { id }, data: input });
     });
   }
 
   async remove(ctx: OrgContext, id: string) {
     await this.db.tenant(ctx.org.id, async (tx) => {
-      const base = await this.base(tx, id);
+      const base = await this.base(tx, ctx, id);
       this.assertManage(ctx, base);
       await tx.knowledgeBase.delete({ where: { id } });
       await this.audit.record(tx, ctx, 'knowledge.removed', ctx.org.id, { name: base.name });
@@ -88,7 +100,7 @@ export class KnowledgeService implements OnApplicationShutdown {
 
   documents(ctx: OrgContext, id: string): Promise<DocumentItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      const base = await this.base(tx, id);
+      const base = await this.base(tx, ctx, id);
       const rows = await tx.knowledgeDocument.findMany({ where: { knowledgeBaseId: id, ...visibleTo(ctx.user.id) }, omit: without, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
       return rows.map((d) => this.document(ctx, base, d));
     });
@@ -106,9 +118,9 @@ export class KnowledgeService implements OnApplicationShutdown {
 
   private async add(ctx: OrgContext, id: string, data: Omit<Prisma.KnowledgeDocumentUncheckedCreateInput, 'organizationId' | 'knowledgeBaseId'>): Promise<DocumentItem> {
     const [base, doc] = await this.db.tenant(ctx.org.id, async (tx) => {
-      const base = await this.base(tx, id);
+      const base = await this.base(tx, ctx, id);
       if ((await tx.knowledgeDocument.count({ where: { knowledgeBaseId: id } })) >= MAX_DOCUMENTS) throw new AppError(409, 'LIMIT_REACHED');
-      return [base, await tx.knowledgeDocument.create({ data: { ...data, organizationId: ctx.org.id, knowledgeBaseId: id, createdById: ctx.user.id }, omit: without })] as const;
+      return [base, await tx.knowledgeDocument.create({ data: { ...data, ...(base.ownerId && { visibility: 'PRIVATE' as const }), organizationId: ctx.org.id, knowledgeBaseId: id, createdById: ctx.user.id }, omit: without })] as const;
     });
     await this.enqueue(ctx, [doc]);
     return this.document(ctx, base, doc);
@@ -117,6 +129,7 @@ export class KnowledgeService implements OnApplicationShutdown {
   async updateDocument(ctx: OrgContext, id: string, documentId: string, visibility: Visibility) {
     await this.db.tenant(ctx.org.id, async (tx) => {
       const doc = await this.manageable(tx, ctx, id, documentId);
+      if (visibility === 'WORKSPACE' && (await this.base(tx, ctx, id)).ownerId) throw new AppError(409, 'FORBIDDEN');
       // Only its owner may hide a document, or it would vanish for the person who hid it.
       if (visibility === 'PRIVATE' && doc.createdById !== ctx.user.id) throw new AppError(403, 'FORBIDDEN');
       await tx.knowledgeDocument.update({ where: { id: documentId }, data: { visibility } });
@@ -143,7 +156,7 @@ export class KnowledgeService implements OnApplicationShutdown {
   async reindexAll(ctx: OrgContext, id: string) {
     const { model } = await getEmbeddingSettings(this.db.system);
     const docs = await this.db.tenant(ctx.org.id, async (tx) => {
-      this.assertManage(ctx, await this.base(tx, id));
+      this.assertManage(ctx, await this.base(tx, ctx, id));
       await tx.knowledgeBase.update({ where: { id }, data: { embeddingModel: model } });
       await tx.knowledgeChunk.deleteMany({ where: { knowledgeBaseId: id } });
       await tx.knowledgeDocument.updateMany({ where: { knowledgeBaseId: id }, data: { status: 'QUEUED', errorCode: null, revision: { increment: 1 } } });
@@ -155,7 +168,7 @@ export class KnowledgeService implements OnApplicationShutdown {
   /** The search box on the knowledge page. */
   async search(ctx: OrgContext, id: string, input: { query: string; limit: number; source?: 'FILE' | 'WEBSITE'; documentIds?: string[] }): Promise<PassageItem[]> {
     const startedAt = performance.now();
-    await this.db.tenant(ctx.org.id, (tx) => this.base(tx, id));
+    await this.db.tenant(ctx.org.id, (tx) => this.base(tx, ctx, id));
     const [settings, embedding] = await Promise.all([this.ai.settings(), getEmbeddingSettings(this.db.system)]);
     const { query, ...filter } = input;
     const hold = await this.db.tenant(ctx.org.id, (tx) => this.credits.reserve(tx, ctx.org.id, { amount: toMillicredits(textsCost([query], embedding), settings) || 1n, module: 'knowledge', idempotencyKey: `search:${randomUUID()}` }));
@@ -175,7 +188,7 @@ export class KnowledgeService implements OnApplicationShutdown {
 
   /** Finds passages for a question. The caller pays for `calls`. Bases outside the workspace are ignored, not reported. */
   async retrieve(orgId: string, query: string, filter: SearchFilter): Promise<{ passages: PassageItem[]; calls: { model: string; inputTokens: number; costUsd: number; costExact: boolean }[] }> {
-    const bases = await this.db.tenant(orgId, (tx) => tx.knowledgeBase.findMany({ where: { id: { in: filter.knowledgeBaseIds } }, select: { id: true, embeddingModel: true } }));
+    const bases = await this.db.tenant(orgId, (tx) => tx.knowledgeBase.findMany({ where: { id: { in: filter.knowledgeBaseIds }, ...openTo(filter.userId) }, select: { id: true, embeddingModel: true } }));
     const [provider, settings, embedding] = await Promise.all([this.ai.provider(), this.ai.settings(), getEmbeddingSettings(this.db.system)]);
     const calls = [];
     const found: (Passage & { rank: number })[] = [];
@@ -199,8 +212,8 @@ export class KnowledgeService implements OnApplicationShutdown {
     }
   }
 
-  private async base(tx: Tx, id: string) {
-    const base = await tx.knowledgeBase.findUnique({ where: { id } });
+  private async base(tx: Tx, ctx: OrgContext, id: string) {
+    const base = await tx.knowledgeBase.findFirst({ where: { id, ...openTo(ctx.user.id) } });
     if (!base) throw new AppError(404, 'NOT_FOUND');
     return base;
   }
@@ -213,7 +226,7 @@ export class KnowledgeService implements OnApplicationShutdown {
 
   /** People manage what they added; the owner of the base and administrators manage all they can see. */
   private async manageable(tx: Tx, ctx: OrgContext, id: string, documentId: string) {
-    const base = await this.base(tx, id);
+    const base = await this.base(tx, ctx, id);
     const doc = await tx.knowledgeDocument.findFirst({ where: { id: documentId, knowledgeBaseId: id, ...visibleTo(ctx.user.id) }, omit: without });
     if (!doc) throw new AppError(404, 'NOT_FOUND');
     if (doc.createdById !== ctx.user.id && !this.canManage(ctx, base)) throw new AppError(403, 'FORBIDDEN');

@@ -1,5 +1,5 @@
 'use client';
-import { aiSettingsInputSchema, providerKeySchema, type AdminAiOverview, type AdminModelItem, type AiSettingsInput, type EmbeddingModelItem } from '@omniai/shared';
+import { aiSettingsInputSchema, providerKeySchema, type AdminAiOverview, type AdminModelItem, type AdminSpeech, type AiSettingsInput, type EmbeddingModelItem } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useDeferredValue, useState } from 'react';
@@ -121,6 +121,29 @@ function SearchModel({ current }: { current: AdminAiOverview['embedding'] }) {
   );
 }
 
+/** Turns speech into text for the personal assistant. */
+function SpeechModel() {
+  const t = useTranslations();
+  const toast = useToast();
+  const key = [...KEY, 'speech'], client = useQueryClient();
+  const { data, error } = useQuery({ queryKey: key, queryFn: () => api<AdminSpeech>('/admin/ai/speech'), retry: false });
+  const [model, setModel] = useState('');
+  const save = useMutation({ mutationFn: () => api('/admin/ai/speech', { method: 'PUT', body: { model } }), onSuccess: async () => { toast(t('common.saved')); await client.invalidateQueries({ queryKey: key }); } });
+  const now = model || data?.model || '';
+  return (
+    <Card title={t('admin.speechModel')}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        {(save.error ?? error) && <ErrorNote error={save.error ?? error} />}
+        <SelectField label={t('admin.speechModelLabel')} hint={t('admin.speechModelHint')} value={now} disabled={!data} onChange={(e) => setModel(e.target.value)}>
+          {data && !data.models.some((m) => m.externalId === data.model) && <option value={data.model}>{data.model}</option>}
+          {data?.models.map((m) => <option key={m.externalId} value={m.externalId}>{m.name}</option>)}
+        </SelectField>
+        <Button type="submit" busy={save.isPending} disabled={!data || now === data.model}>{t('common.save')}</Button>
+      </form>
+    </Card>
+  );
+}
+
 function Models() {
   const t = useTranslations();
   const toast = useToast();
@@ -196,7 +219,7 @@ export function AiAdmin() {
           <div className="lg:col-span-2"><ProviderCard provider={data.provider} /></div>
           <Health health={data.health} />
           <div className="lg:col-span-3"><Pricing settings={data.settings} /></div>
-          <div className="lg:col-span-3"><SearchModel key={data.embedding.model} current={data.embedding} /></div>
+          <div className="grid gap-4 lg:col-span-3 lg:grid-cols-2"><SearchModel key={data.embedding.model} current={data.embedding} /><SpeechModel /></div>
           <div className="lg:col-span-3"><Models /></div>
           <div className="lg:col-span-3"><MediaModels /></div>
         </div>

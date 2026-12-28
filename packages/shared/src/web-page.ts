@@ -3,6 +3,12 @@ import { safeFetch, SafeFetchError, type SafeFetchOptions } from './safe-fetch.j
 
 export interface WebPage { url: string; title: string; text: string }
 
+/** The words of an HTML email. */
+export const htmlToText = (html: string): string => convert(html, {
+  wordwrap: false, limits: { maxDepth: 200, maxInputLength: 1_000_000 },
+  selectors: [{ selector: 'a', options: { ignoreHref: true } }, { selector: 'img', format: 'skip' }, { selector: 'style', format: 'skip' }, { selector: 'script', format: 'skip' }],
+}).replaceAll('\0', '').replace(/\n{3,}/g, '\n\n').trim();
+
 /** Reads one public page as plain text. */
 export async function readWebPage(address: string, options: SafeFetchOptions = {}): Promise<WebPage> {
   const page = await safeFetch(address, { ...options, headers: { accept: 'text/html,text/plain,application/json;q=0.8', 'accept-language': 'en,ta;q=0.9,si;q=0.9' } });

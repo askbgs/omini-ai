@@ -37,7 +37,7 @@
 - [x] Tools: knowledge, web search, web pages, calculator, memory, email to members, API calls, other agents
 - [x] Approval of sensitive actions; limits on steps, time and credits; history of every step
 - [ ] First run with real models. OpenRouter's web search tool is in beta and was only tested against a stand-in
-- [ ] Follow links and read whole websites; structured (JSON) answers; tools for databases, calendar and workflows
+- [ ] Follow links and read whole websites; structured (JSON) answers; tools for databases and workflows
 
 ## Phase 4: creative studio ✅ (28 December 2026)
 
@@ -76,9 +76,21 @@
 - [ ] Google's review of the app, before customers can connect
 - [ ] Incoming email as a start; workflows as a tool for agents; step charges (phase 8)
 
+## Phase 7: Personal assistant ✅ (29 December 2026)
+
+- [x] Conversation with tools for tasks, reminders, calendar, mail, documents, web and memory; approval card for everything others would notice
+- [x] Memory in five kinds that the person approves, edits and deletes; notes about conversations
+- [x] Tasks, repeating reminders at the bell and by email, plan of the next days
+- [x] Scheduled tasks with ideas for a daily summary, the week ahead and a mail check
+- [x] Google Calendar, Outlook calendar, any iCal link; Gmail and Outlook mail, each person for themselves
+- [x] Speaking and reading aloud; the administrator chooses the voice model
+- [x] Personal documents
+- [ ] First run with real Google and Microsoft accounts and a real voice model (everything so far used stand-ins)
+- [ ] Google's review, and its yearly security assessment before customers can let the assistant read Gmail
+- [ ] CalDAV and IMAP, attachments, invitations, push messages
+
 ## Later
 
-- [ ] Phase 7 (next): personal assistant, tasks, reminders, calendars and mailboxes
-- [ ] Phase 8: plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**
+- [ ] Phase 8 (next): plan prices, monthly renewal, payments, invoices. **Confirm the payment gateway first**
 - [ ] Phase 9: admin panel, two-step login, custom roles, audit viewer
 - [ ] Phase 10: monitoring, load tests, acceptance against the definition of done

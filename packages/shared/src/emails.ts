@@ -8,6 +8,8 @@ export type EmailMessage = { to: string; locale: Locale } & (
   /** Written by an agent and approved by `sender`. The text is shown as plain text. */
   /** Sent by a workflow to a colleague. `sender` is the workflow. */
   | { template: 'workflow'; vars: { sender: string; organization: string; subject: string; body: string; url: string } }
+  /** A reminder, or the result of a scheduled task, to the person whose assistant it is. */
+  | { template: 'assistant'; vars: { subject: string; body: string; url: string } }
   | { template: 'agent'; vars: { sender: string; organization: string; subject: string; body: string; url: string } }
 );
 
@@ -20,6 +22,7 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     invite: { subject: '{inviter} invited you to {organization} on OmniAI', body: '{inviter} invited you to join the workspace {organization}.', button: 'See the invitation', note: 'The invitation is open for 7 days.' },
     test: { subject: 'OmniAI email is working', body: 'This is a test from your email settings. Messages from OmniAI will look like this.', button: 'Open OmniAI', note: 'You received this because an administrator tested the email settings.' },
     agent: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: '{sender} sent this from the workspace {organization}, with the help of an AI agent.' },
+    assistant: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: 'Your assistant sent this because you asked it to. You can switch it off in the assistant.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: 'The workflow “{sender}” in the workspace {organization} sent this.' },
   },
   ta: {
@@ -28,6 +31,7 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     invite: { subject: 'OmniAI-இல் {organization} பணியிடத்திற்கு {inviter} உங்களை அழைத்துள்ளார்', body: '{organization} பணியிடத்தில் சேர {inviter} உங்களை அழைத்துள்ளார்.', button: 'அழைப்பைக் காண்க', note: 'இந்த அழைப்பு 7 நாட்களுக்குச் செல்லுபடியாகும்.' },
     test: { subject: 'OmniAI மின்னஞ்சல் வேலை செய்கிறது', body: 'இது உங்கள் மின்னஞ்சல் அமைப்புகளிலிருந்து வந்த சோதனை. OmniAI அனுப்பும் செய்திகள் இப்படித்தான் இருக்கும்.', button: 'OmniAI-ஐத் திற', note: 'நிர்வாகி ஒருவர் மின்னஞ்சல் அமைப்புகளைச் சோதித்ததால் இது உங்களுக்கு வந்தது.' },
     agent: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: '{organization} பணியிடத்திலிருந்து {sender} இதை AI முகவரின் உதவியுடன் அனுப்பினார்.' },
+    assistant: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: 'நீங்கள் கேட்டதால் உங்கள் உதவியாளர் இதை அனுப்பியது. உதவியாளர் பக்கத்தில் இதை நிறுத்தலாம்.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: '{organization} பணியிடத்தில் உள்ள “{sender}” பணிப்பாய்வு இதை அனுப்பியது.' },
   },
   si: {
@@ -36,6 +40,7 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     invite: { subject: '{inviter} ඔබට OmniAI හි {organization} වෙත ආරාධනා කර ඇත', body: '{organization} වැඩබිමට එක්වීමට {inviter} ඔබට ආරාධනා කර ඇත.', button: 'ආරාධනය බලන්න', note: 'මෙම ආරාධනය දින 7ක් වලංගු වේ.' },
     test: { subject: 'OmniAI ඊමේල් ක්‍රියා කරයි', body: 'මෙය ඔබගේ ඊමේල් සැකසුම් වලින් එවූ පරීක්ෂණයකි. OmniAI වෙතින් එන පණිවිඩ මෙලෙස පෙනෙනු ඇත.', button: 'OmniAI විවෘත කරන්න', note: 'පරිපාලකයෙකු ඊමේල් සැකසුම් පරීක්ෂා කළ නිසා ඔබට මෙය ලැබුණි.' },
     agent: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: '{organization} වැඩබිමෙන් {sender} AI නියෝජිතයෙකුගේ සහාය ඇතිව මෙය එවීය.' },
+    assistant: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: 'ඔබ ඉල්ලූ නිසා ඔබේ සහායක මෙය එවීය. සහායක පිටුවෙන් මෙය නවත්වන්න පුළුවන්.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: '{organization} වැඩබිමේ “{sender}” කාර්ය ප්‍රවාහය මෙය යැව්වේය.' },
   },
 };

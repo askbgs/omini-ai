@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { decryptSecret, encryptSecret } from '@omniai/ai';
 import type { ConnectionKind, IntegrationConnection } from '@omniai/database';
-import { type AdminGoogleOverview, type ConnectionItem, type connectionSchema, type GoogleService, type IntegrationsOverview, type Locale, type WorkflowDefinition } from '@omniai/shared';
+import { SHARED_GOOGLE, type AdminGoogleOverview, type ConnectionItem, type connectionSchema, type GoogleService, type IntegrationsOverview, type Locale, type SharedGoogle, type WorkflowDefinition } from '@omniai/shared';
 import { EmailError, randomToken, renderEmail, sendWithResend, type Env } from '@omniai/shared/server';
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
@@ -59,7 +59,7 @@ export class IntegrationsService {
     };
   }
   private item(c: IntegrationConnection, usedBy: string[]): ConnectionItem {
-    return { id: c.id, kind: c.kind, name: c.name, account: c.account, status: c.errorCode ? 'ERROR' : 'CONNECTED', errorCode: c.errorCode, services: c.services as GoogleService[], lastUsedAt: c.lastUsedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(), usedBy };
+    return { id: c.id, kind: c.kind, name: c.name, account: c.account, status: c.errorCode ? 'ERROR' : 'CONNECTED', errorCode: c.errorCode, services: c.services as SharedGoogle[], lastUsedAt: c.lastUsedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(), usedBy };
   }
 
   /** Tried out before it is stored, so what is in the list has worked at least once. */
@@ -114,7 +114,7 @@ export class IntegrationsService {
     });
     this.tokens.delete(id);
     // Google is told too, so the permission disappears from the account and not only from here.
-    if (c.kind === 'GOOGLE') { try { await this.google.revoke(this.secret({ ...c, kind: c.kind }).refreshToken); } catch { /* the entry is gone either way */ } }
+    if (c.kind === 'GOOGLE' && !(await this.googleInUse(c.account))) { try { await this.google.revoke(this.secret({ ...c, kind: c.kind }).refreshToken); } catch { /* the entry is gone either way */ } }
   }
 
   async telegramChats(ctx: OrgContext, id: string) { const c = await this.find(ctx.org.id, id, 'TELEGRAM'); return this.telegram.chats(this.secret(c).token).catch(asAppError); }
@@ -149,8 +149,14 @@ export class IntegrationsService {
 
   // --- Google ---
 
+  /** Google ends all permissions of an account at once, so one entry must not take the others with it: people connect the same account for their own calendar or mail, too. */
+  async googleInUse(account: string) {
+    const [shared, personal] = await Promise.all([this.db.system.integrationConnection.count({ where: { kind: 'GOOGLE', account } }), this.db.system.personalConnection.count({ where: { kind: 'GOOGLE', account } })]);
+    return shared + personal > 0;
+  }
+
   private async savedGoogle() { const row = await this.db.system.systemSetting.findUnique({ where: { key: GOOGLE_SETTING } }); return row ? savedApp.parse(row.value) : null; }
-  private async googleApp(): Promise<GoogleApp> {
+  async googleApp(): Promise<GoogleApp> {
     const s = await this.savedGoogle();
     if (!s) throw new IntegrationError('GOOGLE_NOT_READY');
     return { clientId: s.clientId, clientSecret: decryptSecret(s.ciphertext, this.key(), GOOGLE_CONTEXT) };
@@ -171,8 +177,9 @@ export class IntegrationsService {
     if (!(await this.db.system.organizationMember.count({ where: { organizationId: state.orgId, userId: ctx.user.id, organization: { deletedAt: null }, role: { permissions: { some: { permissionKey: 'integrations.manage' } } } } }))) return back('FORBIDDEN');
     try {
       const t = await this.google.exchange(await this.googleApp(), query.code, this.redirectUrl, state.verifier);
-      if (!t.services.length) return back('CONNECTION_PERMISSION');
-      await this.save(ctx, state.orgId, { id: randomUUID(), kind: 'GOOGLE', name: 'Google', account: await this.google.email(t.accessToken), secret: { refreshToken: t.refreshToken } satisfies Secrets['GOOGLE'], services: t.services });
+      const services = t.services.filter((s) => (SHARED_GOOGLE as readonly string[]).includes(s));
+      if (!services.length) return back('CONNECTION_PERMISSION');
+      await this.save(ctx, state.orgId, { id: randomUUID(), kind: 'GOOGLE', name: 'Google', account: await this.google.email(t.accessToken), secret: { refreshToken: t.refreshToken } satisfies Secrets['GOOGLE'], services });
       return back();
     } catch (error) {
       this.logger.warn({ requestId: ctx.requestId, err: (error as Error).message }, 'Google connection failed');
@@ -197,6 +204,6 @@ export class IntegrationsService {
 
 /** For requests of a person: what the other side said travels along as a detail. */
 export function asAppError(e: unknown): never {
-  if (e instanceof IntegrationError) throw new AppError(e.code === 'CONNECTION_UNREACHABLE' || e.code === 'GOOGLE_NOT_READY' ? 503 : 400, e.code, e.detail ? [{ field: 'said', message: e.detail.slice(0, 500) }] : undefined);
+  if (e instanceof IntegrationError) throw new AppError(e.code === 'CONNECTION_UNREACHABLE' || e.code === 'GOOGLE_NOT_READY' || e.code === 'MICROSOFT_NOT_READY' ? 503 : 400, e.code, e.detail ? [{ field: 'said', message: e.detail.slice(0, 500) }] : undefined);
   throw e;
 }

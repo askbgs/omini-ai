@@ -2,7 +2,7 @@
 
 One platform. Every AI. A multi-tenant AI workspace in English, Tamil and Sinhala.
 
-**Status: phase 6 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows and integrations work.
+**Status: phase 7 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows, integrations and the personal assistant work.
 The other modules are not built yet, and the app says so on their pages. See [docs/TASKS.md](docs/TASKS.md).
 
 ## Run it locally

@@ -38,11 +38,11 @@ export const EMBEDDINGS = [
 export const RESEND_OWNER = /^boss\./;
 
 export function startFakeOpenRouter(port = 4555) {
-  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map(), meta: newMetaState(), outside: newOutside() };
+  const state = { requests: [], generations: new Map(), aborted: 0, models: MODELS, emails: [], embeddings: [], speech: [], embedFails: 0, apiCalls: [], images: [], videos: [], videoOutage: false, files: new Map(), meta: newMetaState(), outside: newOutside() };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
-    if (/^\/(google|telegram|n8n)\//.test(url.pathname)) return handleOutside(req, res, url, state.outside, json);
+    if (/^\/((google|microsoft|telegram|n8n)\/|calendar\.ics|not-a-calendar)/.test(url.pathname)) return handleOutside(req, res, url, state.outside, json);
     if (url.pathname === '/outside') return json(200, state.outside);
     if (url.pathname.startsWith('/graph/')) return handleMeta(req, res, url, state.meta, json);
     if (url.pathname === '/customer') { // browser tests: a customer writes to the shop, and what the shop sent back
@@ -90,7 +90,15 @@ export function startFakeOpenRouter(port = 4555) {
       const tokens = body.input.join(' ').length;
       return json(200, { data: body.input.map((t, index) => ({ index, embedding: body.model === 'openai/test-embed' ? embed(t).slice(0, 128) : embed(t) })), usage: { prompt_tokens: tokens, total_tokens: tokens, cost: tokens * 1e-6 } });
     }
+    if (url.pathname.endsWith('/models') && url.searchParams.get('output_modalities') === 'transcription') return json(200, { data: [{ id: 'openai/gpt-4o-transcribe', name: 'OpenAI: GPT-4o Transcribe' }, { id: 'openai/whisper-1', name: 'OpenAI: Whisper' }] });
     if (url.pathname.endsWith('/models')) return json(200, { data: state.models });
+    if (url.pathname.endsWith('/audio/transcriptions')) {
+      const parts = []; for await (const c of req) parts.push(c);
+      const ask = JSON.parse(Buffer.concat(parts).toString('utf8')), said = Buffer.from(ask.input_audio.data, 'base64').toString('utf8');
+      state.speech.push({ ...ask, input_audio: { format: ask.input_audio.format, size: said.length } });
+      if (said.includes('[gone]')) return json(404, { error: { code: 404, message: 'No endpoints found' } });
+      return json(200, { text: said.includes('[silence]') ? ' ' : (process.env.FAKE_SPEECH ?? 'Remind me to call Kumar'), usage: { seconds: 4, cost: 0.0004 } });
+    }
     if (req.headers.authorization === 'Bearer bad-key') return json(401, { error: { code: 401, message: 'No auth credentials found' } });
     if (url.pathname.endsWith('/key')) return json(200, { data: { label: 'test', limit: null } });
     if (url.pathname.endsWith('/generation')) {

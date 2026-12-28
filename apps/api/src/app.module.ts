@@ -37,7 +37,11 @@ import { ConnectionsService } from './modules/whatsapp/connections.service.js';
 import { InboxService } from './modules/whatsapp/inbox.service.js';
 import { IncomingService } from './modules/whatsapp/incoming.service.js';
 import { WhatsappController, WhatsappWebhookController } from './modules/whatsapp/whatsapp.controller.js';
-import { AdminGoogleController, GoogleCallbackController, IntegrationsController } from './modules/integrations/integrations.controller.js';
+import { AssistantController } from './modules/assistant/assistant.controller.js';
+import { AssistantService } from './modules/assistant/assistant.service.js';
+import { AssistantClock } from './modules/assistant/clock.js';
+import { AccountsService } from './modules/integrations/accounts.service.js';
+import { AdminGoogleController, AdminMicrosoftController, GoogleCallbackController, IntegrationsController, MicrosoftCallbackController } from './modules/integrations/integrations.controller.js';
 import { IntegrationsService } from './modules/integrations/integrations.service.js';
 import { WorkflowEngine } from './modules/workflows/engine.js';
 import { WorkflowStarter } from './modules/workflows/starter.js';
@@ -67,7 +71,7 @@ export class ChatModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [KnowledgeController], providers: [KnowledgeService], exports: [KnowledgeService] })
 export class KnowledgeModule {}
 
-@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner], exports: [AgentRunner] })
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner], exports: [AgentRunner, AgentsService] })
 export class AgentsModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ImagesController, VideosController, MediaController], providers: [MediaService, StoryboardsService] })
@@ -80,11 +84,14 @@ export class WorkflowStartModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule, WorkflowStartModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService], exports: [ChannelService] })
 export class WhatsappModule {}
 
-@Module({ imports: [CoreModule], controllers: [GoogleCallbackController, IntegrationsController, AdminGoogleController], providers: [IntegrationsService], exports: [IntegrationsService] })
+@Module({ imports: [CoreModule], controllers: [GoogleCallbackController, MicrosoftCallbackController, IntegrationsController, AdminGoogleController, AdminMicrosoftController], providers: [IntegrationsService, AccountsService], exports: [IntegrationsService, AccountsService] })
 export class IntegrationsModule {}
 
 @Module({ imports: [CoreModule, AiModule, AgentsModule, WhatsappModule, IntegrationsModule, WorkflowStartModule], controllers: [PublicWorkflowsController, WorkflowRunsController, WorkflowsController], providers: [WorkflowsService, WorkflowEngine, StepsService] })
 export class WorkflowsModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule] })
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule, AgentsModule, IntegrationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantClock] })
+export class AssistantModule {}
+
+@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule] })
 export class AppModule {}

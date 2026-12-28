@@ -594,6 +594,8 @@ model KnowledgeBase {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
   createdById    String?  @map("created_by_id") @db.Uuid
+  /// Set for the personal documents of one member.
+  ownerId        String?  @map("owner_id") @db.Uuid
   name           String
   description    String   @default("")
   chunkSize      Int      @default(1500) @map("chunk_size")
@@ -606,6 +608,7 @@ model KnowledgeBase {
   documents    KnowledgeDocument[]
 
   @@unique([id, organizationId])
+  @@unique([organizationId, ownerId])
   @@index([organizationId])
   @@map("knowledge_bases")
 }
@@ -666,6 +669,8 @@ model Agent {
   id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String     @map("organization_id") @db.Uuid
   createdById    String?    @map("created_by_id") @db.Uuid
+  /// Set for a personal assistant, which exists only for this member.
+  ownerId        String?    @map("owner_id") @db.Uuid
   name           String
   description    String     @default("")
   avatar         String
@@ -681,6 +686,7 @@ model Agent {
   waNumbers    WhatsappPhoneNumber[]
 
   @@unique([id, organizationId])
+  @@unique([organizationId, ownerId])
   @@index([organizationId])
   @@map("agents")
 }
@@ -709,6 +715,8 @@ model AgentExecution {
   userId         String    @map("user_id") @db.Uuid
   threadId       String    @map("thread_id") @db.Uuid
   parentId       String?   @map("parent_id") @db.Uuid
+  /// The scheduled task of a personal assistant that started it.
+  routineId      String?   @map("routine_id") @db.Uuid
   version        Int
   modelName      String    @map("model_name")
   input          String
@@ -1263,4 +1271,142 @@ model WorkflowStep {
   decidedBy User? @relation(fields: [decidedById], references: [id])
   @@unique([runId, nodeId, iteration])
   @@map("workflow_steps")
+}
+
+enum MemoryKind {
+  PREFERENCE
+  WORK
+  PROJECT
+  FACT
+  SUMMARY
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum ReminderRepeat {
+  NONE
+  DAILY
+  WEEKDAYS
+  WEEKLY
+  MONTHLY
+}
+
+enum AccountPurpose {
+  CALENDAR
+  EMAIL
+}
+
+enum AccountKind {
+  GOOGLE
+  MICROSOFT
+  ICS
+}
+
+/// Settings of one person's assistant. All personal tables hang on the membership and disappear with it (see the migration).
+model Assistant {
+  organizationId   String  @map("organization_id") @db.Uuid
+  userId           String  @map("user_id") @db.Uuid
+  agentId          String  @map("agent_id") @db.Uuid
+  timezone         String  @default("Asia/Colombo")
+  language         String  @default("auto")
+  about            String  @default("")
+  modelId          String? @map("model_id") @db.Uuid
+  web              Boolean @default(true)
+  knowledgeBaseIds String[] @default([]) @map("knowledge_base_ids") @db.Uuid
+  maxCredits       Int     @default(50) @map("max_credits")
+  remindByEmail    Boolean @default(false) @map("remind_by_email")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([organizationId, userId])
+  @@map("assistants")
+}
+
+model PersonalTask {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  userId         String @map("user_id") @db.Uuid
+  title          String
+  notes          String @default("")
+  project        String @default("")
+  dueOn          DateTime? @map("due_on") @db.Date
+  priority       TaskPriority @default(NORMAL)
+  doneAt         DateTime? @map("done_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, userId, doneAt])
+  @@map("personal_tasks")
+}
+
+model Reminder {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  userId         String @map("user_id") @db.Uuid
+  taskId         String? @map("task_id") @db.Uuid
+  text           String
+  remindAt       DateTime @map("remind_at") @db.Timestamptz(3)
+  repeat         ReminderRepeat @default(NONE)
+  anchorDay      Int @default(1) @map("anchor_day")
+  isActive       Boolean @default(true) @map("is_active")
+  lastSentAt     DateTime? @map("last_sent_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, userId])
+  @@map("reminders")
+}
+
+model PersonalMemory {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  userId         String @map("user_id") @db.Uuid
+  kind           MemoryKind @default(FACT)
+  content        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, userId])
+  @@map("personal_memories")
+}
+
+/// The calendar and mail connections of the brief, in one table: they only differ in their purpose.
+model PersonalConnection {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  userId         String @map("user_id") @db.Uuid
+  purpose        AccountPurpose
+  kind           AccountKind
+  name           String
+  account        String @default("")
+  secret         String
+  errorCode      String? @map("error_code")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, userId, purpose, kind, account], map: "personal_connections_account_key")
+  @@map("personal_connections")
+}
+
+model AssistantRoutine {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  userId         String @map("user_id") @db.Uuid
+  name           String
+  instructions   String
+  schedule       Json
+  byEmail        Boolean @default(false) @map("by_email")
+  isActive       Boolean @default(true) @map("is_active")
+  nextRunAt      DateTime? @map("next_run_at") @db.Timestamptz(3)
+  failures       Int @default(0)
+  errorCode      String? @map("error_code")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, userId])
+  @@map("assistant_routines")
 }

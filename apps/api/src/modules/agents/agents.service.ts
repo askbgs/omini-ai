@@ -22,7 +22,7 @@ export class AgentsService {
 
   list(ctx: OrgContext): Promise<AgentItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      const agents = await tx.agent.findMany({ where: visibleTo(ctx.user.id), orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }] });
+      const agents = await tx.agent.findMany({ where: { ownerId: null, ...visibleTo(ctx.user.id) }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }] });
       const names = await this.names(tx, agents);
       return agents.map((a) => this.item(ctx, a, names));
     });
@@ -40,7 +40,7 @@ export class AgentsService {
 
   create(ctx: OrgContext, { config, ...agent }: AgentInput): Promise<{ id: string }> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      if ((await tx.agent.count()) >= MAX_AGENTS) throw new AppError(409, 'LIMIT_REACHED');
+      if ((await tx.agent.count({ where: { ownerId: null } })) >= MAX_AGENTS) throw new AppError(409, 'LIMIT_REACHED');
       await this.validate(tx, ctx, config);
       const { id } = await tx.agent.create({ data: { ...agent, organizationId: ctx.org.id, createdById: ctx.user.id } });
       await this.addVersion(tx, ctx, id, 1, config);
@@ -98,11 +98,11 @@ export class AgentsService {
   /** Conversations with this agent, newest first. */
   threads(ctx: OrgContext, id: string): Promise<ThreadItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      await this.agent(tx, ctx, id);
+      await this.agent(tx, ctx, id, true);
       const rows = await tx.$queryRaw<{ id: string; title: string; runs: number; millicredits: bigint; last: Date; status: ThreadItem['status'] }[]>`
         SELECT thread_id AS id, (array_agg(input ORDER BY created_at))[1] AS title, count(*)::int AS runs, sum(millicredits)::bigint AS millicredits, max(created_at) AS last,
           (array_agg(status ORDER BY created_at DESC))[1]::text AS status
-        FROM agent_executions WHERE agent_id = ${id}::uuid AND user_id = ${ctx.user.id}::uuid AND parent_id IS NULL
+        FROM agent_executions WHERE agent_id = ${id}::uuid AND user_id = ${ctx.user.id}::uuid AND parent_id IS NULL AND routine_id IS NULL
         GROUP BY thread_id ORDER BY last DESC LIMIT 100`;
       return rows.map((r) => ({ id: r.id, title: r.title.replace(/\s+/g, ' ').slice(0, 120), runs: r.runs, credits: Number(r.millicredits) / MILLICREDITS, lastRunAt: r.last.toISOString(), status: r.status }));
     });
@@ -110,7 +110,7 @@ export class AgentsService {
 
   executions(ctx: OrgContext, id: string, threadId?: string): Promise<RunItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      await this.agent(tx, ctx, id);
+      await this.agent(tx, ctx, id, true);
       const rows = await tx.agentExecution.findMany({
         where: { agentId: id, userId: ctx.user.id, parentId: null, ...(threadId && { threadId }) }, orderBy: { createdAt: 'desc' }, take: 50, include: { steps: { orderBy: { position: 'asc' } } },
       });
@@ -129,8 +129,9 @@ export class AgentsService {
     await this.db.tenant(ctx.org.id, (tx) => tx.agentMemory.deleteMany({ where: { id: memoryId, agentId: id, userId: ctx.user.id } }));
   }
 
-  private async agent(tx: Tx, ctx: OrgContext, id: string) {
-    const agent = await tx.agent.findFirst({ where: { id, ...visibleTo(ctx.user.id) } });
+  /** A personal assistant only counts where conversations are read, and only for its owner. */
+  private async agent(tx: Tx, ctx: OrgContext, id: string, orAssistant = false) {
+    const agent = await tx.agent.findFirst({ where: { id, ...(orAssistant ? { AND: [{ OR: [{ ownerId: null }, { ownerId: ctx.user.id }] }] } : { ownerId: null }), ...visibleTo(ctx.user.id) } });
     if (!agent) throw new AppError(404, 'NOT_FOUND');
     return agent;
   }
@@ -148,7 +149,7 @@ export class AgentsService {
     if (!model) throw new AppError(409, 'MODEL_UNAVAILABLE');
     if (!model.tools && usesTools(c)) throw new AppError(409, 'MODEL_NO_TOOLS');
     const [bases, delegates] = await Promise.all([
-      tx.knowledgeBase.count({ where: { id: { in: c.knowledgeBaseIds } } }), tx.agent.count({ where: { id: { in: c.delegateIds, ...(selfId && { not: selfId }) }, ...visibleTo(ctx.user.id) } }),
+      tx.knowledgeBase.count({ where: { id: { in: c.knowledgeBaseIds }, OR: [{ ownerId: null }, { ownerId: ctx.user.id }] } }), tx.agent.count({ where: { id: { in: c.delegateIds, ...(selfId && { not: selfId }) }, ownerId: null, ...visibleTo(ctx.user.id) } }),
     ]);
     const invalid = [...(bases !== new Set(c.knowledgeBaseIds).size ? ['knowledgeBaseIds'] : []), ...(delegates !== new Set(c.delegateIds).size ? ['delegateIds'] : [])];
     if (invalid.length) throw new AppError(400, 'VALIDATION_FAILED', invalid.map((f) => ({ field: `config.${f}`, message: 'invalid' })));

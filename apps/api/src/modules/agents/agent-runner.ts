@@ -15,7 +15,7 @@ import { AiService } from '../ai/ai.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { MailService } from '../mail/mail.service.js';
-import { Budget, hostsIn, ToolError, toolsFor, type RunState, type Tool, type ToolRun } from './tools.js';
+import { Budget, hostsIn, ToolError, toolsFor, type PersonalAgent, type RunState, type Tool, type ToolRun } from './tools.js';
 
 const STOP_CHANNEL = 'agent:stop';
 const HOLD_MS = 30 * 60_000;
@@ -37,6 +37,8 @@ interface Job {
   ctx: OrgContext; execution: AgentExecution; config: AgentConfig; model: AiModel; provider: AiProvider; settings: AiSettings;
   state: RunState; sources: RunSource[]; budget: Budget; usage: UsageRow[]; child: boolean; /** Started by a workflow: nobody is there to approve, and the input may come from a stranger. */ unattended?: boolean; signal: AbortSignal;
   inputTokens: number; outputTokens: number; delegates: { id: string; name: string; description: string }[];
+  /** Somebody's personal assistant, with tools of its own. */
+  personal: boolean;
 }
 class LimitError extends Error { constructor(readonly code: ErrorCode) { super(code); } }
 
@@ -51,6 +53,8 @@ class LimitError extends Error { constructor(readonly code: ErrorCode) { super(c
 export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private readonly running = new Map<string, { abort: AbortController; done: Promise<void> }>();
   private readonly subscriber: Redis;
+  /** Set by the assistant module when it starts. */
+  personal?: PersonalAgent;
 
   constructor(
     private readonly db: Database, private readonly ai: AiService, private readonly credits: CreditsService, private readonly knowledge: KnowledgeService,
@@ -92,9 +96,9 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     return end;
   }
 
-  async start(ctx: OrgContext, agentId: string, input: { input: string; threadId?: string }, unattended = false) {
+  async start(ctx: OrgContext, agentId: string, input: { input: string; threadId?: string; /** A scheduled task of the person's assistant. */ routineId?: string }, unattended = false) {
     const [provider, settings] = await Promise.all([this.ai.provider(), this.ai.settings()]);
-    const { execution, config, model, state, hold, delegates } = await this.db.tenant(ctx.org.id, async (tx) => {
+    const { execution, config, model, state, hold, delegates, personal } = await this.db.tenant(ctx.org.id, async (tx) => {
       const { agent, config, model } = await this.load(tx, ctx, agentId);
       if (unattended) { if (agent.visibility !== 'WORKSPACE') throw new AppError(404, 'NOT_FOUND'); config.tools = config.tools.filter((t) => t !== 'memory'); }
       // One lock per person, so parallel requests cannot slip past the count.
@@ -108,13 +112,13 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       if ((active >= MAX_RUNNING && !unattended) || open) throw new AppError(409, 'AGENT_BUSY');
       if (input.threadId && !(await tx.agentExecution.count({ where: { threadId, agentId, userId: ctx.user.id } }))) throw new AppError(404, 'NOT_FOUND');
       const delegates = await this.delegates(tx, ctx, agentId, config, unattended);
-      const execution = await tx.agentExecution.create({ data: { organizationId: ctx.org.id, agentId, userId: ctx.user.id, threadId, version: agent.version, modelName: model.name, input: input.input } });
+      const execution = await tx.agentExecution.create({ data: { organizationId: ctx.org.id, agentId, userId: ctx.user.id, threadId, version: agent.version, modelName: model.name, input: input.input, routineId: input.routineId } });
       const history = earlier.reverse().flatMap((e): ChatMessage[] => [say('user', e.input), say('assistant', e.output)]);
-      const state = await this.newState(tx, ctx, { id: agentId, name: agent.name }, config, history, input.input, earlier.map((e) => e.input));
+      const state = await this.newState(tx, ctx, agent, config, history, input.input, earlier.map((e) => e.input));
       if (unattended) { state.hosts = hostsIn(config.instructions); state.tainted = true; }
-      return { execution, config, model, state, delegates, hold: await this.hold(tx, ctx, execution, config) };
+      return { execution, config, model, state, delegates, personal: !!agent.ownerId, hold: await this.hold(tx, ctx, execution, config, !!agent.ownerId) };
     });
-    const job = { ctx, execution, config, model, provider, settings, state, sources: [], budget: new Budget(hold.amount), usage: [], child: false, unattended, inputTokens: 0, outputTokens: 0, delegates };
+    const job = { personal, ctx, execution, config, model, provider, settings, state, sources: [], budget: new Budget(hold.amount), usage: [], child: false, unattended, inputTokens: 0, outputTokens: 0, delegates };
     return { event: { type: 'start', run: runItem({ ...execution, steps: [] }) } satisfies AgentRunEvent as AgentRunEvent, run: (emit: Emit) => this.launch(job, hold.id, [], emit) };
   }
 
@@ -130,14 +134,14 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       const answered = new Set([...decision.approve, ...decision.decline]);
       if (decision.approve.some((id) => decision.decline.includes(id)) || state.pending.length !== answered.size || state.pending.some((p) => !answered.has(p.stepId))) throw new AppError(400, 'VALIDATION_FAILED');
       // The version that asked is the version that continues, even if the agent was edited meanwhile.
-      const { config, model } = await this.load(tx, ctx, execution.agentId, execution.version);
+      const { agent, config, model } = await this.load(tx, ctx, execution.agentId, execution.version);
       const delegates = await this.delegates(tx, ctx, execution.agentId, config);
-      return { execution, state, config, model, delegates, hold: await this.hold(tx, ctx, execution, config) };
+      return { execution, state, config, model, delegates, personal: !!agent.ownerId, hold: await this.hold(tx, ctx, execution, config, !!agent.ownerId) };
     });
-    const { execution, state, config, model, delegates, hold } = loaded;
+    const { execution, state, config, model, delegates, personal, hold } = loaded;
     const job = {
       ctx, execution, config, model, provider, settings, state, sources: execution.sources as unknown as RunSource[], budget: new Budget(hold.amount), usage: [], child: false,
-      inputTokens: execution.inputTokens, outputTokens: execution.outputTokens, delegates,
+      inputTokens: execution.inputTokens, outputTokens: execution.outputTokens, delegates, personal,
     };
     return { event: { type: 'start', run: runItem(execution) } satisfies AgentRunEvent as AgentRunEvent, run: (emit: Emit) => this.launch(job, hold.id, decision.approve, emit) };
   }
@@ -159,8 +163,10 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private async load(tx: Tx, ctx: OrgContext, agentId: string, version?: number) {
     const agent = await tx.agent.findFirst({ where: { id: agentId, OR: [{ visibility: 'WORKSPACE' }, { createdById: ctx.user.id }] } });
     if (!agent) throw new AppError(404, 'NOT_FOUND');
-    const row = await tx.agentVersion.findUniqueOrThrow({ where: { agentId_number: { agentId, number: version ?? agent.version } } });
-    const config = agentConfigSchema.parse(row.config);
+    if (agent.ownerId && agent.ownerId !== ctx.user.id) throw new AppError(404, 'NOT_FOUND');
+    const config = agent.ownerId
+      ? await this.personal!.config(tx, ctx)
+      : agentConfigSchema.parse((await tx.agentVersion.findUniqueOrThrow({ where: { agentId_number: { agentId, number: version ?? agent.version } } })).config);
     const model = await tx.aiModel.findFirst({ where: { id: config.modelId, isEnabled: true, removedAt: null } });
     if (!model) throw new AppError(409, 'MODEL_UNAVAILABLE');
     if (!model.tools && usesTools(config)) throw new AppError(409, 'MODEL_NO_TOOLS');
@@ -168,25 +174,25 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   }
 
   private delegates(tx: Tx, ctx: OrgContext, agentId: string, config: AgentConfig, sharedOnly = false) {
-    return tx.agent.findMany({ where: { id: { in: config.delegateIds, not: agentId }, OR: [{ visibility: 'WORKSPACE' }, ...(sharedOnly ? [] : [{ createdById: ctx.user.id }])] }, select: { id: true, name: true, description: true }, orderBy: { name: 'asc' } });
+    return tx.agent.findMany({ where: { id: { in: config.delegateIds, not: agentId }, ownerId: null, OR: [{ visibility: 'WORKSPACE' }, ...(sharedOnly ? [] : [{ createdById: ctx.user.id }])] }, select: { id: true, name: true, description: true }, orderBy: { name: 'asc' } });
   }
 
-  private async hold(tx: Tx, ctx: OrgContext, execution: AgentExecution, config: AgentConfig) {
+  private async hold(tx: Tx, ctx: OrgContext, execution: AgentExecution, config: AgentConfig, personal: boolean) {
     const wallet = await tx.creditWallet.findUniqueOrThrow({ where: { organizationId: ctx.org.id } });
     const free = wallet.balance - wallet.reserved;
     const limit = BigInt(config.maxCredits) * BigInt(MILLICREDITS) - execution.millicredits;
     if (free <= 0n) throw new AppError(402, 'INSUFFICIENT_CREDITS');
     // With nothing left of the run's own limit it still starts, and ends with a clear message about that limit.
     const amount = limit <= 0n ? 1n : limit < free ? limit : free;
-    return this.credits.reserve(tx, ctx.org.id, { amount, module: 'agent', idempotencyKey: `agent:${execution.id}:${randomUUID()}`, ttlMs: HOLD_MS });
+    return this.credits.reserve(tx, ctx.org.id, { amount, module: personal ? 'assistant' : 'agent', idempotencyKey: `agent:${execution.id}:${randomUUID()}`, ttlMs: HOLD_MS });
   }
 
-  private async newState(tx: Tx, ctx: OrgContext, agent: { id: string; name: string }, config: AgentConfig, history: ChatMessage[], input: string, earlierInputs: string[]): Promise<RunState> {
+  private async newState(tx: Tx, ctx: OrgContext, agent: { id: string; name: string; ownerId: string | null }, config: AgentConfig, history: ChatMessage[], input: string, earlierInputs: string[]): Promise<RunState> {
     const memories = config.tools.includes('memory') ? await tx.agentMemory.findMany({ where: { agentId: agent.id, userId: ctx.user.id }, orderBy: { createdAt: 'asc' }, take: MAX_MEMORIES }) : [];
     const now = new Date();
     const system = [
-      `You are ${agent.name}, an AI agent. Follow these instructions from your author:\n${config.instructions}`,
-      `Today is ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Colombo' })} in Sri Lanka.`,
+      ...(agent.ownerId ? await this.personal!.prompt(tx, ctx) : [`You are ${agent.name}, an AI agent. Follow these instructions from your author:\n${config.instructions}`]),
+      !agent.ownerId && `Today is ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Colombo' })} in Sri Lanka.`,
       config.language === 'auto' ? 'Answer in the language the person writes in.' : `Always answer in ${LANGUAGES[config.language]}.`,
       usesTools(config) && [
         'You can only act through the tools provided. Never claim to have done something that no tool result confirms.',
@@ -227,7 +233,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       const saved = await this.db.tenant(ctx.org.id, async (tx) => {
         const hold = job.budget.spent > 0n ? await this.credits.settle(tx, ctx.org.id, holdId, job.budget.spent) : await this.credits.release(tx, ctx.org.id, holdId);
         const entry = hold.status === 'SETTLED' ? await tx.creditTransaction.findFirst({ where: { reservationId: hold.id } }) : null;
-        for (const row of job.usage) await tx.usageRecord.create({ data: { ...row, organizationId: ctx.org.id, userId: ctx.user.id, module: 'agent', provider: 'OPENROUTER', requestId: ctx.requestId } });
+        for (const row of job.usage) await tx.usageRecord.create({ data: { ...row, organizationId: ctx.org.id, userId: ctx.user.id, module: job.personal ? 'assistant' : 'agent', provider: 'OPENROUTER', requestId: ctx.requestId } });
         return this.save(tx, job, result, entry ? -entry.amount : 0n, Math.round(performance.now() - startedAt));
       });
       emit({ type: 'end', run: runItem(saved) });
@@ -266,6 +272,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     const { state, config } = job;
     const run = this.toolRun(job);
     const tools = toolsFor(run, { child: job.child });
+    if (job.personal) for (const t of await this.personal!.tools(run)) tools.set(t.definition.name, t);
 
     // Continue a run that was waiting. The stored arguments run, exactly as the person saw them.
     const pending = state.pending;
@@ -294,7 +301,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       for (const call of calls) {
         job.signal.throwIfAborted();
         const checked = this.check(tools, call);
-        const step = await this.openStep(job, checked.tool?.key ?? 'unknown', checked.ok ? checked.args : { tool: call.name.slice(0, 100), arguments: call.arguments.slice(0, 2000) }, emit);
+        const step = await this.openStep(job, checked.tool?.key ?? 'unknown', checked.ok ? (checked.tool.shown?.(checked.args, run) ?? checked.args) : { tool: call.name.slice(0, 100), arguments: call.arguments.slice(0, 2000) }, emit);
         let text: string;
         if (!checked.ok) text = await this.closeStep(job, step.id, 'FAILED', checked.problem, 0, emit);
         else if (config.approveAll || checked.tool.needsApproval(checked.args, run)) {
@@ -474,7 +481,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     const loaded = await this.db.tenant(ctx.org.id, async (tx) => {
       const { agent, config, model } = await this.load(tx, ctx, agentId);
       const execution = await tx.agentExecution.create({ data: { organizationId: ctx.org.id, agentId, userId: ctx.user.id, threadId: randomUUID(), parentId: parent.execution.id, version: agent.version, modelName: model.name, input: task } });
-      const state = await this.newState(tx, ctx, { id: agentId, name: agent.name }, parent.unattended ? { ...config, tools: config.tools.filter((t) => t !== 'memory') } : config, [], task, []);
+      const state = await this.newState(tx, ctx, agent, parent.unattended ? { ...config, tools: config.tools.filter((t) => t !== 'memory') } : config, [], task, []);
       // The task was written by a model, so the addresses in it are not trusted beyond what the parent already trusts.
       state.hosts = hostsIn(config.instructions).concat(parent.state.hosts);
       state.urls = [...parent.state.urls];
@@ -485,7 +492,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
 
     const child: Job = {
       ...loaded, ctx, provider: parent.provider, settings: parent.settings, sources: [], budget: new Budget(BigInt(loaded.config.maxCredits) * BigInt(MILLICREDITS), parent.budget),
-      usage: parent.usage, child: true, unattended: parent.unattended, signal: parent.signal, inputTokens: 0, outputTokens: 0, delegates: [],
+      usage: parent.usage, child: true, personal: false, unattended: parent.unattended, signal: parent.signal, inputTokens: 0, outputTokens: 0, delegates: [],
     };
     let result: Awaited<ReturnType<AgentRunner['failure']>>;
     try { result = { errorCode: null, ...(await this.work(child, [], () => undefined)) }; } catch (error) { result = await this.failure(child, error); }

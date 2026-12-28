@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, estimateImageCost, estimateVideoCost, getEmbeddingSettings, syncMediaModels, syncModels, type AiProvider, type ImageCapabilities, type ImagePricing, type VideoCapabilities, type VideoPricing } from '@omniai/ai';
-import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, updateModelSchema, type AdminAiOverview, type AdminMediaModelItem, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
+import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, estimateImageCost, estimateVideoCost, getEmbeddingSettings, getSpeechModel, SPEECH_SETTING, syncMediaModels, syncModels, type AiProvider, type ImageCapabilities, type ImagePricing, type VideoCapabilities, type VideoPricing } from '@omniai/ai';
+import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, speechModelSchema, updateModelSchema, type AdminAiOverview, type AdminSpeech, type AdminMediaModelItem, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
 import { aiConfig, type Env } from '@omniai/shared/server';
 import type { Logger } from 'pino';
 import type { z } from 'zod';
@@ -189,6 +189,24 @@ export class AdminAiController {
     await this.db.system.$transaction(async (tx) => {
       await tx.systemSetting.upsert({ where: { key: EMBEDDING_SETTING }, create: { key: EMBEDDING_SETTING, value }, update: { value } });
       await this.audit.record(tx, ctx, 'admin.embedding_changed', null, { model });
+    });
+  }
+
+  @Get('speech')
+  async speech(): Promise<AdminSpeech> {
+    const [model, provider] = await Promise.all([getSpeechModel(this.db.system), this.ai.provider()]);
+    return { model, models: (await provider.listSpeechModels()).sort((a, b) => a.name.localeCompare(b.name)) };
+  }
+
+  /** Turns what people say to their assistant into text. */
+  @Put('speech')
+  @HttpCode(204)
+  @DocBody(speechModelSchema)
+  async saveSpeech(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(speechModelSchema)) value: z.output<typeof speechModelSchema>) {
+    if (!(await (await this.ai.provider()).listSpeechModels()).some((m) => m.externalId === value.model)) throw new AppError(409, 'MODEL_UNAVAILABLE');
+    await this.db.system.$transaction(async (tx) => {
+      await tx.systemSetting.upsert({ where: { key: SPEECH_SETTING }, create: { key: SPEECH_SETTING, value }, update: { value } });
+      await this.audit.record(tx, ctx, 'admin.speech_changed', null, value);
     });
   }
 

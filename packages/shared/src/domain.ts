@@ -8,7 +8,7 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 export const PERMISSIONS = [
   'org.read', 'org.update', 'members.read', 'members.invite', 'members.manage', 'billing.read', 'billing.manage', 'audit.read', 'chat.use',
   'knowledge.use', 'knowledge.manage', 'agents.use', 'agents.manage', 'media.use', 'whatsapp.use', 'whatsapp.manage',
-  'workflows.use', 'workflows.manage', 'integrations.manage',
+  'workflows.use', 'workflows.manage', 'integrations.manage', 'assistant.use',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -27,7 +27,7 @@ export const ERROR_CODES = [
   'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
   'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
   'WF_NOT_READY', 'WF_CHANGED', 'WF_INACTIVE', 'WF_TOO_MANY_RUNS', 'WF_STEP', 'WF_INTERRUPTED', 'WF_TOO_LARGE', 'WF_TOO_LONG', 'WF_DAY_LIMIT', 'WF_AI_FORMAT', 'WF_NOT_A_LIST', 'WF_AGENT', 'WF_NO_ADDRESS', 'WF_NOT_A_COLLEAGUE', 'WF_NO_CONVERSATION',
-  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
+  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'MICROSOFT_NOT_READY', 'CALENDAR_UNREADABLE', 'ACCOUNT_EXISTS', 'EVENT_GONE', 'SPEECH_EMPTY', 'SPEECH_UNAVAILABLE', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -117,7 +117,9 @@ export type AgentAvatar = (typeof AGENT_AVATARS)[number];
 /** Tools a person can switch on. Knowledge search and asking other agents switch on when one is chosen. */
 export const AGENT_TOOLS = ['web_search', 'web_page', 'calculator', 'memory', 'email', 'api'] as const;
 export type AgentTool = (typeof AGENT_TOOLS)[number];
-export type StepTool = AgentTool | 'knowledge' | 'delegate' | 'unknown';
+/** What only a personal assistant can use. The ones ending in _change and _send always ask first. */
+export type PersonalTool = 'tasks' | 'reminder' | 'calendar' | 'calendar_change' | 'mail' | 'mail_send' | 'documents';
+export type StepTool = AgentTool | PersonalTool | 'knowledge' | 'delegate' | 'unknown';
 export type RunStatus = 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETE' | 'STOPPED' | 'FAILED';
 export type StepStatus = 'RUNNING' | 'WAITING_APPROVAL' | 'COMPLETE' | 'DENIED' | 'FAILED';
 

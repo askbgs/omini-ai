@@ -2,7 +2,7 @@
 import type { RunItem, RunStep } from '@omniai/shared';
 import { Check, ChevronDown, CircleSlash, Copy, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { Markdown } from '@/features/chat/markdown';
@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 
 /** The one argument that tells a reader what the step was about. */
 function subject({ tool, input: i }: RunStep): string {
-  const value = { knowledge: i.query, web_search: i.query, web_page: i.url, calculator: i.expression, memory: i.fact, email: i.to, api: `${String(i.method)} ${String(i.url)}`, delegate: i.agent, unknown: i.tool }[tool];
+  const value = { knowledge: i.query, web_search: i.query, web_page: i.url, calculator: i.expression, memory: i.fact, email: i.to, api: `${String(i.method)} ${String(i.url)}`, delegate: i.agent, unknown: i.tool,
+    tasks: i.title, reminder: i.text, calendar: i.from, calendar_change: i.title ?? i.delete, mail: i.subject ?? i.query, mail_send: i.to, documents: i.document }[tool];
   return typeof value === 'string' ? value : '';
 }
 
@@ -40,11 +41,15 @@ function Step({ step }: { step: RunStep }) {
   );
 }
 
+/** The database keeps no order, and a mail reads from top to bottom. What is not listed comes last. */
+const ORDER = ['change', 'delete', 'from', 'to', 'answers', 'subject', 'body', 'title', 'when', 'method', 'url', 'location', 'notes', 'account'];
+const rank = (k: string) => (ORDER.indexOf(k) + 1 || ORDER.length + 1);
+
 const Details = ({ input }: { input: Record<string, unknown> }) => {
   const t = useTranslations('agents.field');
   return (
     <dl className="space-y-1.5">
-      {Object.entries(input).map(([k, v]) => (
+      {Object.entries(input).filter(([, v]) => v !== '' && v !== null).sort(([a], [b]) => rank(a) - rank(b)).map(([k, v]) => (
         <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-3"><dt className="opacity-70">{t.has(k as 'url') ? t(k as 'url') : k}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{typeof v === 'string' ? v : JSON.stringify(v)}</dd></div>
       ))}
     </dl>
@@ -52,7 +57,7 @@ const Details = ({ input }: { input: Record<string, unknown> }) => {
 };
 
 /** Shows every waiting action in full. The run continues when each has an answer. */
-function Approval({ steps, onDecide }: { steps: RunStep[]; onDecide: (approve: string[], decline: string[]) => void }) {
+function Approval({ steps, title, onDecide }: { steps: RunStep[]; title: string; onDecide: (approve: string[], decline: string[]) => void }) {
   const t = useTranslations('agents');
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const answer = (id: string, yes: boolean) => {
@@ -62,7 +67,7 @@ function Approval({ steps, onDecide }: { steps: RunStep[]; onDecide: (approve: s
   };
   return (
     <section role="alert" className="my-4 rounded-3xl bg-fill p-5 text-on-fill sm:p-6">
-      <h3 className="text-lg font-bold">{t('approvalTitle')}</h3>
+      <h3 className="text-lg font-bold">{title}</h3>
       <ul className="mt-3 space-y-5">
         {steps.map((s) => (
           <li key={s.id} className="text-sm">
@@ -106,7 +111,7 @@ function Sources({ run }: { run: RunItem }) {
   );
 }
 
-export function RunView({ run, agentName, text, thinking, live, onDecide }: { run: RunItem; agentName: string; text: string; thinking: boolean; live: boolean; onDecide: (approve: string[], decline: string[]) => void }) {
+export function RunView({ run, agentName, text, thinking, live, approvalTitle, actions, onDecide }: { run: RunItem; /** Names who is asking. */ approvalTitle?: string; /** More buttons under a finished answer. */ actions?: ReactNode; agentName: string; text: string; thinking: boolean; live: boolean; onDecide: (approve: string[], decline: string[]) => void }) {
   const t = useTranslations();
   const format = useFormat();
   const toast = useToast();
@@ -118,7 +123,7 @@ export function RunView({ run, agentName, text, thinking, live, onDecide }: { ru
       <article aria-label={t('chat.you')} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-lg bg-raised px-5 py-3 [overflow-wrap:anywhere]">{run.input}</p></article>
       <article aria-label={agentName}>
         {steps.length > 0 && <ul className="-ml-2 mb-3">{steps.map((s) => <Step key={s.id} step={s} />)}</ul>}
-        {run.status === 'WAITING_APPROVAL' && !live && <Approval key={waiting.map((s) => s.id).join()} steps={waiting} onDecide={onDecide} />}
+        {run.status === 'WAITING_APPROVAL' && !live && <Approval key={waiting.map((s) => s.id).join()} steps={waiting} title={approvalTitle ?? t('agents.approvalTitle')} onDecide={onDecide} />}
         {answer && <Markdown text={answer} />}
         {run.status === 'RUNNING' && !answer && !run.steps.some((s) => s.status === 'RUNNING') && (
           <p role="status" className="flex items-center gap-2.5 text-muted">
@@ -132,6 +137,7 @@ export function RunView({ run, agentName, text, thinking, live, onDecide }: { ru
           <Sources run={run} />
           <div className="-ml-2 mt-1 flex min-h-9 items-center text-xs text-muted">
             <Button variant="ghost" size="sm" className="size-9 min-h-0 p-0" aria-label={t('chat.copy')} title={t('chat.copy')} onClick={() => void navigator.clipboard.writeText(run.output).then(() => toast(t('chat.copied')))}><Copy /></Button>
+            {actions}
             <span className="ml-2">{t('agents.runCost', { credits: format.number(Number(run.credits.toFixed(2)) || run.credits), seconds: format.number(Math.max(1, Math.round(run.durationMs / 1000))) })}</span>
           </div>
         </>}

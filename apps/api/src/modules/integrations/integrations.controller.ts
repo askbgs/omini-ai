@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
-import { connectionSchema, googleAppSchema, googleStartSchema } from '@omniai/shared';
+import { connectionSchema, googleAppSchema, googleStartSchema, microsoftAppSchema } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { Ctx, PlatformAdmin, RateLimit, RequirePermission, type AuthedContext, type OrgContext } from '../../common/context.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
+import { AccountsService } from './accounts.service.js';
 import { IntegrationsService } from './integrations.service.js';
 
 const Id = () => Param('id', ParseUUIDPipe);
@@ -13,10 +14,20 @@ const Id = () => Param('id', ParseUUIDPipe);
 @ApiTags('integrations')
 @Controller('integrations/google/callback')
 export class GoogleCallbackController {
-  constructor(private readonly integrations: IntegrationsService) {}
+  constructor(private readonly integrations: IntegrationsService, private readonly accounts: AccountsService) {}
+  /** One address for both, because it has to be entered at Google: a person's own calendar or mail, or a connection of the workspace. */
   @Get()
   @RateLimit(20, 600)
-  async callback(@Ctx() ctx: AuthedContext, @Query() query: Record<string, unknown>, @Res() res: Response) { res.redirect(302, await this.integrations.googleFinish(ctx, query)); }
+  async callback(@Ctx() ctx: AuthedContext, @Query() query: Record<string, unknown>, @Res() res: Response) { res.redirect(302, (await this.accounts.finish(ctx, 'GOOGLE', query)) ?? (await this.integrations.googleFinish(ctx, query))); }
+}
+
+@ApiTags('integrations')
+@Controller('integrations/microsoft/callback')
+export class MicrosoftCallbackController {
+  constructor(private readonly accounts: AccountsService) {}
+  @Get()
+  @RateLimit(20, 600)
+  async callback(@Ctx() ctx: AuthedContext, @Query() query: Record<string, unknown>, @Res() res: Response) { res.redirect(302, (await this.accounts.finish(ctx, 'MICROSOFT', query))!); }
 }
 
 @ApiTags('integrations')
@@ -73,4 +84,20 @@ export class AdminGoogleController {
   @Delete()
   @HttpCode(204)
   remove(@Ctx() ctx: AuthedContext) { return this.integrations.removeGoogle(ctx); }
+}
+
+@ApiTags('admin')
+@PlatformAdmin()
+@Controller('admin/microsoft')
+export class AdminMicrosoftController {
+  constructor(private readonly accounts: AccountsService) {}
+  @Get()
+  overview() { return this.accounts.adminMicrosoft(); }
+  @Put()
+  @HttpCode(204)
+  @DocBody(microsoftAppSchema)
+  save(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(microsoftAppSchema)) body: z.output<typeof microsoftAppSchema>) { return this.accounts.saveMicrosoft(ctx, body); }
+  @Delete()
+  @HttpCode(204)
+  remove(@Ctx() ctx: AuthedContext) { return this.accounts.removeMicrosoft(ctx); }
 }

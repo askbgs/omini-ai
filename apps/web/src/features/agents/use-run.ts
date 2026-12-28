@@ -8,13 +8,13 @@ import { streamReply } from '@/lib/chat-stream';
 
 export interface LiveRun { run: RunItem | null; input: string; text: string; thinking: boolean }
 
-/** One conversation with an agent: finished runs from the server, plus the one being written here. */
-export function useRuns(agentId: string, threadId: string | null) {
+/** One conversation with an agent or the personal assistant: finished runs from the server, plus the one being written here. `base` is the path of whoever answers. */
+export function useRuns(base: string, threadId: string | null) {
   const { org } = useWorkspace();
   const client = useQueryClient();
   const [live, setLive] = useState<LiveRun | null>(null);
   const frame = useRef(0);
-  const path = `/agents/${agentId}/executions?threadId=${threadId}`;
+  const path = `${base}/executions?threadId=${threadId}`;
   const query = useOrgQuery<RunItem[]>(path, {
     enabled: !!threadId,
     // Started in another tab, or before a reload: follow it until it is done.
@@ -36,16 +36,17 @@ export function useRuns(agentId: string, threadId: string | null) {
           setLive((l) => l?.run ? { ...l, text: '', thinking: false, run: { ...l.run, steps: l.run.steps.some((s) => s.id === e.step.id) ? l.run.steps.map((s) => (s.id === e.step.id ? e.step : s)) : [...l.run.steps, e.step] } } : l);
         } else if (e.type === 'end') setLive((l) => l && { ...l, run: e.run, text: '' });
       });
-      if (key) await client.invalidateQueries({ queryKey: ['org', org.id, `/agents/${agentId}/executions?threadId=${key}`] });
-      void client.invalidateQueries({ queryKey: ['org', org.id, `/agents/${agentId}/threads`] });
-      void client.invalidateQueries({ queryKey: ['org', org.id, `/agents/${agentId}/memories`] });
+      if (key) await client.invalidateQueries({ queryKey: ['org', org.id, `${base}/executions?threadId=${key}`] });
+      void client.invalidateQueries({ queryKey: ['org', org.id, `${base}/threads`] });
+      // A run can change almost anything the person keeps here.
+      void client.invalidateQueries({ queryKey: ['org', org.id], predicate: (q) => typeof q.queryKey[2] === 'string' && q.queryKey[2].startsWith(`${base}/`) && !q.queryKey[2].includes('/executions') });
       void client.invalidateQueries({ queryKey: ['org', org.id, '/billing/credits'] });
     } finally {
       setLive(null);
     }
-  }, [agentId, client, org.id, threadId]);
+  }, [base, client, org.id, threadId]);
 
-  const start = (input: string, onStart: (run: RunItem) => void) => follow(`/agents/${agentId}/execute`, { input, ...(threadId && { threadId }) }, input, onStart);
+  const start = (input: string, onStart: (run: RunItem) => void) => follow(`${base}/execute`, { input, ...(threadId && { threadId }) }, input, onStart);
   const decide = (run: RunItem, approve: string[], decline: string[]) => follow(`/agent-executions/${run.id}/decide`, { approve, decline }, run.input);
   const stop = (id: string) => api(`/agent-executions/${id}/stop`, { method: 'POST', org: org.id }).then(() => client.invalidateQueries({ queryKey: ['org', org.id, path] }));
 

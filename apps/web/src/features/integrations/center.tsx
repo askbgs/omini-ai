@@ -1,5 +1,5 @@
 'use client';
-import { connectionSchema, GOOGLE_SERVICES, type ConnectionItem, type ConnectionKind, type GoogleService } from '@omniai/shared';
+import { connectionSchema, SHARED_GOOGLE, type ConnectionItem, type ConnectionKind, type SharedGoogle } from '@omniai/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Bot, Check, CircleAlert, Database, Globe, HardDrive, Mail, MessageCircle, Send, Trash2, Workflow, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -114,12 +114,12 @@ function KeyForm({ kind, onDone }: { kind: Exclude<ConnectionKind, 'GOOGLE'>; on
 function GoogleForm() {
   const t = useTranslations('int');
   const { org } = useWorkspace();
-  const [services, setServices] = useState<GoogleService[]>(['sheets', 'drive', 'gmail']);
+  const [services, setServices] = useState<SharedGoogle[]>(['sheets', 'drive', 'gmail']);
   const start = useMutation({ mutationFn: () => api<{ url: string }>('/integrations/google/start', { method: 'POST', org: org.id, body: { services } }), onSuccess: ({ url }) => { location.assign(url); } });
   return (
     <div className="space-y-4">
       <p className="text-sm">{t('googleAsk')}</p>
-      <div>{(Object.keys(GOOGLE_SERVICES) as GoogleService[]).map((s) => <CheckRow key={s} className="-mx-3" title={t(`services.${s}`)} body={t(`serviceBody.${s}`)} checked={services.includes(s)} onChange={(e) => setServices((all) => (e.target.checked ? [...all, s] : all.filter((x) => x !== s)))} />)}</div>
+      <div>{SHARED_GOOGLE.map((s) => <CheckRow key={s} className="-mx-3" title={t(`services.${s}`)} body={t(`serviceBody.${s}`)} checked={services.includes(s)} onChange={(e) => setServices((all) => (e.target.checked ? [...all, s] : all.filter((x) => x !== s)))} />)}</div>
       {start.error && <ErrorNote error={start.error} />}
       <Button busy={start.isPending || start.isSuccess} disabled={!services.length} onClick={() => start.mutate()}>{t('googleGo')}</Button>
     </div>

@@ -43,7 +43,7 @@ const envSchema = z
     S3_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     /** Tests only: address of a stand-in for Meta's Graph API. */
     META_GRAPH_URL: z.url().default('https://graph.facebook.com/v26.0'),
-    /** Tests only: address of a stand-in for Google and Telegram. */
+    /** Tests only: address of a stand-in for Google, Microsoft and Telegram. */
     INTEGRATIONS_TEST_URL: z.url().optional(),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })

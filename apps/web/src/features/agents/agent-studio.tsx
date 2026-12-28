@@ -95,7 +95,7 @@ export function AgentStudio({ id }: { id: string }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'threads' | 'versions' | 'memory' | 'delete' | null>(null);
   const [text, setText] = useState('');
-  const { runs, live, start, decide, stop, error: runsError, loading, refetch: reloadRuns } = useRuns(id, threadId);
+  const { runs, live, start, decide, stop, error: runsError, loading, refetch: reloadRuns } = useRuns(`/agents/${id}`, threadId);
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { setThreadId(threadInUrl()); if (box.current?.value) setText(box.current.value); }, []);

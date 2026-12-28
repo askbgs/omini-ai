@@ -85,7 +85,7 @@ An agent is a name plus numbered, unchangeable versions of its settings. A run a
 A run waiting for approval is stored and holds no credits. It closes after a week. Steps that finished are charged even if a later one fails.
 One agent can hand work to others, one level deep; actions that need approval are not possible inside handed-over work.
 
-Tools for agents that the brief names and that are still open: starting workflows, calendars (phase 7), and databases.
+Tools for agents that the brief names and that are still open: starting workflows, and databases. Calendars and mail belong to the personal assistant.
 
 ## Images and videos
 
@@ -167,8 +167,39 @@ engine. n8n is a connection: a workspace enters the address and API key of *its 
 **Google** needs one OAuth client for the whole platform, entered under Administration. Asked for: `spreadsheets`, `drive.file` (only files OmniAI made)
 and `gmail.send` (cannot read mail). The first and last are sensitive scopes, so Google has to review the app before the public can connect.
 
-Not built: incoming email as a start (reading Gmail is a restricted scope with a paid security assessment; mailboxes come with phase 7), Outlook and
-calendars (phase 7), ready-made CRM connectors (use *Any web service* or a webhook), loops inside loops, and charging for steps without AI (phase 8).
+Not built: incoming email as a start (a workspace has no shared mailbox; people connect their own for the assistant), ready-made CRM connectors (use *Any web service* or a webhook), loops inside loops, and charging for steps without AI (phase 8).
+
+## Personal assistant
+
+Everything belongs to one person **in one workspace**. The workspace is kept apart by row-level security, the person by `user_id` in every query; no
+route takes a user id. All personal tables hang on the membership row, so whoever leaves a workspace takes tasks, memories, conversations, documents
+and the keys to their mailbox out of it. Owners and administrators see none of it; the activity list only says that a calendar was changed or a mail sent.
+
+- **Conversation.** An agent with an owner (`agents.owner_id`), hidden from the agent list. `AgentRunner` does the work: same limits, history, streaming
+  and approvals. `assistant/tools.ts` adds tools for tasks, reminders, memory, documents, calendar and mail. The model gets short names (`m1`, `e2`)
+  instead of long ids, and only for things it listed in the same run.
+- **Approval.** Sending mail, every change of a calendar and every new memory wait for a yes, and the card shows exactly what will happen: the event as it
+  was and as it will be, the mail word for word. Tasks and reminders are done at once, because they only concern the person and are easy to undo.
+- **Memory.** Preferences, work, projects, facts and notes about earlier conversations, 100 at most. Only what the person wrote or approved is stored, and
+  it is sent to the model with every message. A note about a conversation is a draft until it is saved.
+- **Scheduled tasks and reminders.** `AssistantClock` looks once a minute, claims what is due in the database first (so it happens once, however many
+  processes look) and works on the person's own clock, clock changes and short months included. A scheduled task is an ordinary run with the person's
+  current rights: if it needs approval it waits, and the bell says so. Five failures in a row switch it off.
+- **Calendars and mail.** Adapters in `integrations/personal-clients.ts`: Google Calendar, Outlook calendar, any iCal link (read only); Gmail, Outlook mail.
+  Another calendar is one more object with `list` and, if it can write, `create`, `change` and `remove`. Each purpose is connected on its own, so a
+  calendar never comes with the mail. Keys are encrypted and tied to their row. Microsoft replaces its key with every use, and the new one is stored.
+- **Voice.** The browser records up to two minutes, OpenRouter's transcription endpoint turns it into text, and the recording is not stored. The text goes
+  into the box and is only sent by the person. Reading aloud uses a voice of the device, so it is free but depends on the device; many have none for Sinhala.
+- **Documents.** A knowledge base with an owner. Nobody else can find, open or share it.
+
+Text in mails, events, documents and web pages is a stranger's. It can ask the assistant for anything, but what could be felt outside needs a yes.
+
+Google: `calendar.events` is a sensitive scope and needs Google's review. `gmail.readonly` is a **restricted** scope: for the public it also needs a yearly
+security assessment by a company Google approves. Until then only test users can connect. Microsoft has no such fee, but companies may refuse apps of
+an unverified publisher.
+
+Not built: inviting others to events, several calendars of one account (only the main one), attachments of mails, deleting or sorting mail, CalDAV, IMAP,
+push messages on the phone (reminders arrive at the bell and by email).
 
 ## Security in place
 
