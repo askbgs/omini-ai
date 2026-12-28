@@ -26,6 +26,7 @@ export async function createApp(): Promise<NestExpressApplication> {
   app.use(contextMiddleware(logger));
   app.use(helmet());
   app.use(cookieParser());
+  app.useBodyParser('json', { limit: '1mb' }); // 100,000 Tamil letters are about 300 KB
   // No CORS: the browser only ever talks to the web app, which forwards /api to this service.
   app.setGlobalPrefix('api/v1', { exclude: ['health', 'health/live', 'health/ready'] });
   app.enableShutdownHooks();

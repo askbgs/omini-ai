@@ -1,18 +1,19 @@
 'use client';
 import { LOCALES, organizationSchema, type CreditBalance, type NotificationItem, type OrganizationInput } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, ChevronsUpDown, CircleUserRound, Languages, LogOut, Menu, Moon, Plus, Search, Sun, X } from 'lucide-react';
+import { Bell, Check, ChevronsUpDown, CircleUserRound, Languages, LogOut, Menu, Moon, Plus, Search, Sparkles, Sun, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Dialog as DialogPrimitive, DropdownMenu as Menu_ } from 'radix-ui';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LANGUAGE_NAMES, useSwitchLanguage } from '@/components/language';
 import { Logo } from '@/components/logo';
 import { Button, controlStyles, Dialog, ErrorNote, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { NAV } from '@/lib/nav';
+import { menuBox, MenuItem } from '@/components/ui/menu';
 import { useApiForm } from '@/lib/use-api-form';
 import { cn, setCookie } from '@/lib/utils';
 import { useOrgQuery, useWorkspace } from './workspace';
@@ -47,11 +48,6 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     </nav>
   );
 }
-
-const menuBox = 'z-50 max-h-[70vh] min-w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border bg-panel p-1.5 shadow-2xl shadow-black/30 [animation:rise_.15s_ease-out]';
-const MenuItem = ({ className, ...props }: ComponentProps<typeof Menu_.Item>) => (
-  <Menu_.Item className={cn('flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm outline-none data-[highlighted]:bg-raised [&_svg]:size-4 [&_svg]:shrink-0', className)} {...props} />
-);
 
 function WorkspaceMenu() {
   const t = useTranslations('header');
@@ -167,6 +163,7 @@ function AccountMenu() {
   const t = useTranslations('header');
   const locale = useLocale();
   const { me } = useWorkspace();
+  const router = useRouter();
   const { switchTo } = useSwitchLanguage();
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const saveLocale = useMutation({ mutationFn: (l: string) => api('/users/me', { method: 'PATCH', body: { locale: l } }) });
@@ -189,6 +186,7 @@ function AccountMenu() {
             </MenuItem>
           ))}
           <Menu_.Separator className="my-1.5 border-t" />
+          {me.user.platformRole === 'ADMIN' && <MenuItem onSelect={() => router.push('/admin/ai')}><Sparkles className="text-muted" />{t('platform')}</MenuItem>}
           <MenuItem onSelect={toggleTheme}>{theme === 'light' ? <Moon className="text-muted" /> : <Sun className="text-muted" />}{t(theme === 'light' ? 'dark' : 'light')}</MenuItem>
           <MenuItem onSelect={() => logout.mutate()}><LogOut className="text-muted" />{t('logout')}</MenuItem>
         </Menu_.Content>
@@ -204,7 +202,7 @@ function CreditPill() {
   if (!data) return null;
   return (
     <Link href="/billing" className="hidden min-h-10 items-center rounded-lg px-3 text-sm font-medium tabular-nums hover:bg-raised md:flex">
-      {t('credits', { amount: format.number(data.available) })}
+      {t('credits', { amount: format.number(Math.floor(data.available * 10) / 10) })}
     </Link>
   );
 }
@@ -213,6 +211,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const { me, can } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
+  const fullHeight = usePathname().startsWith('/chat');
   const refreshed = useRef(false);
   useEffect(() => {
     if (!me.session.shouldRefresh || refreshed.current) return;
@@ -247,7 +246,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Notifications />
         <AccountMenu />
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8'}>{children}</main>
     </div>
   );
 }

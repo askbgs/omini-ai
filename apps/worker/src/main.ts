@@ -3,8 +3,9 @@
  * maintenance schedule is stored in Redis, so no separate scheduler service is needed.
  */
 import { createServer } from 'node:http';
+import { AiError, resolveProvider, syncModels } from '@omniai/ai';
 import { createPrisma } from '@omniai/database';
-import { loadEnv, QUEUES, type EmailJob, type Env } from '@omniai/shared/server';
+import { aiConfig, loadEnv, QUEUES, type EmailJob, type Env } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -27,10 +28,21 @@ connection.on('error', (error: Error) => logger.error({ err: error.message }, 'r
 const deadLetter = new Queue(QUEUES.deadLetter, { connection });
 const maintenance = new Queue(QUEUES.maintenance, { connection });
 await maintenance.upsertJobScheduler('hourly', { every: 3_600_000 }, { name: 'cleanup', opts: { removeOnComplete: true, removeOnFail: 20 } });
+// Keeps prices current: charges are based on them when the provider reports no cost.
+await maintenance.upsertJobScheduler('models', { every: 6 * 3_600_000 }, { name: 'sync-models', opts: { removeOnComplete: true, removeOnFail: 20 } });
+
+async function refreshModels() {
+  try {
+    return await syncModels(prisma, await resolveProvider(prisma, aiConfig(env)));
+  } catch (error) {
+    if (error instanceof AiError && error.code === 'AI_NOT_CONFIGURED') return { skipped: error.message };
+    throw error;
+  }
+}
 
 const workers = [
   new Worker<EmailJob>(QUEUES.email, (job) => deliverEmail(env, job.data, job.id!), { connection, concurrency: env.WORKER_CONCURRENCY }),
-  new Worker(QUEUES.maintenance, async () => logger.info(await runMaintenance(prisma), 'maintenance done'), { connection }),
+  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : await runMaintenance(prisma), `${job.name} done`), { connection }),
 ];
 
 const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;

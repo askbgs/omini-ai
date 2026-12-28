@@ -2,8 +2,8 @@
 
 One platform. Every AI. A multi-tenant AI workspace in English, Tamil and Sinhala.
 
-**Status: phase 1 of 10 (foundation).** Accounts, workspaces, roles, the credit ledger and the app shell work.
-The AI modules are not built yet, and the app says so on their pages. See [docs/TASKS.md](docs/TASKS.md).
+**Status: phase 2 of 10.** Accounts, workspaces, credits and AI chat through OpenRouter work.
+The other modules are not built yet, and the app says so on their pages. See [docs/TASKS.md](docs/TASKS.md).
 
 ## Run it locally
 
@@ -19,6 +19,17 @@ pnpm dev
 ```
 
 Open http://localhost:3000. Emails are written to `.outbox/` instead of being sent; open the newest file for the link.
+
+## Turn on AI chat
+
+1. Put a value in `AI_ENCRYPTION_KEY` in `.env` (`openssl rand -base64 32`), and restart `pnpm dev`.
+2. Sign up in the app and confirm your email, then make yourself the platform administrator: `pnpm admin:grant you@example.com`
+3. Create a key at https://openrouter.ai/keys. In the app, open the account menu, choose **AI settings (platform)** and paste it.
+   The key is tested, encrypted and saved, and models and prices load.
+4. Review which models are switched on, the default model, and the margin.
+
+To try the interface without a key, run `node tests/fake-openrouter.mjs` and set `OPENROUTER_BASE_URL=http://localhost:4555/api/v1`.
+Any key of 10 or more characters then works, and replies are only echoes.
 
 ## Documents
 

@@ -8,7 +8,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     // A session that ended elsewhere: go to the login page and come back afterwards.
     const onError = (error: unknown) => {
-      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED' && !location.pathname.startsWith('/login')) {
+      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED' && !/^\/(login|share)/.test(location.pathname)) {
         location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
       }
     };

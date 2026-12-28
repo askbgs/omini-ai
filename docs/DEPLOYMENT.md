@@ -24,6 +24,7 @@ Give a public domain to **omniai-web only**. Never expose the API: it trusts the
 | `APP_URL` | public web address, `https://…` | same | |
 | `EMAIL_TRANSPORT` | `resend` | `resend` | |
 | `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM` | from Resend | same | |
+| `AI_ENCRYPTION_KEY` | `openssl rand -base64 32` | same value | |
 | `PORT` | `4000` | `4001` | `3000` |
 | `API_INTERNAL_URL` | | | `http://omniai-api.railway.internal:4000` |
 
@@ -38,8 +39,15 @@ migrations before merging. Back up the database before any that drops or rewrite
 
 ## After the first deploy
 
+To become the platform administrator, sign up on the live site, then run this on your computer with the database's public address:
+`DATABASE_URL=<DATABASE_PUBLIC_URL from Railway> pnpm admin:grant you@example.com`. Then add the OpenRouter key under
+**AI settings (platform)**. Set a spending limit on that key at OpenRouter as a last line of defence.
+
+Checks:
+
 1. `https://<web>/login` loads, and signing up sends an email.
 2. In the API log, a request shows your own IP address in the audit log (`select ip_address from audit_logs`). If every entry has
    the same address, adjust `TRUST_PROXY_HOPS`.
 3. The worker log shows `maintenance done` within an hour.
-4. Turn on scheduled backups for Postgres.
+4. A chat reply appears word by word, not all at once. If it arrives in one piece, something in front is buffering it.
+5. Turn on scheduled backups for Postgres, and keep `AI_ENCRYPTION_KEY` in a password manager.

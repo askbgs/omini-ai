@@ -17,6 +17,7 @@
     "generate": "prisma generate",
     "build": "prisma generate && tsc -p .",
     "typecheck": "tsc -p . --noEmit",
+    "admin:grant": "node --env-file-if-exists=../../.env dist/grant-admin-cli.js",
     "migrate": "node --env-file-if-exists=../../.env dist/migrate-cli.js",
     "test": "echo 'covered by @omniai/api integration tests'"
   },

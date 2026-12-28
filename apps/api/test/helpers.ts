@@ -21,7 +21,7 @@ export async function startApp() {
   const prisma = app.get<PrismaClient>(PRISMA);
   const emails = new Queue<EmailJob>(QUEUES.email, { connection: redis });
 
-  const api = (method: 'get' | 'post' | 'patch' | 'delete', path: string, opts: { cookie?: string; org?: string; body?: object; origin?: string | null; ip?: string } = {}) => {
+  const api = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, opts: { cookie?: string; org?: string; body?: object; origin?: string | null; ip?: string } = {}) => {
     let r = request(app.getHttpServer())[method](`/api/v1${path}`).set('x-forwarded-for', opts.ip ?? '10.0.0.1');
     if (opts.origin !== null) r = r.set('origin', opts.origin ?? ORIGIN);
     if (opts.cookie) r = r.set('cookie', opts.cookie);

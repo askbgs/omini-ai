@@ -27,10 +27,15 @@ export const Ctx = createParamDecorator((_: unknown, host: ExecutionContext) => 
 
 export const PUBLIC = 'omniai:public';
 export const PERMISSION = 'omniai:permission';
+export const PLATFORM_ADMIN = 'omniai:platform-admin';
 export const RATE_LIMIT = 'omniai:rate-limit';
 
 /** Routes need a signed-in user unless marked public. */
 export const Public = () => SetMetadata(PUBLIC, true);
+/** Public, but `ctx.user` is filled in when the visitor happens to be signed in. */
+export const OptionalUser = () => SetMetadata(PUBLIC, 'optional');
+/** For staff who run the platform. Unrelated to workspace roles. */
+export const PlatformAdmin = () => SetMetadata(PLATFORM_ADMIN, true);
 /** Requires the X-Organization-Id header, membership in that workspace, and this permission. */
 export const RequirePermission = (permission: Permission) => SetMetadata(PERMISSION, permission);
 

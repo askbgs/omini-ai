@@ -3,7 +3,7 @@
 ```
 browser ──> web (Next.js) ──/api/*──> api (NestJS) ──> PostgreSQL
                                         │  └────────> Redis <──── worker (BullMQ) ──> email provider
-                                        └── later: AI gateway ──> AI providers
+                                        └── packages/ai (gateway) ──> OpenRouter
 ```
 
 | Service | Public | Job |
@@ -30,12 +30,43 @@ the tenant helper and the credit ledger.
 | Prisma 7, TypeScript 5.9 | Prisma 8 was released days before this build. TypeScript 7 is untested here with Nest's decorators |
 | Own migration runner | Uses Prisma's format, so `prisma migrate deploy` also works, without downloading an engine at deploy time |
 
+## AI gateway and chat
+
+`packages/ai` is the only code that talks to AI providers. `AiProvider` is the interface; `OpenRouterProvider` implements it.
+A direct OpenAI, Anthropic or Gemini connection is a second class plus a value in `ProviderKind`.
+
+A reply goes through these steps:
+
+1. **Prepare**, in one transaction: lock the chat, check the model, fit the conversation into the model's window, hold credits for the
+   worst case, write both messages. A small balance shortens the longest possible reply; an empty one refuses it.
+2. **Run**: stream to the browser and save every 1.5 seconds. The reply belongs to the server, so closing the tab does not lose it.
+3. **Settle**: charge the cost OpenRouter reported, plus margin, and free the rest of the hold.
+
+| Case | What is charged |
+|---|---|
+| Finished | The reported cost |
+| Stopped | OpenRouter's final figure, looked up by generation id. Some hosts (Google and Groq among them) bill the full reply even after a stop |
+| No figure available | Tokens times the model's listed price; the usage record is marked `cost_exact = false` |
+| Failed | Nothing. The platform absorbs any provider cost, which still shows in the admin figures |
+| Server crashed | Nothing. The hourly cleanup closes the reply and returns the credits |
+
+The gateway never changes model by itself. OpenRouter may choose between hosts of the *same* model. Automatic routers such as
+`openrouter/auto` are left out, because their price and model are not known in advance.
+
+Chats are private to their author, also from workspace owners. Edits and rewrites keep the old version as a branch.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
 writes; Redis rate limits by IP and by account (sign-in refuses to run if they are unavailable); Content-Security-Policy
 with nonces; column-level grants so tenant queries cannot read password hashes; append-only credit ledger; audit log
 written in the same transaction as the action; no tokens or passwords in logs.
+
+For AI: provider keys use AES-256-GCM with a key kept outside the database, and are never sent back to a browser. Files are
+identified by content and parsed in a separate thread with memory and time limits. File text is marked as material, not
+instructions; this lowers the risk of prompt injection but cannot remove it, so tools in phase 3 need their own permission checks.
+Replies cannot run HTML or load remote images. Providers receive a hashed user id, never a name or email. By default only
+providers that do not keep or train on messages are used.
 
 Known gaps, planned for phase 9: two-step login, custom roles, admin panel. Registration reveals whether an address is
 taken (it is rate limited). Queued email jobs hold their link in Redis until sent, so Redis must stay private.

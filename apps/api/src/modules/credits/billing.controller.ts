@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { MILLICREDITS, pageSchema, type CreditTransactionItem, type Page, type PlanItem } from '@omniai/shared';
+import { MILLICREDITS, pageSchema, usageSchema, type CreditTransactionItem, type Page, type PlanItem, type UsageByModel } from '@omniai/shared';
 import type { z } from 'zod';
 import { Ctx, RequirePermission, type OrgContext } from '../../common/context.js';
 import { ZodPipe } from '../../common/http.js';
@@ -50,6 +50,18 @@ export class BillingController {
         module: r.module, createdAt: r.createdAt.toISOString(),
       }));
       return { items, nextCursor: rows.length > page.limit ? items.at(-1)!.id : null };
+    });
+  }
+
+  @Get('usage')
+  @RequirePermission('billing.read')
+  usage(@Ctx() ctx: OrgContext, @Query(new ZodPipe(usageSchema)) { days }: z.output<typeof usageSchema>): Promise<UsageByModel[]> {
+    return this.db.tenant(ctx.org.id, async (tx) => {
+      const rows = await tx.usageRecord.groupBy({
+        by: ['model'], where: { createdAt: { gt: new Date(Date.now() - days * 86_400_000) }, status: { not: 'FAILED' } },
+        _count: true, _sum: { inputTokens: true, outputTokens: true, millicredits: true }, orderBy: { _sum: { millicredits: 'desc' } },
+      });
+      return rows.map((r) => ({ model: r.model, requests: r._count, inputTokens: r._sum.inputTokens ?? 0, outputTokens: r._sum.outputTokens ?? 0, credits: Number(r._sum.millicredits ?? 0) / MILLICREDITS }));
     });
   }
 }

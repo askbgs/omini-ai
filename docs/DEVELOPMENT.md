@@ -14,6 +14,11 @@ Integration tests use a real Postgres and Redis. They **delete and recreate** th
 (default `omniai_test` on localhost:5432; the name must end in `_test`) and clear the Redis database in `TEST_REDIS_URL`
 (default `localhost:6379/15`).
 
+Tests never call OpenRouter: `tests/fake-openrouter.mjs` speaks the same protocol, including errors, stops and missing costs.
+The API tests start it themselves. For the browser tests, run it and start the stack with
+`OPENROUTER_BASE_URL=http://localhost:4555/api/v1`, an `AI_ENCRYPTION_KEY`, and an empty database; `DATABASE_URL` and the `psql` command must
+be available too.
+
 Browser tests need `EMAIL_TRANSPORT=file` and find emails through `EMAIL_OUTBOX_DIR` (default `.outbox`). Install a browser
 once with `npx playwright install chromium`, or set `CHROME_PATH`. Repeated runs can hit the sign-up rate limit; clear it with
 `docker compose exec redis redis-cli flushdb`.

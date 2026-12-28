@@ -23,6 +23,9 @@ const envSchema = z
     EMAIL_FROM: z.string().optional(),
     EMAIL_OUTBOX_DIR: z.string().default('.outbox'),
     API_DOCS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+    AI_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64 (openssl rand -base64 32)').optional(),
+    OPENROUTER_API_KEY: z.string().optional(),
+    OPENROUTER_BASE_URL: z.url().optional(),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   })
   .superRefine((env, ctx) => {
@@ -38,6 +41,10 @@ const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+export const aiConfig = (env: Env) => ({
+  encryptionKey: env.AI_ENCRYPTION_KEY, openRouterKey: env.OPENROUTER_API_KEY, openRouterBaseUrl: env.OPENROUTER_BASE_URL, appUrl: env.APP_URL,
+});
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // An empty value in a .env file means "not set".

@@ -14,18 +14,21 @@
 - [ ] First Railway deploy
 - [ ] Native review of the Tamil and Sinhala text
 
-## Phase 2: AI infrastructure (next)
+## Phase 2: AI infrastructure ✅ (28 December 2026)
 
-- [ ] Encrypted provider keys (AES-256-GCM), model registry with prices and capabilities
-- [ ] Gateway: OpenAI-compatible adapter first (covers OpenAI and OpenRouter), then Anthropic and Gemini
-- [ ] Load available models from the provider
-- [ ] Streaming, stop, token metering, settling credits from real usage
-- [ ] Chat: conversations, folders, search, regenerate, edit, export, sharing
-- [ ] Text file, PDF, Word and Excel input; images where the model supports them
+- [x] Gateway with an OpenRouter connection, encrypted keys, retries, clear errors
+- [x] Model registry loaded from OpenRouter, refreshed every 6 hours, with prices and abilities
+- [x] AI settings page for platform administrators: key, models, default, margin, privacy, last 24 hours
+- [x] Streaming, stop, and charging the real cost
+- [x] Chat: history, folders, search, rename, delete, instructions, edit, rewrite, versions, export, sharing
+- [x] PDF, Word, Excel, CSV and text files; images for models that read them
+- [x] Usage by model on the billing page
+- [ ] First run with a real OpenRouter key (everything so far used a stand-in server)
+- [ ] Direct connections to OpenAI, Anthropic and Gemini (optional: OpenRouter already offers their models)
 
 ## Later
 
-- [ ] Phase 3: knowledge base (pgvector), agents, tools, approvals
+- [ ] Phase 3 (next): knowledge base (pgvector), agents, tools, approvals
 - [ ] Phase 4: image and video studios, media library, R2 storage
 - [ ] Phase 5: WhatsApp Cloud API, limited to business-purpose agents
 - [ ] Phase 6: workflow editor and engine, integrations. **Decide the n8n licence question first**

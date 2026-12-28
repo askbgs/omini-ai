@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; org?: string };
+type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; org?: string };
 
 /** Every browser call goes through here. Failures always arrive as an ApiError with a translatable code. */
 export async function api<T = void>(path: string, { method = 'GET', body, org }: Options = {}): Promise<T> {

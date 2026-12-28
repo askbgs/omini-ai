@@ -1,5 +1,5 @@
 'use client';
-import type { DashboardResponse } from '@omniai/shared';
+import type { ConversationItem, DashboardResponse, Page } from '@omniai/shared';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, Circle, CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -35,15 +35,31 @@ function Setup({ data }: { data: DashboardResponse }) {
   const named = org.name !== me.user.name;
   const invited = data.members.count > 1 || data.openInvitations > 0;
   const done = verified && (!can('org.update') || named) && (!can('members.invite') || invited);
+  if (done) return null;
   return (
-    <Card title={t('setup')}>
-      {done ? <p className="flex items-center gap-3 text-sm text-muted"><CircleCheck className="size-5 text-good" />{t('setupDone')}</p> : (
+    <Card title={t('setup')} className="md:col-span-2">
         <ul className="-my-2.5 divide-y">
           <Step done={verified} action={<Button size="sm" variant="secondary" busy={resend.isPending} onClick={() => resend.mutate()}>{t('resend')}</Button>}>{t('stepVerify')}</Step>
           {can('org.update') && <Step done={named} action={<GoTo href="/settings/workspace" label={t('stepName')} />}>{t('stepName')}</Step>}
           {can('members.invite') && <Step done={invited} action={<GoTo href="/settings/members" label={t('stepInvite')} />}>{t('stepInvite')}</Step>}
         </ul>
-      )}
+    </Card>
+  );
+}
+
+function RecentChats() {
+  const t = useTranslations('chat');
+  const format = useFormat();
+  const { data } = useOrgQuery<Page<ConversationItem>>('/chat/conversations?limit=5');
+  return (
+    <Card title={t('recent')} className="md:col-span-2" action={<Button asChild size="sm" variant="secondary"><Link href="/chat">{t('new')}</Link></Button>}>
+      {!data && <Skeleton className="h-20" />}
+      {data?.items.length === 0 && <p className="text-sm text-muted">{t('noneYet')}</p>}
+      <ul className="-my-1 text-sm">
+        {data?.items.map((c) => (
+          <li key={c.id}><Link href={`/chat/${c.id}` as never} className="-mx-3 flex min-h-10 items-center justify-between gap-4 rounded-lg px-3 hover:bg-raised"><span className="truncate">{c.title}</span><span className="shrink-0 text-xs text-muted">{format.ago(c.lastMessageAt)}</span></Link></li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -55,7 +71,7 @@ const GoTo = ({ href, label }: { href: string; label: string }) => (
 export default function Dashboard() {
   const t = useTranslations();
   const format = useFormat();
-  const { me } = useWorkspace();
+  const { me, can } = useWorkspace();
   const { data, error, refetch } = useOrgQuery<DashboardResponse>('/dashboard');
   const title = <PageTitle>{t('dashboard.greeting', { name: me.user.name })}</PageTitle>;
   if (error) return <>{title}<ErrorNote error={error} onRetry={() => void refetch()} /></>;
@@ -86,7 +102,8 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-muted">{t('dashboard.seats', { count: members.count, limit: members.limit })}</p>
           {data.openInvitations > 0 && <p className="text-sm text-muted">{t('dashboard.invitations', { count: data.openInvitations })}</p>}
         </Card>
-        <div className="md:col-span-2"><Setup data={data} /></div>
+        {can('chat.use') && <RecentChats />}
+        <Setup data={data} />
         {activity && (
           <Card title={t('dashboard.activity')} className="md:col-span-2">
             <ul className="space-y-3 text-sm">

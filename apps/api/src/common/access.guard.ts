@@ -4,7 +4,7 @@ import { sha256, type Env } from '@omniai/shared/server';
 import type { Permission, RoleKey } from '@omniai/shared';
 import type { Request } from 'express';
 import { SessionService, SESSION_COOKIE } from '../modules/auth/session.service.js';
-import { PERMISSION, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
+import { PERMISSION, PLATFORM_ADMIN, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
 import { AppError } from './errors.js';
 import { Database, ENV } from './infra.module.js';
 import { RateLimiter } from './rate-limiter.js';
@@ -42,7 +42,12 @@ export class AccessGuard implements CanActivate {
       if (typeof email === 'string') await this.limiter.hit(`${route}:email:${sha256(email.trim().toLowerCase())}`, rule, true);
     }
 
-    if (read<boolean>(PUBLIC)) return true;
+    const open = read<true | 'optional'>(PUBLIC);
+    if (open === 'optional' && typeof cookie === 'string') {
+      const visitor = await this.sessions.resolve(cookie);
+      if (visitor && !visitor.user.suspendedAt) req.ctx.user = visitor.user;
+    }
+    if (open) return true;
 
     const session = typeof cookie === 'string' ? await this.sessions.resolve(cookie) : null;
     if (!session) throw new AppError(401, 'UNAUTHENTICATED');
@@ -51,6 +56,8 @@ export class AccessGuard implements CanActivate {
     req.ctx.sessionId = session.id;
     req.ctx.shouldRefresh = session.shouldRefresh;
     await this.limiter.hit(`user:${session.user.id}`, { limit: 600, windowSec: 60 }, false);
+
+    if (read<boolean>(PLATFORM_ADMIN) && session.user.platformRole !== 'ADMIN') throw new AppError(403, 'FORBIDDEN');
 
     const permission = read<Permission>(PERMISSION);
     if (permission) {

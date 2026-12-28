@@ -7,7 +7,9 @@ PostgreSQL 16 or newer. `packages/database/prisma/schema.prisma` describes the t
 | Identity | users, sessions, verification_tokens |
 | Workspaces | organizations, organization_members, roles, permissions, role_permissions, invitations |
 | Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions |
-| System | notifications, audit_logs |
+| AI | model_providers, provider_credentials, ai_models, usage_records |
+| Chat | conversations, conversation_folders, conversation_messages, conversation_attachments, conversation_shares |
+| System | notifications, audit_logs, system_settings |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.
 
@@ -17,6 +19,12 @@ Other tables from the product brief arrive with the phase that uses them, so non
 cannot bypass row-level security, and it has no access to sessions, tokens or password hashes. Both settings end with the
 transaction, so pooled connections stay clean. The first migration creates the role, so the database user needs `CREATEROLE`
 (Railway's default user has it).
+
+Row-level security separates workspaces. Privacy between colleagues (chats) is enforced by the API, which always filters by the
+author; a test checks every chat route. Connections run in UTC whatever the server's own time zone is.
+
+Documents attached to a chat are stored as extracted text only. Images are stored in the database, up to 8 MB each, until object
+storage arrives in phase 4.
 
 ## Credit rules
 

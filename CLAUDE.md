@@ -8,7 +8,8 @@ Read docs/TASKS.md for the current phase, and docs/ARCHITECTURE.md before struct
 - Never edit an applied migration. Add a new folder in `packages/database/prisma/migrations` and update `schema.prisma` to match.
 - Input is validated with Zod schemas in `packages/shared`, used by both the API and the forms.
 - Interface text goes in all three files in `apps/web/messages`. A test compares them.
-- AI keys and provider calls stay in the API or worker, never in `apps/web`.
+- AI calls go through `packages/ai` from the API or worker, never from `apps/web`. Copy the prepare, run, settle steps in `generation.service.ts`.
+- Chat queries filter by `userId` as well as workspace. Platform staff routes use `@PlatformAdmin()`.
 - An unbuilt or unconfigured feature must say so. No placeholder data, no buttons that do nothing.
 
 Before finishing: `pnpm build && pnpm typecheck && pnpm test && pnpm test:e2e`, and update docs/TASKS.md.

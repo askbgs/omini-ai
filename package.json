@@ -6,7 +6,8 @@
   "packageManager": "pnpm@10.28.0",
   "engines": { "node": ">=22.12" },
   "scripts": {
-    "build:packages": "pnpm --filter @omniai/shared --filter @omniai/database build",
+    "build:packages": "pnpm --filter @omniai/shared --filter @omniai/database --filter @omniai/ai build",
+    "admin:grant": "pnpm --filter @omniai/database admin:grant",
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "pnpm -r --workspace-concurrency=1 typecheck",
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./apps/*\" dev",

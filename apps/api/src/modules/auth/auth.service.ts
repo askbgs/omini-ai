@@ -69,9 +69,9 @@ export class AuthService {
       orderBy: { createdAt: 'asc' },
       include: { organization: true, role: { include: { permissions: true } } },
     });
-    const { id, email, name, locale, platformRole, emailVerifiedAt } = ctx.user;
+    const { id, email, name, locale, platformRole, emailVerifiedAt, chatInstructions } = ctx.user;
     return {
-      user: { id, email, name, locale, platformRole, emailVerified: emailVerifiedAt !== null },
+      user: { id, email, name, locale, platformRole, emailVerified: emailVerifiedAt !== null, chatInstructions },
       session: { id: ctx.sessionId, shouldRefresh: ctx.shouldRefresh ?? false },
       organizations: memberships.map((m) => ({
         id: m.organization.id, name: m.organization.name, role: m.role.key as RoleKey,

@@ -1,5 +1,5 @@
 'use client';
-import type { CreditBalance, CreditTransactionItem, Page, PlanItem } from '@omniai/shared';
+import type { CreditBalance, CreditTransactionItem, Page, PlanItem, UsageByModel } from '@omniai/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Button, Card, ErrorNote, PageTitle, Skeleton } from '@/components/ui';
@@ -67,6 +67,31 @@ function History() {
   );
 }
 
+function Usage() {
+  const t = useTranslations('billing');
+  const format = useFormat();
+  const { data, error, refetch } = useOrgQuery<UsageByModel[]>('/billing/usage?days=30');
+  return (
+    <Card title={t('usage')}>
+      {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
+      {!data && !error && <Skeleton className="h-16" />}
+      {data?.length === 0 && <p className="text-sm text-muted">{t('noUsage')}</p>}
+      {!!data?.length && (
+        <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+          <table className="w-full min-w-[30rem] text-sm">
+            <thead className="text-left text-muted"><tr className="border-b [&>th]:pb-2 [&>th]:font-medium"><th>{t('model')}</th><th className="text-right">{t('replies')}</th><th className="text-right">{t('tokens')}</th><th className="text-right">{t('amount')}</th></tr></thead>
+            <tbody className="divide-y">
+              {data.map((r) => (
+                <tr key={r.model} className="tabular-nums [&>td]:py-3 [&>td+td]:text-right"><td>{r.model}</td><td>{format.number(r.requests)}</td><td className="text-muted">{format.number(r.inputTokens)} / {format.number(r.outputTokens)}</td><td className="font-medium">{format.number(r.credits)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Plans() {
   const t = useTranslations();
   const format = useFormat();
@@ -99,7 +124,7 @@ export default function BillingPage() {
   return (
     <>
       <PageTitle>{t('nav.billing')}</PageTitle>
-      {can('billing.read') ? <div className="space-y-4"><Balance /><History /><Plans /></div> : <p className="text-muted">{t('billing.noAccess')}</p>}
+      {can('billing.read') ? <div className="space-y-4"><Balance /><Usage /><History /><Plans /></div> : <p className="text-muted">{t('billing.noAccess')}</p>}
     </>
   );
 }

@@ -5,7 +5,8 @@ import type { RequestContext } from '../../common/context.js';
 export type AuditAction =
   | 'user.registered' | 'user.logged_in' | 'user.login_failed' | 'user.email_verified' | 'user.password_reset' | 'user.password_changed' | 'user.session_revoked'
   | 'org.created' | 'org.updated' | 'member.invited' | 'member.invite_revoked' | 'member.joined' | 'member.role_changed' | 'member.removed' | 'member.left'
-  | 'credits.granted';
+  | 'credits.granted' | 'admin.ai_key_saved' | 'admin.ai_key_removed' | 'admin.ai_settings_changed' | 'admin.ai_model_changed'
+  | 'chat.shared' | 'chat.unshared';
 
 @Injectable()
 export class AuditService {

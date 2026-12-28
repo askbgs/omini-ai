@@ -1,4 +1,5 @@
 // OmniAI schema. Phase 1: identity, tenancy, credit ledger, notifications, audit.
+// Phase 2: AI providers, model registry, usage, chat.
 // Later phases add their own models in their own migrations (see docs/DATABASE.md).
 
 generator client {
@@ -51,6 +52,32 @@ enum ReservationStatus {
   RELEASED
 }
 
+enum ProviderKind {
+  OPENROUTER
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum MessageStatus {
+  STREAMING
+  COMPLETE
+  STOPPED
+  FAILED
+}
+
+enum AttachmentKind {
+  DOCUMENT
+  IMAGE
+}
+
+enum ShareAccess {
+  WORKSPACE
+  LINK
+}
+
 model User {
   id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                  String       @unique
@@ -60,15 +87,19 @@ model User {
   locale                 Locale       @default(en)
   platformRole           PlatformRole @default(USER) @map("platform_role")
   suspendedAt            DateTime?    @map("suspended_at") @db.Timestamptz(3)
+  /// Default system instructions copied into each new chat.
+  chatInstructions       String?      @map("chat_instructions")
   signupCreditsGrantedAt DateTime?    @map("signup_credits_granted_at") @db.Timestamptz(3)
   createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions           Session[]
-  tokens             VerificationToken[]
-  memberships        OrganizationMember[]
-  invitationsSent    Invitation[]
-  notifications      Notification[]
+  sessions            Session[]
+  tokens              VerificationToken[]
+  memberships         OrganizationMember[]
+  invitationsSent     Invitation[]
+  notifications       Notification[]
+  conversations       Conversation[]
+  conversationFolders ConversationFolder[]
 
   @@map("users")
 }
@@ -116,10 +147,13 @@ model Organization {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  members      OrganizationMember[]
-  invitations  Invitation[]
-  subscription Subscription?
-  wallet       CreditWallet?
+  members       OrganizationMember[]
+  invitations   Invitation[]
+  subscription  Subscription?
+  wallet        CreditWallet?
+  folders       ConversationFolder[]
+  conversations Conversation[]
+  attachments   ConversationAttachment[]
 
   @@map("organizations")
 }
@@ -196,16 +230,16 @@ model Invitation {
 
 /// Prices are integers in minor units (cents). Null price = not priced yet, so it cannot be sold.
 model Plan {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  key                   String   @unique
-  sortOrder             Int      @map("sort_order")
-  priceLkrCents         Int?     @map("price_lkr_cents")
-  priceUsdCents         Int?     @map("price_usd_cents")
-  monthlyMillicredits   BigInt   @map("monthly_millicredits")
-  maxMembers            Int      @map("max_members")
-  isActive              Boolean  @default(true) @map("is_active")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key                 String   @unique
+  sortOrder           Int      @map("sort_order")
+  priceLkrCents       Int?     @map("price_lkr_cents")
+  priceUsdCents       Int?     @map("price_usd_cents")
+  monthlyMillicredits BigInt   @map("monthly_millicredits")
+  maxMembers          Int      @map("max_members")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   subscriptions Subscription[]
 
@@ -316,4 +350,196 @@ model AuditLog {
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([actorId, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// Platform-wide settings, one JSON value per key. Shapes are Zod schemas in packages/ai.
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("system_settings")
+}
+
+model ModelProvider {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind         ProviderKind @unique
+  name         String
+  lastSyncedAt DateTime?    @map("last_synced_at") @db.Timestamptz(3)
+  lastError    String?      @map("last_error")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  credential ProviderCredential?
+  models     AiModel[]
+
+  @@map("model_providers")
+}
+
+/// `ciphertext` is AES-256-GCM output. The key lives in AI_ENCRYPTION_KEY, never in the database.
+model ProviderCredential {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId String   @unique @map("provider_id") @db.Uuid
+  ciphertext String
+  hint       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider ModelProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@map("provider_credentials")
+}
+
+/// Prices are US dollars per million tokens, as the provider charges them. Margin is applied when charging.
+model AiModel {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  providerId          String    @map("provider_id") @db.Uuid
+  externalId          String    @map("external_id")
+  name                String
+  contextWindow       Int       @map("context_window")
+  maxOutputTokens     Int?      @map("max_output_tokens")
+  inputUsdPerMillion  Decimal   @map("input_usd_per_million") @db.Decimal(14, 6)
+  outputUsdPerMillion Decimal   @map("output_usd_per_million") @db.Decimal(14, 6)
+  vision              Boolean   @default(false)
+  tools               Boolean   @default(false)
+  structuredOutput    Boolean   @default(false) @map("structured_output")
+  reasoning           Boolean   @default(false)
+  isEnabled           Boolean   @default(false) @map("is_enabled")
+  isDefault           Boolean   @default(false) @map("is_default")
+  /// Set when the provider stops offering the model. Kept, because old messages refer to it.
+  removedAt           DateTime? @map("removed_at") @db.Timestamptz(3)
+  releasedAt          DateTime? @map("released_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider      ModelProvider  @relation(fields: [providerId], references: [id])
+  conversations Conversation[]
+
+  @@unique([providerId, externalId])
+  @@map("ai_models")
+}
+
+/// One row per AI request, successful or not: the source for usage reports, provider health and margin checks.
+model UsageRecord {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  module         String
+  provider       String
+  model          String
+  status         MessageStatus
+  errorCode      String?       @map("error_code")
+  inputTokens    Int           @default(0) @map("input_tokens")
+  outputTokens   Int           @default(0) @map("output_tokens")
+  costUsd        Decimal       @default(0) @map("cost_usd") @db.Decimal(18, 9)
+  /// False when the provider gave no figure and the cost was worked out from tokens.
+  costExact      Boolean       @default(true) @map("cost_exact")
+  millicredits   BigInt        @default(0)
+  firstTokenMs   Int?          @map("first_token_ms")
+  durationMs     Int           @map("duration_ms")
+  requestId      String        @map("request_id")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("usage_records")
+}
+
+model ConversationFolder {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@index([organizationId, userId])
+  @@map("conversation_folders")
+}
+
+/// Private to the person who created it, even inside a workspace.
+model Conversation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  folderId       String?  @map("folder_id") @db.Uuid
+  modelId        String?  @map("model_id") @db.Uuid
+  title          String
+  instructions   String?
+  /// Last message of the branch on screen. Editing and regenerating create sibling branches.
+  activeLeafId   String?  @map("active_leaf_id") @db.Uuid
+  lastMessageAt  DateTime @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder       ConversationFolder?   @relation(fields: [folderId], references: [id])
+  model        AiModel?              @relation(fields: [modelId], references: [id])
+  messages     ConversationMessage[]
+  share        ConversationShare?
+
+  @@index([organizationId, userId, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationMessage {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  parentId       String?       @map("parent_id") @db.Uuid
+  role           MessageRole
+  content        String
+  status         MessageStatus @default(COMPLETE)
+  errorCode      String?       @map("error_code")
+  modelName      String?       @map("model_name")
+  millicredits   BigInt?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  conversation Conversation             @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  ConversationAttachment[]
+
+  @@index([conversationId, createdAt])
+  @@map("conversation_messages")
+}
+
+/// Documents keep only their extracted text. Images keep their bytes until object storage arrives in phase 4.
+model ConversationAttachment {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  messageId      String?        @map("message_id") @db.Uuid
+  kind           AttachmentKind
+  name           String
+  mimeType       String         @map("mime_type")
+  size           Int
+  text           String?
+  truncated      Boolean        @default(false)
+  data           Bytes?
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  message      ConversationMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("conversation_attachments")
+}
+
+/// Shows the branch that ended at `leafId` when it was shared. Later messages stay private.
+model ConversationShare {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  conversationId String      @unique @map("conversation_id") @db.Uuid
+  leafId         String      @map("leaf_id") @db.Uuid
+  access         ShareAccess
+  tokenHash      String      @unique @map("token_hash")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("conversation_shares")
 }

@@ -1,5 +1,6 @@
 import { applyDecorators, Catch, HttpException, Inject, type ArgumentsHost, type ExceptionFilter, type PipeTransform } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
+import { AiError } from '@omniai/ai';
 import { InsufficientCreditsError } from '@omniai/database';
 import type { ErrorCode } from '@omniai/shared';
 import type { NextFunction, Request, Response } from 'express';
@@ -40,14 +41,17 @@ export function contextMiddleware(logger: Logger) {
   };
 }
 
-const BY_STATUS: Record<number, ErrorCode> = { 400: 'VALIDATION_FAILED', 401: 'UNAUTHENTICATED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
+const BY_STATUS: Record<number, ErrorCode> = { 400: 'VALIDATION_FAILED', 401: 'UNAUTHENTICATED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 413: 'FILE_TOO_LARGE', 429: 'RATE_LIMITED' };
 
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   constructor(@Inject(LOGGER) private readonly logger: Logger) {}
 
   catch(thrown: unknown, host: ArgumentsHost) {
-    const error = thrown instanceof InsufficientCreditsError ? new AppError(402, 'INSUFFICIENT_CREDITS') : thrown;
+    const error =
+      thrown instanceof InsufficientCreditsError ? new AppError(402, 'INSUFFICIENT_CREDITS')
+      : thrown instanceof AiError ? new AppError(503, thrown.code)
+      : thrown;
     const http = host.switchToHttp();
     const res = http.getResponse<Response>();
     const requestId = http.getRequest<Request>().ctx?.requestId;
