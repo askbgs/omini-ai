@@ -25,6 +25,8 @@ function verify(req, url, payloadHash) {
   return expected.length === signature.length && timingSafeEqual(Buffer.from(expected), Buffer.from(signature)) ? null : 'SignatureDoesNotMatch';
 }
 
+const uploads = new Map();
+
 /** Answers /s3/<bucket>/<key>. `files` maps keys to { body, type }. */
 export async function handleStorage(req, res, url, files) {
   const chunks = [];
@@ -34,6 +36,18 @@ export async function handleStorage(req, res, url, files) {
   const refuse = (status, code) => res.writeHead(status, { 'content-type': 'application/xml' }).end(`<Error><Code>${code}</Code></Error>`);
   if (problem) return refuse(403, problem);
   const key = decodeURIComponent(url.pathname.slice(`/s3/${S3.bucket}/`.length));
+  // Uploads in parts: begin, parts, then all together or not at all.
+  const upload = url.searchParams.get('uploadId');
+  if (req.method === 'POST' && url.searchParams.has('uploads')) { const id = `up-${uploads.size + 1}`; uploads.set(id, []); return res.writeHead(200).end(`<InitiateMultipartUploadResult><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`); }
+  if (upload && !uploads.has(upload)) return refuse(404, 'NoSuchUpload');
+  if (upload && req.method === 'PUT') { uploads.get(upload)[Number(url.searchParams.get('partNumber')) - 1] = body; return res.writeHead(200, { etag: `"${createHash('md5').update(body).digest('hex')}"` }).end(); }
+  if (upload && req.method === 'DELETE') { uploads.delete(upload); return res.writeHead(204).end(); }
+  if (upload && req.method === 'POST') {
+    const parts = uploads.get(upload), named = [...body.toString().matchAll(/<ETag>"?(\w+)"?<\/ETag>/g)].map((m) => m[1]);
+    if (named.length !== parts.length || parts.some((x, i) => createHash('md5').update(x).digest('hex') !== named[i])) return refuse(400, 'InvalidPart');
+    files.set(key, { body: Buffer.concat(parts), type: 'application/octet-stream' }); uploads.delete(upload);
+    return res.writeHead(200).end('<CompleteMultipartUploadResult/>');
+  }
   if (req.method === 'PUT') { files.set(key, { body, type: req.headers['content-type'] }); return res.writeHead(200).end(); }
   if (req.method === 'DELETE') { files.delete(key); return res.writeHead(204).end(); }
   const file = files.get(key);

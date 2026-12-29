@@ -1,14 +1,14 @@
 import { Global, Module, type OnApplicationShutdown, Inject, Injectable } from '@nestjs/common';
-import { createPrisma, withTenant, type PrismaClient, type Tx } from '@omniai/database';
+import { createPrisma, ErrorLog, withTenant, type PrismaClient, type Tx } from '@omniai/database';
 import { loadEnv, type Env } from '@omniai/shared/server';
 import { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { createLogger } from './logger.js';
+import { Metrics } from './metrics.js';
+import { ENV, ERRORS, LOGGER, PRISMA, REDIS } from './tokens.js';
 
-export const ENV = Symbol('ENV');
-export const PRISMA = Symbol('PRISMA');
-export const REDIS = Symbol('REDIS');
-export const LOGGER = Symbol('LOGGER');
+
+export { ENV, ERRORS, LOGGER, PRISMA, REDIS };
 
 @Injectable()
 export class Database {
@@ -27,9 +27,11 @@ export class Database {
 @Module({
   providers: [
     Database,
+    Metrics,
     { provide: ENV, useFactory: () => loadEnv() },
-    { provide: LOGGER, inject: [ENV], useFactory: (env: Env) => createLogger(env.LOG_LEVEL) },
-    { provide: PRISMA, inject: [ENV], useFactory: (env: Env) => createPrisma(env.DATABASE_URL) },
+    { provide: ERRORS, useFactory: () => new ErrorLog('api') },
+    { provide: LOGGER, inject: [ENV, ERRORS], useFactory: (env: Env, errors: ErrorLog) => createLogger(env.LOG_LEVEL, errors) },
+    { provide: PRISMA, inject: [ENV, ERRORS], useFactory: (env: Env, errors: ErrorLog) => { const prisma = createPrisma(env.DATABASE_URL); errors.start(prisma); return prisma; } },
     {
       provide: REDIS,
       inject: [ENV, LOGGER],
@@ -41,11 +43,12 @@ export class Database {
       },
     },
   ],
-  exports: [Database, ENV, LOGGER, PRISMA, REDIS],
+  exports: [Database, ENV, ERRORS, Metrics, LOGGER, PRISMA, REDIS],
 })
 export class InfraModule implements OnApplicationShutdown {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient, @Inject(REDIS) private readonly redis: Redis) {}
+  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient, @Inject(REDIS) private readonly redis: Redis, @Inject(ERRORS) private readonly errors: ErrorLog, private readonly metrics: Metrics) {}
   async onApplicationShutdown() {
+    await Promise.allSettled([this.errors.stop(), this.metrics.close()]);
     await Promise.allSettled([this.prisma.$disconnect(), this.redis.quit()]);
   }
 }

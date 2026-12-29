@@ -91,7 +91,7 @@ export interface AdminWorkspaceDetail {
 }
 export interface AdminOverview {
   users: { total: number; new30: number; active7: number; suspended: number }; workspaces: { total: number; paying: number; suspended: number };
-  signups: { date: string; users: number }[]; todo: { tickets: number; transfers: number; payments: number; failed24: number; quietQueues: number };
+  signups: { date: string; users: number }[]; todo: { tickets: number; transfers: number; payments: number; errors: number; incidents: number; failed24: number; quietQueues: number };
   setup: { ai: boolean; email: boolean; payments: boolean; prices: boolean; storage: boolean; twoStep: boolean };
 }
 export interface AdminUsage {

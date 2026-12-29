@@ -119,6 +119,10 @@ Create Postgres, Redis and three services from the repository in the dashboard, 
 
 Leave the root directory empty, and copy the other variables from `.railway/railway.ts`.
 
+## Backups, alerts and restoring
+
+See [OPERATIONS](OPERATIONS.md). Backups need file storage and `AI_ENCRYPTION_KEY`, nothing else.
+
 ## Each release
 
 The API runs migrations before it starts (`preDeployCommand`); if one fails, the old version keeps running. Read new

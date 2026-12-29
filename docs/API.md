@@ -303,3 +303,8 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | admin | `POST` | `/api/v1/admin/workspaces/{id}/unsuspend` |
 | admin | `GET` | `/api/v1/admin/platform` |
 | admin | `PUT` | `/api/v1/admin/platform` |
+| platform | `GET` | `/api/v1/status` |
+| platform | `POST` | `/api/v1/client-errors` |
+| admin | `GET` | `/api/v1/admin/health` |
+| admin | `GET` | `/api/v1/admin/errors` |
+| admin | `POST` | `/api/v1/admin/errors/{id}/solve` |

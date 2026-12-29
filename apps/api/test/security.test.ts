@@ -36,6 +36,12 @@ beforeAll(async () => {
 beforeEach(async () => { user = await t.signUp('Snila'); });
 afterAll(async () => { await t.prisma.systemSetting.deleteMany({ where: { key: 'platform' } }); await t.stop(); });
 
+it('a deleted workspace lets nobody in, not even its owner', async () => {
+  await t.api('get', '/billing/credits', as(user)).expect(200);
+  await t.prisma.organization.update({ where: { id: user.org }, data: { deletedAt: new Date() } });
+  expect(await code(t.api('get', '/billing/credits', as(user)), 403)).toBe('FORBIDDEN');
+});
+
 describe('two-step login', () => {
   it('makes the codes that the standard describes', () => {
     // RFC 6238, appendix B, shortened to six digits.

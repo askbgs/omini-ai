@@ -35,17 +35,18 @@ export class PlatformService implements OnApplicationShutdown {
 
   async overview(): Promise<AdminOverview> {
     const db = this.db.system, ago = (d: number) => new Date(Date.now() - d * DAY);
-    const [total, new30, active, suspended, workspaces, stopped, paying, signups, tickets, transfers, payments, failures, jobs, credential, twoStepStaff, staff, priced, ways] = await Promise.all([
+    const [total, new30, active, suspended, workspaces, stopped, paying, signups, tickets, transfers, payments, failures, jobs, credential, twoStepStaff, staff, priced, ways, errors, incidents] = await Promise.all([
       db.user.count(), db.user.count({ where: { createdAt: { gt: ago(30) } } }), db.session.findMany({ where: { lastSeenAt: { gt: ago(7) } }, distinct: ['userId'], select: { userId: true } }), db.user.count({ where: { suspendedAt: { not: null } } }),
       db.organization.count({ where: { deletedAt: null } }), db.organization.count({ where: { deletedAt: null, suspendedAt: { not: null } } }), db.subscription.count({ where: { gateway: { in: ['PAYHERE', 'STRIPE', 'MANUAL'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } } }),
       db.$queryRaw<{ date: string; n: bigint }[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, count(u.id) AS n FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - 29, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d LEFT JOIN users u ON (u.created_at AT TIME ZONE 'Asia/Colombo')::date = d::date GROUP BY d ORDER BY d`,
       db.supportTicket.count({ where: { status: 'OPEN' } }), db.invoice.count({ where: { gateway: 'MANUAL', status: 'OPEN', claimedAt: { not: null } } }), db.payment.count({ where: { status: { in: ['REVIEW', 'CHARGEBACK'] } } }),
       this.failures(ago(1), 1000), this.queueHealth(), db.providerCredential.count(), db.user.count({ where: { platformRole: { not: 'USER' }, totpEnabledAt: { not: null } } }), db.user.count({ where: { platformRole: { not: 'USER' } } }),
       db.plan.count({ where: { key: { not: 'FREE' }, isActive: true, OR: [{ priceLkrCents: { gt: 0 } }, { priceUsdCents: { gt: 0 } }] } }), db.systemSetting.findMany({ where: { key: { in: ['billing:payhere', 'billing:stripe', 'billing:bank'] } } }),
+      db.errorGroup.count({ where: { resolvedAt: null, service: { not: 'browser' } } }), db.incident.count({ where: { closedAt: null } }),
     ]);
     return {
       users: { total, new30, active7: active.length, suspended }, workspaces: { total: workspaces, paying, suspended: stopped }, signups: signups.map((s) => ({ date: s.date, users: num(s.n) })),
-      todo: { tickets, transfers, payments, failed24: failures.length, quietQueues: jobs.filter((q) => !q.ok).length },
+      todo: { tickets, transfers, payments, errors, incidents, failed24: failures.length, quietQueues: jobs.filter((q) => !q.ok).length },
       setup: { ai: credential > 0 || !!this.env.OPENROUTER_API_KEY, email: await this.mail.enabled(), prices: priced > 0, payments: ways.some((w) => w.key !== 'billing:bank' || (w.value as { enabled?: boolean }).enabled), storage: !!this.env.S3_BUCKET, twoStep: twoStepStaff === staff },
     };
   }
@@ -142,7 +143,7 @@ export class PlatformService implements OnApplicationShutdown {
     const db = this.db.system, from = new Date(Date.now() - days * DAY), cost = Prisma.sql`COALESCE(sum(cost_usd), 0)::float8 AS usd, COALESCE(sum(millicredits), 0)::bigint AS m`;
     type Sum = { usd: number; m: bigint };
     const [daily, [all], modules, models, workspaces, { creditsPerUsd }] = await Promise.all([
-      db.$queryRaw<(Sum & { date: string })[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, ${cost} FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d LEFT JOIN usage_records u ON (u.created_at AT TIME ZONE 'Asia/Colombo')::date = d::date GROUP BY d ORDER BY d`,
+      db.$queryRaw<(Sum & { date: string })[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, coalesce(u.usd, 0) AS usd, coalesce(u.m, 0) AS m FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d LEFT JOIN (SELECT (created_at AT TIME ZONE 'Asia/Colombo')::date AS day, ${cost} FROM usage_records WHERE created_at >= ((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int)::timestamp AT TIME ZONE 'Asia/Colombo' GROUP BY 1) u ON u.day = d::date ORDER BY d`,
       db.$queryRaw<[Sum & { n: bigint; failed: bigint }]>`SELECT count(*) AS n, count(*) FILTER (WHERE status = 'FAILED') AS failed, ${cost} FROM usage_records WHERE created_at > ${from}`,
       db.$queryRaw<(Sum & { module: string })[]>`SELECT module, ${cost} FROM usage_records WHERE created_at > ${from} GROUP BY module ORDER BY usd DESC`,
       db.$queryRaw<(Sum & { model: string; n: bigint; failed: bigint })[]>`SELECT model, count(*) AS n, count(*) FILTER (WHERE status = 'FAILED') AS failed, ${cost} FROM usage_records WHERE created_at > ${from} GROUP BY model ORDER BY usd DESC, n DESC LIMIT 20`,
@@ -167,7 +168,19 @@ export class PlatformService implements OnApplicationShutdown {
     const names = await this.names(connections.map((c) => c.organizationId));
     return { database, redis, queues, failures, connections: connections.map((c) => ({ workspace: names.get(c.organizationId) ?? '', name: c.name, status: c.status, error: c.lastError })) };
   }
-  private async queueHealth(): Promise<AdminJobs['queues']> {
+  /** Any process that works through emails is the worker. */
+  async workerAlive() { return (await this.queues.find((q) => q.name === QUEUES.email)!.getWorkersCount()) > 0; }
+  async connections() {
+    const [row] = await this.db.system.$queryRaw<{ n: bigint; max: number }[]>`SELECT count(*) AS n, current_setting('max_connections')::int AS max FROM pg_stat_activity WHERE backend_type = 'client backend'`;
+    return { connections: num(row!.n), maxConnections: row!.max };
+  }
+  /** Wallets whose balance is not the sum of their entries. Must always be none. */
+  async wrongWallets(since: Date | null): Promise<number> {
+    const [row] = await this.db.system.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM credit_wallets w WHERE (${since}::timestamptz IS NULL OR w.updated_at > ${since}) AND w.balance <> (SELECT coalesce(sum(t.amount), 0) FROM credit_transactions t WHERE t.organization_id = w.organization_id)`;
+    return num(row!.n);
+  }
+  async queueHealth(): Promise<AdminJobs['queues']> {
     return Promise.all(this.queues.filter((q) => q.name !== QUEUES.deadLetter).map(async (q) => {
       try {
         const [c, workers, [oldest]] = await Promise.all([q.getJobCounts('waiting', 'active', 'delayed'), q.getWorkersCount(), q.getJobs(['waiting'], 0, 0, true)]);

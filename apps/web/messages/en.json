@@ -468,6 +468,13 @@
     "org": {
       "suspended": "The workspace {name} is suspended. Write to us under Help.",
       "unsuspended": "The workspace {name} works again."
+    },
+    "errors": {
+      "new": "{count, plural, one {# new kind of error in OmniAI} other {# new kinds of errors in OmniAI}}"
+    },
+    "health": {
+      "open": "{what, select, queues {Background work stands still.} api {Many requests fail.} ai {The AI service fails.} ledger {A credit balance does not add up.} backup {The last backup is too old.} other {The database is almost full of connections.}}",
+      "closed": "{what, select, queues {Background work runs again.} api {Requests work again.} ai {The AI service works again.} ledger {All credit balances add up again.} backup {There is a fresh backup again.} other {The database has room again.}}"
     }
   },
   "roles": {
@@ -2747,7 +2754,9 @@
     "gateways": "Payment services",
     "email": "Email",
     "google": "Google",
-    "microsoft": "Microsoft"
+    "microsoft": "Microsoft",
+    "health": "Health",
+    "errors": "Errors"
   },
   "adminHome": {
     "title": "Overview",
@@ -2758,7 +2767,9 @@
       "transfers": "Bank transfers to check",
       "payments": "Payments with a problem",
       "quietQueues": "Kinds of background work that stand still",
-      "failed24": "Jobs failed in the last 24 hours"
+      "failed24": "Jobs failed in the last 24 hours",
+      "incidents": "Trouble that OmniAI noticed",
+      "errors": "Kinds of errors to look at"
     },
     "users": "Users",
     "usersMore": "{active} active this week, {fresh} new in 30 days",
@@ -2904,5 +2915,78 @@
     "announcement": "Announcement",
     "announcementBody": "A line at the top of every page, for example before maintenance. If a language is empty, those readers see another one.",
     "announcementOn": "Show the announcement"
+  },
+  "adminHealth": {
+    "title": "Health",
+    "fine": "Everything works.",
+    "past": "Earlier trouble",
+    "since": "Since {when}",
+    "lasted": "{from}, {minutes, plural, one {# minute} other {# minutes}}",
+    "what": {
+      "queues": "Background work stands still: {names}",
+      "api": "{failed} requests failed ({percent}%)",
+      "ai": "The AI service fails: {failed} requests ({percent}%). {code}",
+      "ledger": "{count, plural, one {# credit balance does not add up} other {# credit balances do not add up}}",
+      "backup": "The last backup is {hours} hours old",
+      "connections": "{percent}% of the database connections are in use"
+    },
+    "help": {
+      "queues": "Look at the worker in Railway, and restart it.",
+      "api": "Look at Errors for the reason.",
+      "ai": "Check the credit and the status of OpenRouter.",
+      "ledger": "This must not happen. Do not correct it by hand before the reason is known.",
+      "backup": "See the message under Backup below.",
+      "connections": "Restart the API in Railway. If it returns, run fewer copies."
+    },
+    "backup": "Backup",
+    "noStorage": "There are no backups, because file storage is not set up.",
+    "noBackup": "The first backup has not been made yet.",
+    "lastBackup": "Last one {when}: {tables} tables, {size}, encrypted and read back.",
+    "backupFailed": "The attempt on {when} failed: {message}",
+    "api": "Requests in the last 24 hours",
+    "requests": "Requests",
+    "failed": "Failed",
+    "failedMore": "{count, plural, one {# request} other {# requests}}",
+    "half": "Half are done in",
+    "most": "95% are done in",
+    "orLess": "or less",
+    "byHour": "Requests by hour",
+    "slowest": "The slowest",
+    "route": "Address",
+    "nothingYet": "Nothing in the last 24 hours.",
+    "ai": "AI models",
+    "model": "Model",
+    "firstWord": "First word after",
+    "mostDone": "95% finished in",
+    "workflows": "Workflows",
+    "workflowsBody": "{runs, plural, one {# run} other {# runs}}, {failed} failed. 95% took {seconds} seconds or less.",
+    "database": "Database",
+    "databaseBody": "{size}, {used} of {max} connections in use",
+    "table": "Largest tables",
+    "size": "Size",
+    "version": "Version {version}"
+  },
+  "adminErrors": {
+    "title": "Errors",
+    "body": "Mistakes in the program itself, one line for each kind. Names, addresses and texts of customers are taken out.",
+    "show": "Show errors",
+    "open": "Open",
+    "solved": "Solved",
+    "none": "No errors. Good.",
+    "noneSolved": "Nothing marked as solved in the last 30 days.",
+    "service": {
+      "api": "API",
+      "worker": "Background work",
+      "web": "Web pages",
+      "browser": "Browser"
+    },
+    "times": "{count, plural, one {once} other {# times}}",
+    "last": "last {when}",
+    "place": "Where",
+    "kind": "Kind",
+    "first": "First seen",
+    "request": "Request",
+    "solve": "Mark as solved",
+    "marked": "Marked. If it happens again, it comes back."
   }
 }

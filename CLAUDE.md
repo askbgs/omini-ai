@@ -12,4 +12,6 @@ Read docs/TASKS.md for the current phase, and docs/ARCHITECTURE.md before struct
 - Chat queries filter by `userId` as well as workspace. Platform staff routes use `@PlatformAdmin()`.
 - An unbuilt or unconfigured feature must say so. No placeholder data, no buttons that do nothing.
 
-Before finishing: `pnpm build && pnpm typecheck && pnpm test && pnpm test:e2e`, and update docs/TASKS.md.
+- Unexpected errors are logged with `logger.error({ err }, 'what failed')`. That alone brings them to the administrators, cleaned.
+
+Before finishing: `pnpm build && pnpm typecheck && pnpm test && pnpm test:e2e:all`, and update docs/TASKS.md.

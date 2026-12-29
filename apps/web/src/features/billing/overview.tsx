@@ -55,14 +55,14 @@ function Plan() {
       {s.status === 'PAST_DUE'
         ? <p role="alert" className="mt-4 flex gap-2.5 rounded-xl bg-bad/10 p-3 text-sm"><CircleAlert className="size-5 shrink-0 text-bad" />{t('billing.state.late')}</p>
         : <p className="mt-3 text-sm text-muted">{t(`billing.state.${state}`, { date: day ?? '' })}</p>}
-      <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+      <ul className="mt-6 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
         {limits?.map(([k, used, max]) => (
-          <div key={k} className="text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-muted">{t(`billing.limit.${k}`)}</dt><dd className="font-semibold tabular-nums">{max === null ? format.number(used) : t('billing.of', { used: format.number(used), max: format.number(max) })}</dd></div>
+          <li key={k} className="text-sm">
+            <div className="flex justify-between gap-3"><span className="text-muted">{t(`billing.limit.${k}`)}</span><span className="font-semibold tabular-nums">{max === null ? format.number(used) : t('billing.of', { used: format.number(used), max: format.number(max) })}</span></div>
             {max !== null && <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className={cn('h-full rounded-full', used > max ? 'bg-bad' : 'bg-fill')} style={{ width: `${max ? Math.min(100, (used * 100) / max) : 0}%` }} /></div>}
-          </div>
+          </li>
         ))}
-      </dl>
+      </ul>
       {(cancel.error ?? portal.error) && <div className="mt-4"><ErrorNote error={cancel.error ?? portal.error} /></div>}
       {can('billing.manage') && (
         <div className="mt-auto flex flex-wrap gap-2 pt-6">

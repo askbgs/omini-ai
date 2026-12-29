@@ -31,6 +31,40 @@ export class Storage {
     return Buffer.from(await res.arrayBuffer());
   }
 
+  /** For files of any size: sent in parts, so only one part is ever in memory. Nothing is kept unless all of it arrived. */
+  async putStream(key: string, body: AsyncIterable<Uint8Array>, contentType: string, partBytes = 16 * 1024 * 1024): Promise<number> {
+    const url = this.url(key), ask = async (query: string, init: RequestInit) => {
+      const res = await this.aws.fetch(`${url}?${query}`, { ...init, signal: AbortSignal.timeout(180_000) });
+      if (!res.ok) throw new Error(`storage refused a part: ${res.status}`);
+      return res;
+    };
+    const id = /<UploadId>([^<]+)</.exec(await (await ask('uploads=', { method: 'POST', headers: { 'content-type': contentType } })).text())?.[1];
+    if (!id) throw new Error('storage did not begin the upload');
+    const upload = `uploadId=${encodeURIComponent(id)}`, tags: string[] = [];
+    let waiting: Uint8Array[] = [], size = 0, total = 0;
+    const send = async () => {
+      const part = Buffer.concat(waiting), res = await ask(`partNumber=${tags.length + 1}&${upload}`, { method: 'PUT', body: part, headers: { 'content-length': String(part.length) } });
+      await res.body?.cancel();
+      tags.push(res.headers.get('etag') ?? '');
+      waiting = []; size = 0;
+    };
+    try {
+      for await (const chunk of body) { waiting.push(chunk); size += chunk.length; total += chunk.length; if (size >= partBytes) await send(); }
+      if (size || !tags.length) await send();
+      const done = await (await ask(upload, { method: 'POST', body: `<CompleteMultipartUpload>${tags.map((t, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${t}</ETag></Part>`).join('')}</CompleteMultipartUpload>` })).text();
+      if (done.includes('<Error>')) throw new Error('storage could not finish the upload'); // S3 may answer 200 and still fail
+      return total;
+    } catch (error) {
+      await ask(upload, { method: 'DELETE' }).then((r) => r.body?.cancel()).catch(() => undefined);
+      throw error;
+    }
+  }
+  async getStream(key: string): Promise<AsyncIterable<Uint8Array>> {
+    const res = await this.aws.fetch(this.url(key));
+    if (!res.ok || !res.body) throw new Error(`storage could not read the file: ${res.status}`);
+    return res.body as unknown as AsyncIterable<Uint8Array>;
+  }
+
   /** Writes, reads through a signed link without any login, and removes a tiny file. Proves that keys, address style and links are right. */
   async check(): Promise<{ origin: string; link: boolean; open: boolean }> {
     const key = `check/${crypto.randomUUID()}.txt`;

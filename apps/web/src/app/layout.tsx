@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { ErrorWatch } from '@/components/error-watch';
 import { Providers } from '@/components/providers';
 import './globals.css';
 
@@ -21,6 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <NextIntlClientProvider>
           <Providers>{children}</Providers>
+          <ErrorWatch />
         </NextIntlClientProvider>
       </body>
     </html>

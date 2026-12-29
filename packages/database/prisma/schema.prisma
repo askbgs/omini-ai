@@ -1667,3 +1667,36 @@ model InvoiceCounter {
 
   @@map("invoice_counters")
 }
+
+/// One row for each kind of error. Written through ErrorLog, which cleans it first.
+model ErrorGroup {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fingerprint String    @unique
+  /// api, worker, web or browser
+  service     String
+  name        String
+  message     String
+  stack       String?
+  place       String?
+  requestId   String?   @map("request_id")
+  count       Int       @default(1)
+  firstSeen   DateTime  @default(now()) @map("first_seen") @db.Timestamptz(3)
+  lastSeen    DateTime  @default(now()) @map("last_seen") @db.Timestamptz(3)
+  notifiedAt  DateTime? @map("notified_at") @db.Timestamptz(3)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([lastSeen(sort: Desc)])
+  @@map("error_groups")
+}
+
+/// Trouble the platform noticed by itself. At most one open row for each `what` (partial index in the migration).
+model Incident {
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  what     String
+  detail   Json      @default("{}")
+  openedAt DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  @@index([openedAt(sort: Desc)])
+  @@map("incidents")
+}

@@ -3,6 +3,7 @@ import { PrismaClient, type Prisma } from './generated/client.js';
 
 export * from './generated/client.js';
 export * from './credits.js';
+export * from './errors.js';
 export { migrate, waitForMigrations } from './migrate.js';
 
 export type Tx = Prisma.TransactionClient;

@@ -13,6 +13,7 @@ export type EmailMessage = { to: string; locale: Locale } & (
   | { template: 'billingPaid' | 'billingLate' | 'billingRenewal'; vars: { plan: string; amount: string; number: string; date: string; url: string } }
   | { template: 'newLogin'; vars: { name: string; device: string; ip: string; url: string } }
   | { template: 'twoStepOff'; vars: { name: string; url: string } }
+  | { template: 'health'; vars: { what: string; url: string } }
   | { template: 'support'; vars: { subject: string; url: string } }
   | { template: 'agent'; vars: { sender: string; organization: string; subject: string; body: string; url: string } }
 );
@@ -32,6 +33,7 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     billingRenewal: { subject: 'Your plan {plan} continues on {date}', body: 'The next month of the plan {plan} costs {amount}. Please transfer it by {date}. The bank details are on the order.', button: 'Open order', note: 'You receive this because you look after the payments of a workspace on OmniAI.' },
     newLogin: { subject: 'New login to your OmniAI account', body: 'Hi {name}, someone logged in to your account with {device} from {ip}.', button: 'Check my devices', note: 'If this was you, there is nothing to do. If not, log that device out and change your password.' },
     twoStepOff: { subject: 'Two-step login was switched off', body: 'Hi {name}, your account now only asks for the password.', button: 'Open security settings', note: 'If this was not you, change your password and switch it on again.' },
+    health: { subject: 'OmniAI needs a look: {what}', body: 'OmniAI noticed trouble by itself: {what}.', button: 'Open health', note: 'You receive this because you are an administrator. You will be told in the app when it is over.' },
     support: { subject: 'Answer to “{subject}”', body: 'We have answered your question on OmniAI.', button: 'Read the answer', note: 'You receive this because you asked OmniAI for help.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'Open OmniAI', note: 'The workflow “{sender}” in the workspace {organization} sent this.' },
   },
@@ -47,6 +49,7 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     billingRenewal: { subject: 'உங்கள் {plan} திட்டம் {date} அன்று தொடர்கிறது', body: '{plan} திட்டத்தின் அடுத்த மாதக் கட்டணம் {amount}. {date}-க்குள் வங்கிக்கு அனுப்புங்கள். வங்கி விவரங்கள் ஆர்டரில் உள்ளன.', button: 'ஆர்டரைத் திற', note: 'OmniAI-இல் ஒரு பணியிடத்தின் கட்டணங்களை நீங்கள் கவனிப்பதால் இது வந்தது.' },
     newLogin: { subject: 'உங்கள் OmniAI கணக்கில் புதிய உள்நுழைவு', body: 'வணக்கம் {name}, {ip} முகவரியிலிருந்து {device} மூலம் உங்கள் கணக்கில் ஒருவர் உள்நுழைந்தார்.', button: 'என் சாதனங்களைப் பார்', note: 'இது நீங்கள் என்றால் எதுவும் செய்ய வேண்டாம். இல்லையெனில், அந்தச் சாதனத்தை வெளியேற்றி கடவுச்சொல்லை மாற்றுங்கள்.' },
     twoStepOff: { subject: 'இரு-படி உள்நுழைவு நிறுத்தப்பட்டது', body: 'வணக்கம் {name}, உங்கள் கணக்கு இனி கடவுச்சொல்லை மட்டுமே கேட்கும்.', button: 'பாதுகாப்பு அமைப்புகளைத் திற', note: 'இது நீங்கள் இல்லையெனில், கடவுச்சொல்லை மாற்றி இதை மீண்டும் இயக்குங்கள்.' },
+    health: { subject: 'OmniAI-ஐக் கவனிக்கவும்: {what}', body: 'OmniAI தானாகவே ஒரு சிக்கலைக் கண்டறிந்தது: {what}.', button: 'நிலையைத் திற', note: 'நீங்கள் நிர்வாகி என்பதால் இது வந்தது. சரியானதும் செயலியில் தெரிவிக்கப்படும்.' },
     support: { subject: '“{subject}” கேள்விக்கான பதில்', body: 'OmniAI-இல் உங்கள் கேள்விக்குப் பதிலளித்துள்ளோம்.', button: 'பதிலைப் படி', note: 'OmniAI-இடம் உதவி கேட்டதால் இது வந்தது.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI-ஐத் திற', note: '{organization} பணியிடத்தில் உள்ள “{sender}” பணிப்பாய்வு இதை அனுப்பியது.' },
   },
@@ -62,9 +65,17 @@ const COPY: Record<Locale, Record<EmailMessage['template'], Copy>> = {
     billingRenewal: { subject: 'ඔබේ {plan} සැලැස්ම {date} දින දිගටම යයි', body: '{plan} සැලැස්මේ ඊළඟ මාසයට {amount} වැය වේ. {date} වන විට බැංකුවට යවන්න. බැංකු විස්තර ඇණවුමේ ඇත.', button: 'ඇණවුම විවෘත කරන්න', note: 'OmniAI හි වැඩබිමක ගෙවීම් ඔබ බලන නිසා මෙය ලැබුණි.' },
     newLogin: { subject: 'ඔබේ OmniAI ගිණුමට නව පිවිසීමක්', body: 'ආයුබෝවන් {name}, {ip} සිට {device} මගින් කෙනෙක් ඔබේ ගිණුමට පිවිසියේය.', button: 'මගේ උපාංග බලන්න', note: 'මේ ඔබ නම් කිසිවක් කළ යුතු නැත. නැතිනම් එම උපාංගය ඉවත් කර මුරපදය වෙනස් කරන්න.' },
     twoStepOff: { subject: 'පියවර දෙකේ පිවිසීම නවත්වන ලදී', body: 'ආයුබෝවන් {name}, ඔබේ ගිණුම දැන් ඉල්ලන්නේ මුරපදය පමණි.', button: 'ආරක්ෂක සැකසුම් විවෘත කරන්න', note: 'මේ ඔබ නොවේ නම් මුරපදය වෙනස් කර මෙය නැවත සක්‍රීය කරන්න.' },
+    health: { subject: 'OmniAI පරීක්ෂා කරන්න: {what}', body: 'OmniAI ගැටලුවක් හඳුනාගත්තා: {what}.', button: 'තත්ත්වය විවෘත කරන්න', note: 'ඔබ පරිපාලකයෙකු නිසා මෙය ලැබේ. එය අවසන් වූ විට යෙදුමේ දැනුම් දෙනු ලැබේ.' },
     support: { subject: '“{subject}” සඳහා පිළිතුර', body: 'OmniAI හි ඔබේ ප්‍රශ්නයට අපි පිළිතුරු දී ඇත.', button: 'පිළිතුර කියවන්න', note: 'ඔබ OmniAI ගෙන් උදව් ඉල්ලූ නිසා මෙය ලැබුණි.' },
     workflow: { subject: '{subject}', body: '{body}', button: 'OmniAI විවෘත කරන්න', note: '{organization} වැඩබිමේ “{sender}” කාර්ය ප්‍රවාහය මෙය යැව්වේය.' },
   },
+};
+
+/** The kinds of trouble in `monitoring.ts`, in words. */
+const TROUBLE: Record<Locale, Record<string, string>> = {
+  en: { queues: 'background work stands still', api: 'many requests fail', ai: 'the AI service fails', ledger: 'a credit balance does not add up', backup: 'the last backup is too old', connections: 'the database is almost full of connections' },
+  ta: { queues: 'பின்னணிப் பணிகள் நின்றுவிட்டன', api: 'பல கோரிக்கைகள் தோல்வியடைகின்றன', ai: 'AI சேவை தோல்வியடைகிறது', ledger: 'ஒரு கிரெடிட் இருப்பு சரியாக இல்லை', backup: 'கடைசி காப்புப்பிரதி மிகப் பழையது', connections: 'தரவுத்தள இணைப்புகள் கிட்டத்தட்ட நிரம்பிவிட்டன' },
+  si: { queues: 'පසුබිම් වැඩ නැවතී ඇත', api: 'ඉල්ලීම් බොහොමයක් අසාර්ථක වේ', ai: 'AI සේවාව අසාර්ථක වේ', ledger: 'ක්‍රෙඩිට් ශේෂයක් නොගැළපේ', backup: 'අවසන් උපස්ථය පැරණි වැඩියි', connections: 'දත්ත සමුදා සම්බන්ධතා පිරීමට ආසන්නයි' },
 };
 
 const escapeHtml = (s: string) =>
@@ -72,7 +83,7 @@ const escapeHtml = (s: string) =>
 
 export function renderEmail(message: EmailMessage): { subject: string; html: string; text: string } {
   const copy = COPY[message.locale][message.template];
-  const vars: Record<string, string> = message.vars;
+  const vars: Record<string, string> = message.template === 'health' ? { ...message.vars, what: TROUBLE[message.locale][message.vars.what] ?? message.vars.what } : message.vars;
   const fill = (s: string, map: (v: string) => string = (v) => v) => s.replace(/\{(\w+)\}/g, (_, k: string) => map(vars[k] ?? ''));
   const url = message.vars.url;
   // Names are user input: strip line breaks so they cannot inject headers.

@@ -15,6 +15,9 @@ import { AdminAuditController, AuditController } from './modules/audit/audit.con
 import { AuditReader } from './modules/audit/audit-reader.service.js';
 import { TwoStepService } from './modules/auth/two-step.service.js';
 import { PlatformAdminController, PlatformController } from './modules/platform/platform.controller.js';
+import { MonitoringController, StatusController } from './modules/monitoring/monitoring.controller.js';
+import { MonitoringService } from './modules/monitoring/monitoring.service.js';
+import { Watch } from './modules/monitoring/watch.js';
 import { PlatformService } from './modules/platform/platform.service.js';
 import { Switchboard } from './modules/platform/switchboard.js';
 import { AdminSupportController, SupportController } from './modules/support/support.controller.js';
@@ -114,7 +117,7 @@ export class AssistantModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
 export class BillingModule {}
 
-@Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController], providers: [PlatformService] })
+@Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController, StatusController, MonitoringController], providers: [PlatformService, MonitoringService, Watch] })
 export class PlatformModule {}
 
 @Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, PlatformModule] })

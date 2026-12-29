@@ -246,6 +246,17 @@ each call. The web app hides what a person may not do, but nothing relies on tha
 Staff see figures, names, errors and support questions, never the contents of chats, documents or WhatsApp conversations. There is no "log in as".
 Failed jobs can be looked at, not started again, because repeating a paid AI call or a sent message by hand could charge or send twice.
 
+## Monitoring
+
+| Part | How |
+|---|---|
+| Errors | Everything logged as an error in API and worker is collected by `ErrorLog` (a hook of the logger), cleaned, grouped by kind and written every five seconds, so a flood only makes a number grow. Web pages and browsers report to `POST /client-errors`, which is limited |
+| Speed | `Metrics` counts answers per route in classes of speed, in memory, and adds them to Redis every ten seconds. Kept for eight days |
+| Watch | `Watch` in the API checks queues, failures, AI, ledger, backup and connections once a minute, whichever copy comes first. Trouble is a row in `incidents` from beginning to end |
+| Backup | The worker streams `pg_dump` through AES-256-GCM into the storage in parts, reads it back and counts the tables |
+
+No outside error service is used, so no data about customers leaves the platform. `ErrorLog.record` is the one place to add one.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on

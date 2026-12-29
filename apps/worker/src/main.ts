@@ -4,11 +4,13 @@
  */
 import { createServer } from 'node:http';
 import { AiError, resolveProvider, syncMediaModels, syncModels } from '@omniai/ai';
-import { createPrisma, waitForMigrations } from '@omniai/database';
+import { createPrisma, ErrorLog, safeError, waitForMigrations } from '@omniai/database';
 import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettings, Storage, type EmailJob, type Env, type KnowledgeJob, type MediaJob } from '@omniai/shared/server';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
+import { BACKUP_SETTING } from '@omniai/shared';
+import { backUp } from './backup.js';
 import { deliverEmail } from './email.js';
 import { indexDocument } from './knowledge.js';
 import { checkGeneration, startGeneration, sweepMedia } from './media.js';
@@ -22,9 +24,11 @@ try {
   process.exit(1);
 }
 
-const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
+const errors = new ErrorLog('worker');
+const logger = pino({ level: env.LOG_LEVEL, base: { service: 'worker' }, serializers: { err: safeError }, hooks: errors.hooks });
 await waitForMigrations(env.DATABASE_URL);
 const prisma = createPrisma(env.DATABASE_URL, env.WORKER_CONCURRENCY + 1);
+errors.start(prisma);
 const connection = new Redis(env.REDIS_URL, { family: 0, maxRetriesPerRequest: null });
 connection.on('error', (error: Error) => logger.error({ err: error.message }, 'redis error'));
 
@@ -36,6 +40,8 @@ const storage = Storage.from(env);
 const media = new Queue<MediaJob>(QUEUES.media, { connection, defaultJobOptions: { ...JOB_DEFAULTS, attempts: 1 } });
 const mediaDeps = storage && { prisma, env, storage, queue: media, logger };
 if (storage) await maintenance.upsertJobScheduler('media', { every: 5 * 60_000 }, { name: 'media-sweep', opts: { removeOnComplete: true, removeOnFail: 20 } });
+// Two in the morning in Sri Lanka.
+if (storage && env.AI_ENCRYPTION_KEY) await maintenance.upsertJobScheduler('backup', { pattern: '0 30 20 * * *', tz: 'UTC' }, { name: 'backup', opts: { attempts: 3, backoff: { type: 'fixed', delay: 600_000 }, removeOnComplete: true, removeOnFail: 20 } });
 // Keeps prices current: charges are based on them when the provider reports no cost.
 await maintenance.upsertJobScheduler('models', { every: 6 * 3_600_000 }, { name: 'sync-models', opts: { removeOnComplete: true, removeOnFail: 20 } });
 
@@ -66,7 +72,7 @@ const workers = [
     if (job.name === 'start') await startGeneration(mediaDeps, job.data);
     else await checkGeneration(mediaDeps, job.data, { last: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
   }, { connection, concurrency: Math.max(2, env.WORKER_CONCURRENCY), lockDuration: 120_000 })] : []),
-  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : job.name === 'media-sweep' ? await sweepMedia(mediaDeps!) : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
+  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : job.name === 'media-sweep' ? await sweepMedia(mediaDeps!) : job.name === 'backup' ? await backUp(prisma, storage!, env) : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
 ];
 
 const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;
@@ -76,7 +82,7 @@ for (const worker of workers) {
   worker.on('completed', (job) => logger.info({ queue: worker.name, jobId: job.id, job: job.name, requestId: requestIdOf(job) }, 'job done'));
   worker.on('failed', (job, error) => {
     const final = !job || error.name === 'UnrecoverableError' || job.attemptsMade >= (job.opts.attempts ?? 1);
-    logger[final ? 'error' : 'warn']({ queue: worker.name, jobId: job?.id, job: job?.name, attempt: job?.attemptsMade, requestId: requestIdOf(job), err: error.message }, 'job failed');
+    logger[final ? 'error' : 'warn']({ queue: worker.name, jobId: job?.id, job: job?.name, attempt: job?.attemptsMade, requestId: requestIdOf(job), err: error }, 'job failed');
     // Kept for inspection without the payload, because email payloads contain sign-in links.
     if (final && job) {
       deadLetter
@@ -97,9 +103,17 @@ storage?.check().then((r) => logger[r.link && !r.open ? 'info' : 'error'](r, r.o
 // After an update that added these lists, do not wait hours for them.
 if (!(await prisma.mediaModel.count())) await maintenance.add('sync-models', {}, { jobId: 'first-media-sync', removeOnComplete: true, removeOnFail: true });
 
+if (storage && env.AI_ENCRYPTION_KEY && !(await prisma.systemSetting.count({ where: { key: BACKUP_SETTING } }))) await maintenance.add('backup', {}, { jobId: 'first-backup', removeOnComplete: true, removeOnFail: true });
+
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) process.once(event, (err: unknown) => {
+  logger.fatal({ err }, event);
+  void Promise.race([errors.flush(), new Promise((r) => setTimeout(r, 3000))]).finally(() => process.exit(1));
+});
+
 async function stop() {
   await Promise.allSettled(workers.map((w) => w.close())); // lets running jobs finish
   await Promise.allSettled([deadLetter.close(), maintenance.close(), knowledge.close(), media.close()]);
+  await errors.stop();
   await Promise.allSettled([prisma.$disconnect(), connection.quit()]);
   health.close();
   process.exit(0);

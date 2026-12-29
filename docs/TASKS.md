@@ -111,6 +111,44 @@
 - [x] Support questions with answers in the app and by email
 - [ ] Virus scan of uploads; starting failed jobs again from the administration
 
+## Phase 10: Production readiness ✅ (29 December 2026)
+
+- [x] Error tracking for API, worker, web pages and browsers, without personal data; pages Health and Errors in the administration
+- [x] Response times, AI models, workflows, database; alerts at the bell and by email; address for a watch from outside
+- [x] Nightly encrypted backup, read back each time; restoring tested with a real database
+- [x] Load test with 3.4 million rows; WhatsApp figures 17 times faster, usage pages read only the days they show, one query instead of four for each permission check
+- [x] Accessibility (WCAG 2.2 AA rules that a program can check) on 40 pages in both themes
+- [x] All tests on GitHub at every push; packages in production without known weaknesses
+- [x] OPERATIONS.md
+
+## Acceptance
+
+The brief's definition of done. "Real" means tried with the real service. "Stand-in" means the whole way was tested by programs against a copy of the service that
+answers as its documentation says; the real one has not been tried yet.
+
+| | | |
+|---|---|---|
+| Register and log in | ✅ | Real, on the live site |
+| Workspaces kept apart | ✅ | By the database itself; tests try to cross on every kind of data |
+| English, Tamil, Sinhala | ✅ | A native reader should look over Tamil and Sinhala |
+| AI chat | ✅ | Real, OpenRouter |
+| Agents use permitted tools | ◐ | Stand-in |
+| Knowledge bases find real passages | ◐ | Stand-in for the embedding model; the search itself is real |
+| Images, videos | ◐ | Stand-in. Make one of each on the live site |
+| WhatsApp, official API | ◐ | Stand-in. Needs a Meta app and number |
+| Workflows | ✅ | Real; steps to outside services as listed here |
+| n8n | ◐ | Stand-in. Needs an n8n address and key |
+| Personal assistant keeps its data | ✅ | Real; calendars and mail need Google or Microsoft set-up |
+| Plans and credits | ✅ | Real |
+| Payment messages are verified | ◐ | Stand-in. Needs PayHere's sandbox, then its approval |
+| Administration | ✅ | Real |
+| Security tests, browser tests | ✅ | At every push |
+| Live on Railway | ✅ | |
+| Documentation | ✅ | |
+
 ## Later
 
-- [ ] Phase 10 (next): monitoring, load tests, acceptance against the definition of done
+- [ ] Try everything marked ◐ with real accounts
+- [ ] Practise a restore from the live storage
+- [ ] Virus scan of uploads
+- [ ] A copy of pictures and videos outside the storage

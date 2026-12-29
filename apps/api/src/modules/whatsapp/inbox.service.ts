@@ -210,14 +210,13 @@ export class InboxService {
           count(DISTINCT conversation_id) AS conversations, count(*) FILTER (WHERE is_billable) AS billable, coalesce(sum(millicredits), 0)::bigint AS spent
         FROM whatsapp_messages WHERE sent_at >= ${start} AND kind <> 'system'`;
       const [a] = await tx.$queryRaw<{ seconds: number | null }[]>`
-        WITH marked AS (SELECT conversation_id, sent_at, direction, author, lag(direction) OVER w AS before FROM whatsapp_messages WHERE sent_at >= ${start} AND kind NOT IN ('system', 'reaction', 'sticker', 'unsupported') AND author <> 'AUTO' AND status <> 'FAILED' WINDOW w AS (PARTITION BY conversation_id ORDER BY sent_at, created_at)),
-        asked AS (SELECT conversation_id, sent_at FROM marked WHERE direction = 'IN' AND before IS DISTINCT FROM 'IN')
-        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM answer.sent_at - asked.sent_at))::float8 AS seconds FROM asked
-        JOIN LATERAL (SELECT sent_at FROM marked o WHERE o.conversation_id = asked.conversation_id AND o.direction = 'OUT' AND o.sent_at >= asked.sent_at ORDER BY o.sent_at LIMIT 1) answer ON true`;
+        WITH marked AS (SELECT conversation_id, sent_at, direction, author, lag(direction) OVER w AS before, min(sent_at) FILTER (WHERE direction = 'OUT') OVER (w ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS answered FROM whatsapp_messages WHERE sent_at >= ${start} AND kind NOT IN ('system', 'reaction', 'sticker', 'unsupported') AND author <> 'AUTO' AND status <> 'FAILED' WINDOW w AS (PARTITION BY conversation_id ORDER BY sent_at, created_at))
+        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM answered - sent_at))::float8 AS seconds FROM marked WHERE direction = 'IN' AND before IS DISTINCT FROM 'IN' AND answered IS NOT NULL`;
       const perDay = await tx.$queryRaw<{ date: string; received: bigint; sent: bigint }[]>`
-        SELECT to_char(d, 'YYYY-MM-DD') AS date, count(m.id) FILTER (WHERE m.direction = 'IN') AS received, count(m.id) FILTER (WHERE m.direction = 'OUT' AND m.status <> 'FAILED') AS sent
+        SELECT to_char(d, 'YYYY-MM-DD') AS date, coalesce(m.received, 0) AS received, coalesce(m.sent, 0) AS sent
         FROM generate_series(date_trunc('day', ${from}::timestamptz AT TIME ZONE 'Asia/Colombo'), date_trunc('day', now() AT TIME ZONE 'Asia/Colombo'), interval '1 day') d
-        LEFT JOIN whatsapp_messages m ON m.sent_at >= d AT TIME ZONE 'Asia/Colombo' AND m.sent_at < (d + interval '1 day') AT TIME ZONE 'Asia/Colombo' AND m.kind <> 'system' GROUP BY d ORDER BY d`;
+        LEFT JOIN (SELECT (sent_at AT TIME ZONE 'Asia/Colombo')::date AS day, count(*) FILTER (WHERE direction = 'IN') AS received, count(*) FILTER (WHERE direction = 'OUT' AND status <> 'FAILED') AS sent
+          FROM whatsapp_messages WHERE sent_at >= ${start} AND kind <> 'system' GROUP BY 1) m ON m.day = d::date ORDER BY d`;
       const [newContacts, needsPerson] = await Promise.all([tx.whatsappContact.count({ where: { createdAt: { gte: from } } }), tx.whatsappConversation.count({ where: { needsPerson: true, isClosed: false } })]);
       return {
         received: Number(m!.received), sentByAi: Number(m!.ai), sentByPerson: Number(m!.person), sentAuto: Number(m!.auto), failed: Number(m!.failed), delivered: Number(m!.delivered), read: Number(m!.read), conversations: Number(m!.conversations), newContacts, needsPerson,

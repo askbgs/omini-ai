@@ -1,10 +1,13 @@
 import type { LoggerService } from '@nestjs/common';
+import { safeError, type ErrorLog } from '@omniai/database';
 import { pino, type Logger } from 'pino';
 
-export const createLogger = (level: string): Logger =>
+export const createLogger = (level: string, errors?: ErrorLog): Logger =>
   pino({
     level,
     base: { service: 'api' },
+    serializers: { err: safeError },
+    ...(errors && { hooks: errors.hooks }),
     redact: ['*.password', '*.token', '*.cookie', '*.authorization', 'req.headers'],
   });
 

@@ -70,14 +70,14 @@ export class AccessGuard implements CanActivate {
       const orgId = req.headers['x-organization-id'];
       // Not a member and no such workspace look the same from outside.
       if (typeof orgId !== 'string' || !UUID.test(orgId)) throw new AppError(403, 'FORBIDDEN');
-      const member = await this.db.system.organizationMember.findFirst({
-        where: { organizationId: orgId, userId: session.user.id, organization: { deletedAt: null } },
-        include: { role: { include: { permissions: true } }, organization: { select: { suspendedAt: true } } },
-      });
-      const permissions = member?.role.permissions.map((p) => p.permissionKey as Permission) ?? [];
-      if (!member || !permissions.includes(permission)) throw new AppError(403, 'FORBIDDEN');
-      if (member.organization.suspendedAt) throw new AppError(403, 'WORKSPACE_SUSPENDED');
-      req.ctx.org = { id: member.organizationId, memberId: member.id, role: member.role.organizationId ? 'CUSTOM' : (member.role.key as RoleKey), permissions };
+      // One question instead of four, because every request asks it.
+      const [member] = await this.db.system.$queryRaw<{ id: string; key: string; own: boolean; suspended: boolean; permissions: string[] }[]>`
+        SELECT m.id, r.key, r.organization_id IS NOT NULL AS own, o.suspended_at IS NOT NULL AS suspended, ARRAY(SELECT p.permission_key FROM role_permissions p WHERE p.role_id = r.id) AS permissions
+        FROM organization_members m JOIN organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL JOIN roles r ON r.id = m.role_id
+        WHERE m.organization_id = ${orgId}::uuid AND m.user_id = ${session.user.id}::uuid`;
+      if (!member?.permissions.includes(permission)) throw new AppError(403, 'FORBIDDEN');
+      if (member.suspended) throw new AppError(403, 'WORKSPACE_SUSPENDED');
+      req.ctx.org = { id: orgId.toLowerCase(), memberId: member.id, role: (member.own ? 'CUSTOM' : member.key) as RoleKey | 'CUSTOM', permissions: member.permissions as Permission[] };
       const feature = read<Feature>(FEATURE);
       if (feature && !(await this.switches.open(orgId, feature))) throw new AppError(403, 'FEATURE_OFF');
     }

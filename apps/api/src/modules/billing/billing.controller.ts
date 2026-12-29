@@ -87,8 +87,8 @@ export class BillingController {
       const where = { createdAt: { gt: new Date(Date.now() - days * 86_400_000) }, status: { not: 'FAILED' as const } }, sum = { _count: true, _sum: { inputTokens: true, outputTokens: true, millicredits: true }, orderBy: { _sum: { millicredits: 'desc' as const } } } as const;
       const [models, modules, providers, daily] = await Promise.all([
         tx.usageRecord.groupBy({ by: ['model'], where, ...sum }), tx.usageRecord.groupBy({ by: ['module'], where, ...sum }), tx.usageRecord.groupBy({ by: ['provider'], where, ...sum }),
-        tx.$queryRaw<{ date: string; m: bigint }[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, COALESCE(sum(u.millicredits), 0)::bigint AS m FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d
-          LEFT JOIN usage_records u ON (u.created_at AT TIME ZONE 'Asia/Colombo')::date = d::date AND u.status <> 'FAILED' GROUP BY d ORDER BY d`,
+        tx.$queryRaw<{ date: string; m: bigint }[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, coalesce(u.m, 0) AS m FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d
+          LEFT JOIN (SELECT (created_at AT TIME ZONE 'Asia/Colombo')::date AS day, sum(millicredits)::bigint AS m FROM usage_records WHERE created_at >= ((now() AT TIME ZONE 'Asia/Colombo')::date - ${days - 1}::int)::timestamp AT TIME ZONE 'Asia/Colombo' AND status <> 'FAILED' GROUP BY 1) u ON u.day = d::date ORDER BY d`,
       ]);
       const of = (m: bigint | null) => Number(m ?? 0) / MILLICREDITS;
       return {

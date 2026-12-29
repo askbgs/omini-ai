@@ -19,7 +19,7 @@ export function OverviewAdmin() {
   const { data: d, error, refetch } = useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api<AdminOverview>('/admin/overview'), refetchInterval: 60_000 });
   if (error) return <><PageTitle>{t('title')}</PageTitle><ErrorNote error={error} onRetry={() => void refetch()} /></>;
   if (!d) return <><PageTitle>{t('title')}</PageTitle><Skeleton className="h-96 rounded-3xl" /></>;
-  const todo = ([['tickets', '/admin/support', 'support'], ['transfers', '/admin/payments?filter=waiting', 'billing'], ['payments', '/admin/payments?filter=problems', 'billing'], ['quietQueues', '/admin/jobs', 'view'], ['failed24', '/admin/jobs', 'view']] as const).filter(([k, , need]) => d.todo[k] > 0 && may(need));
+  const todo = ([['incidents', '/admin/health', 'view'], ['errors', '/admin/errors', 'view'], ['tickets', '/admin/support', 'support'], ['transfers', '/admin/payments?filter=waiting', 'billing'], ['payments', '/admin/payments?filter=problems', 'billing'], ['quietQueues', '/admin/jobs', 'view'], ['failed24', '/admin/jobs', 'view']] as const).filter(([k, , need]) => d.todo[k] > 0 && may(need));
   const missing = (Object.keys(SETUP) as (keyof typeof SETUP)[]).filter((k) => !d.setup[k]);
   const figure = (label: string, value: number, more: string) => <div><dt className="text-sm text-muted">{label}</dt><dd className="text-4xl font-extrabold tracking-tight tabular-nums">{format.number(value)}</dd><dd className="mt-1 text-sm text-muted">{more}</dd></div>;
   return (

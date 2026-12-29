@@ -18,6 +18,7 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 | Integrations | integration_connections |
 | Personal assistant | assistants, personal_tasks, reminders, personal_memories, personal_connections (the brief's CalendarConnection and EmailConnection, told apart by `purpose`), assistant_routines (ScheduledAssistantTask) |
 | Support | support_tickets, support_messages |
+| Monitoring | error_groups, incidents (no grants to the tenant role) |
 | System | notifications, audit_logs, system_settings, storage_trash |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.

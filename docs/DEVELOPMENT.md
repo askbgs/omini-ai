@@ -7,7 +7,10 @@
 | `pnpm dev` | Web on 3000, API on 4000, worker on 4001 |
 | `pnpm build`, `pnpm typecheck` | Everything |
 | `pnpm test` | Unit and integration tests. Run `pnpm build` first |
+| `pnpm test:e2e:all` | All browser tests, with a fresh database and everything started for them. Needs `psql`. About 15 minutes |
 | `pnpm test:e2e` | Browser tests against a running stack |
+| `pnpm db:backup`, `pnpm db:restore` | See [OPERATIONS](OPERATIONS.md) |
+| `node tests/load/run.mjs` | How fast it is with a year of data |
 | `pnpm docs:api` | Regenerates docs/API.md. Needs the same settings as the API |
 
 Integration tests use a real Postgres and Redis. They **delete and recreate** the database in `TEST_DATABASE_URL`
@@ -26,7 +29,7 @@ S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true` and the web app with `MEDIA
 `tests/fake-meta.mjs` stands in for Meta; start the API with `META_GRAPH_URL=http://localhost:4555/graph`. `POST http://localhost:4555/customer` with
 `{"from":"94771234567","text":"Hi"}` lets a customer write to the connected number.
 
-The whole browser suite signs up more accounts than one address may in a short time. Run `whatsapp` and `workflows` separately, after emptying the test Redis.
+The whole browser suite signs up more accounts than one address may in a short time, so `scripts/e2e.sh` runs it in rounds. GitHub runs the same script at every push.
 
 `tests/fake-integrations.mjs` stands in for Google, Microsoft, Telegram and n8n; start the API with `INTEGRATIONS_TEST_URL=http://localhost:4555`. Production refuses this
 variable.

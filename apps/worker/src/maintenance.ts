@@ -30,6 +30,11 @@ export async function runMaintenance(prisma: PrismaClient, knowledge?: Pick<Queu
   });
   for (const d of lost) await knowledge?.add('index', { documentId: d.id, organizationId: d.organizationId, revision: d.revision, requestId: 'maintenance' }, { jobId: `${d.id}-${d.revision}` });
 
+  // Solved errors after a month, forgotten ones after three. Finished incidents after half a year.
+  const past = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });
+  await prisma.errorGroup.deleteMany({ where: { OR: [{ resolvedAt: past(30) }, { lastSeen: past(90) }] } });
+  await prisma.incident.deleteMany({ where: { closedAt: past(180) } });
+
   // Holds whose job died without settling: give the credits back.
   const credits = new CreditsService();
   const stale = await prisma.creditReservation.findMany({ where: { status: 'HELD', expiresAt: { lt: now } }, take: 500, select: { id: true, organizationId: true } });

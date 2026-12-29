@@ -11,7 +11,9 @@
     "typecheck": "tsc -p . --noEmit",
     "dev": "node ../../scripts/dev-service.mjs",
     "start": "node dist/main.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:backup": "node --env-file-if-exists=../../.env dist/backup-cli.js",
+    "db:restore": "node --env-file-if-exists=../../.env dist/restore-cli.js"
   },
   "dependencies": {
     "@omniai/ai": "workspace:*",

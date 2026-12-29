@@ -9,6 +9,7 @@ import type { Logger } from 'pino';
 import { AppModule } from './app.module.js';
 import { contextMiddleware } from './common/http.js';
 import { ENV, LOGGER } from './common/infra.module.js';
+import { Metrics } from './common/metrics.js';
 import { NestLogger } from './common/logger.js';
 
 export function buildOpenApi(app: INestApplication) {
@@ -23,7 +24,7 @@ export async function createApp(): Promise<NestExpressApplication> {
   app.useLogger(new NestLogger(logger));
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
-  app.use(contextMiddleware(logger));
+  app.use(contextMiddleware(logger, app.get(Metrics)));
   app.use(helmet());
   app.use(cookieParser());
   app.useBodyParser('json', { limit: '3mb' }); // the most Meta sends in one webhook call
