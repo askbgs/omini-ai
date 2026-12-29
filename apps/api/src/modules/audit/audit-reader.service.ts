@@ -8,7 +8,7 @@ import { Database } from '../../common/infra.module.js';
 type Filter = z.output<typeof auditFilterSchema>;
 const PAGE = 50, EXPORT = 10_000;
 /** Done by the people who run the platform. A workspace learns what was done, not who or from where. */
-const BY_STAFF = new Set(['credits.adjusted', 'billing.given', 'billing.refunded', 'org.suspended', 'org.unsuspended']);
+const BY_STAFF = new Set(['credits.adjusted', 'billing.given', 'billing.refunded', 'billing.refund_asked', 'org.suspended', 'org.unsuspended']);
 
 @Injectable()
 export class AuditReader {

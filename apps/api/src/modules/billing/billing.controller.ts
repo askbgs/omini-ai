@@ -34,6 +34,22 @@ export class BillingWebhookController {
     void this.billing.work(await this.billing.receive('STRIPE', req.body as Record<string, unknown>));
     return { ok: true };
   }
+  @Post('paddle') @HttpCode(200) @RateLimit(600, 60)
+  async paddle(@Req() req: RawBodyRequest<Request>) {
+    const header = req.headers['paddle-signature'];
+    if (!req.rawBody || typeof header !== 'string' || !(await this.settings.paddle())?.verify(req.rawBody, header)) throw new AppError(401, 'TOKEN_INVALID');
+    void this.billing.work(await this.billing.receive('PADDLE', req.body as Record<string, unknown>));
+    return { ok: true };
+  }
+}
+
+/** The page on which Paddle's window opens. Paddle also sends people there from its emails, so nobody has to be signed in. */
+@ApiTags('billing')
+@Public()
+@Controller('billing/paddle')
+export class PaddlePageController {
+  constructor(private readonly settings: BillingSettings) {}
+  @Get() @RateLimit(60, 60) page() { return this.settings.paddlePage(); }
 }
 
 @ApiTags('billing')
@@ -44,7 +60,7 @@ export class BillingController {
 
   @Get('plans') plans() { return this.billing.plans(); }
   @Get('packs') packs() { return this.billing.packs(); }
-  @Get('ways') ways() { return this.settings.ways(); }
+  @Get('ways') ways(@Ctx() ctx: OrgContext) { return this.settings.ways(ctx.user); }
   @Get('subscription') @RequirePermission('billing.read') subscription(@Ctx() ctx: OrgContext) { return this.billing.subscription(ctx); }
   @Get('credits') @RequirePermission('billing.read') balance(@Ctx() ctx: OrgContext) { return this.db.tenant(ctx.org.id, (tx) => this.credits.balance(tx, ctx.org.id)); }
 
@@ -55,7 +71,7 @@ export class BillingController {
   saveProfile(@Ctx() ctx: OrgContext, @Body(new ZodPipe(billingProfileSchema)) body: Out<typeof billingProfileSchema>) { return this.billing.saveProfile(ctx, body); }
   @Post('coupon') @HttpCode(200) @RequirePermission('billing.manage') @RateLimit(20, 600) @DocBody(quoteSchema)
   coupon(@Body(new ZodPipe(quoteSchema)) { code }: Out<typeof quoteSchema>) { return this.billing.quote(code); }
-  /** Makes an order and says how the browser goes on: to PayHere, to Stripe, or with bank details. Nothing is active before the money is confirmed. */
+  /** Makes an order and says how the browser goes on: to PayHere, Stripe or Paddle, or with bank details. Nothing is active before the money is confirmed. */
   @Post('checkout') @HttpCode(200) @RequirePermission('billing.manage') @RateLimit(20, 600) @DocBody(checkoutSchema)
   checkout(@Ctx() ctx: OrgContext, @Body(new ZodPipe(checkoutSchema)) body: Out<typeof checkoutSchema>) { return this.billing.checkout(ctx, body); }
   @Post('trial') @HttpCode(204) @RequirePermission('billing.manage') @RateLimit(10, 600) @DocBody(trialSchema)

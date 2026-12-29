@@ -44,7 +44,7 @@ export function PaymentsAdmin() {
             <li key={p.id}><button type="button" onClick={() => setOpen(p)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1 rounded-2xl p-3 text-left text-sm hover:bg-raised md:grid-cols-[1.4fr_1.2fr_1fr_8rem_8rem]">
               <span className="min-w-0"><span className="block truncate font-semibold">{p.workspace}</span><span className="text-muted">{format.date(p.at)}</span></span>
               <span className="text-right font-semibold tabular-nums md:order-last">{format.money(p.amountCents, p.currency)}</span>
-              <span className="text-muted">{what(p) || '–'}</span><span className="text-muted max-md:hidden">{t(`billing.ways.${p.gateway as 'STRIPE'}`)}</span><span className="max-md:text-right"><Tag tone={TONE[p.status]}>{t(`adminPayments.state.${p.status}`)}</Tag></span>
+              <span className="text-muted">{what(p) || '–'}</span><span className="text-muted max-md:hidden">{t(`billing.ways.${p.gateway as 'STRIPE'}`)}</span><span className="max-md:text-right"><Tag tone={p.refundAsked ? 'warn' : TONE[p.status]}>{t(p.refundAsked ? 'adminPayments.refundWaits' : `adminPayments.state.${p.status}`)}</Tag></span>
             </button></li>
           ))}
         </ul>
@@ -69,6 +69,7 @@ function Details({ p, what, done }: { p: AdminPayment; what: string; done: () =>
     <div className="space-y-5">
       <dl className="space-y-2 text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-6"><dt className="shrink-0 text-muted">{k}</dt><dd className="text-right font-medium [overflow-wrap:anywhere]">{v}</dd></div>)}</dl>
       {send.error && <ErrorNote error={send.error} />}
+      {p.refundAsked && <p role="status" className="text-sm text-muted">{t('adminPayments.refundAsked')}</p>}
       {p.type === 'order' && <>
         <p className="text-sm text-muted">{t('adminPayments.decideHint')}</p>
         <div className="flex flex-wrap gap-2"><Button busy={send.isPending} onClick={() => send.mutate({ path: `orders/${p.id}/decide`, body: { approve: true } })}>{t('adminPayments.arrived')}</Button><Button variant="danger" busy={send.isPending} onClick={() => send.mutate({ path: `orders/${p.id}/decide`, body: { approve: false } })}>{t('adminPayments.notArrived')}</Button></div>

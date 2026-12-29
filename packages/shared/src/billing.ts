@@ -6,8 +6,8 @@ export type PlanKey = (typeof PLAN_KEYS)[number];
 export const CURRENCIES = ['LKR', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 /** GIFT is not a way to pay: an administrator gave the plan away. */
-export type Gateway = 'PAYHERE' | 'STRIPE' | 'MANUAL' | 'GIFT';
-export const PAYABLE = ['PAYHERE', 'STRIPE', 'MANUAL'] as const;
+export type Gateway = 'PAYHERE' | 'STRIPE' | 'PADDLE' | 'MANUAL' | 'GIFT';
+export const PAYABLE = ['PAYHERE', 'STRIPE', 'PADDLE', 'MANUAL'] as const;
 export type SubscriptionState = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED';
 export type InvoiceState = 'OPEN' | 'PAID' | 'VOID' | 'REFUNDED';
 export type PaymentState = 'SUCCEEDED' | 'FAILED' | 'REFUNDED' | 'CHARGEBACK' | 'REVIEW';
@@ -29,7 +29,7 @@ export const quoteSchema = z.object({ code: z.string().trim().toUpperCase().min(
 export const claimSchema = z.object({ note: text(500) });
 export const trialSchema = z.object({ plan: z.enum(PLAN_KEYS).exclude(['FREE']) });
 
-/** How the browser goes on: with a form for PayHere, an address for Stripe, or bank details. */
+/** How the browser goes on: with a form for PayHere, an address for Stripe and Paddle, or bank details. */
 export type CheckoutStep = { invoiceId: string } & ({ type: 'form'; url: string; fields: Record<string, string> } | { type: 'redirect'; url: string } | { type: 'bank' });
 
 export interface PlanItem {
@@ -40,7 +40,9 @@ export interface SubscriptionItem {
   plan: PlanKey; status: SubscriptionState; currentPeriodStart: string; /** Null: the free credits of this workspace are not renewed. */ currentPeriodEnd: string | null; gateway: Gateway | null; currency: Currency | null; priceCents: number | null; coupon: string | null; canTry: boolean;
   usage: { members: number; agents: number; workflows: number; whatsapp: number };
 }
-export interface PaymentWays { LKR: Exclude<Gateway, 'GIFT'>[]; USD: Exclude<Gateway, 'GIFT'>[]; /** PayHere or Stripe is in test mode: no real money moves. */ test: boolean }
+export interface PaymentWays { LKR: Exclude<Gateway, 'GIFT'>[]; USD: Exclude<Gateway, 'GIFT'>[]; /** These are in test mode: no real money moves, and only administrators see them. */ test: Exclude<Gateway, 'GIFT'>[] }
+/** What Paddle's script needs in the browser. This token is made for that and may be seen. */
+export interface PaddlePage { token: string; test: boolean }
 export interface Party { name: string; email: string; phone: string; address: string; city: string; country: string; taxNumber: string }
 export interface InvoiceItem {
   id: string; number: string | null; reference: string; kind: 'PLAN' | 'CREDITS'; status: InvoiceState; gateway: Gateway; plan: PlanKey | null; credits: number; currency: Currency; listCents: number; coupon: string | null; totalCents: number; claimedAt: string | null; createdAt: string; paidAt: string | null;
@@ -61,6 +63,7 @@ export const bankSchema = z.object({ enabled: z.boolean(), details: z.string().t
 /** Secrets left empty keep what is saved. */
 export const payhereSchema = z.object({ merchantId: z.string().trim().regex(/^\d{4,12}$/, 'merchantId'), merchantSecret: secret, appId: z.string().trim().min(4, 'required').max(100), appSecret: secret, sandbox: z.boolean(), usd: z.boolean() });
 export const stripeSchema = z.object({ secretKey: z.string().trim().regex(/^(sk|rk)_(test|live)_\w{8,}$/, 'stripeKey').max(300) });
+export const paddleSchema = z.object({ apiKey: z.string().trim().regex(/^pdl_(sdbx|live)_apikey_\w{20,}$/, 'paddleKey').max(300) });
 export const paymentListSchema = z.object({ filter: z.enum(['all', 'waiting', 'problems']).default('all'), q: z.string().trim().max(100).default(''), cursor: z.uuid().optional() });
 export const refundSchema = z.object({ reason: text(200), takeCredits: z.boolean().default(true), /** The money went back outside of OmniAI, by bank for example. */ outside: z.boolean().default(false) });
 export const decisionSchema = z.object({ approve: z.boolean(), note: z.string().trim().max(300, 'tooLong').default('') });
@@ -77,11 +80,11 @@ export interface AdminBilling {
   /** What the running agreements bring in each month. */ recurring: { LKR: number; USD: number };
   paying: number; waiting: number; problems: number; creditsPerUsd: number; marginPercent: number; plans: AdminPlan[]; packs: AdminPack[]; coupons: AdminCoupon[];
 }
-export interface AdminPayment { id: string; /** An order that waits for a bank transfer has no payment yet. */ invoiceId: string | null; type: 'payment' | 'order'; workspace: string; number: string | null; reference: string; gateway: Gateway; status: PaymentState | 'WAITING'; currency: Currency; amountCents: number; what: string; note: string; at: string; canRefund: boolean }
+export interface AdminPayment { id: string; /** An order that waits for a bank transfer has no payment yet. */ invoiceId: string | null; type: 'payment' | 'order'; workspace: string; number: string | null; reference: string; gateway: Gateway; status: PaymentState | 'WAITING'; currency: Currency; amountCents: number; what: string; note: string; at: string; canRefund: boolean; /** Paddle was asked and has not decided yet. */ refundAsked: boolean }
 export interface AdminWorkspace { id: string; name: string; owner: string; plan: PlanKey; status: SubscriptionState; gateway: Gateway | null; periodEnd: string | null; credits: number; members: number; suspended: boolean }
 export interface AdminGateways {
   seller: z.output<typeof sellerSchema>['seller']; taxPercent: number; graceDays: number; bank: z.output<typeof bankSchema>; encryptionReady: boolean;
-  payhere: { merchantId: string; appId: string; hint: string; sandbox: boolean; usd: boolean; notifyUrl: string } | null; stripe: { hint: string; test: boolean; webhook: boolean } | null;
+  payhere: { merchantId: string; appId: string; hint: string; sandbox: boolean; usd: boolean; notifyUrl: string } | null; stripe: { hint: string; test: boolean; webhook: boolean } | null; paddle: { hint: string; test: boolean } | null;
 }
 
 /** The month after, on the same day, or on the last day when that month is shorter. */

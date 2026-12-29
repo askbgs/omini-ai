@@ -101,6 +101,14 @@
 - [ ] PayHere live approval; a company in a Stripe country before Stripe can go live; an accountant's look at the invoice for VAT
 - [ ] Yearly plans, proration, partial refunds
 
+### Paddle (29 December 2026)
+
+- [x] Paddle for US dollars: plans and credits, renewals, cancelling, change of card, refunds that wait for Paddle, disputes, lost messages; set-up from one API key
+- [x] Test mode of every gateway only for administrators; PayHere's "Access denied for the domain" explained
+- [ ] First purchase with a real sandbox account of Paddle (everything so far used a stand-in), above all the window on `/pay` under our content policy
+- [ ] Terms, refund policy and privacy policy on the website: Paddle asks for them before it approves a live account
+- [ ] Paddle's answer on AI pictures, video and WhatsApp
+
 ## Phase 9: Administration and security ✅ (29 December 2026)
 
 - [x] Administration with its own menu: overview, users, workspaces, support, plans, payments, usage and cost, background work, activity, general, AI, payment services, email, Google, Microsoft

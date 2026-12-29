@@ -37,11 +37,11 @@ export class PlatformService implements OnApplicationShutdown {
     const db = this.db.system, ago = (d: number) => new Date(Date.now() - d * DAY);
     const [total, new30, active, suspended, workspaces, stopped, paying, signups, tickets, transfers, payments, failures, jobs, credential, twoStepStaff, staff, priced, ways, errors, incidents] = await Promise.all([
       db.user.count(), db.user.count({ where: { createdAt: { gt: ago(30) } } }), db.session.findMany({ where: { lastSeenAt: { gt: ago(7) } }, distinct: ['userId'], select: { userId: true } }), db.user.count({ where: { suspendedAt: { not: null } } }),
-      db.organization.count({ where: { deletedAt: null } }), db.organization.count({ where: { deletedAt: null, suspendedAt: { not: null } } }), db.subscription.count({ where: { gateway: { in: ['PAYHERE', 'STRIPE', 'MANUAL'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } } }),
+      db.organization.count({ where: { deletedAt: null } }), db.organization.count({ where: { deletedAt: null, suspendedAt: { not: null } } }), db.subscription.count({ where: { gateway: { in: ['PAYHERE', 'STRIPE', 'PADDLE', 'MANUAL'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } } }),
       db.$queryRaw<{ date: string; n: bigint }[]>`SELECT to_char(d, 'YYYY-MM-DD') AS date, count(u.id) AS n FROM generate_series((now() AT TIME ZONE 'Asia/Colombo')::date - 29, (now() AT TIME ZONE 'Asia/Colombo')::date, '1 day') d LEFT JOIN users u ON (u.created_at AT TIME ZONE 'Asia/Colombo')::date = d::date GROUP BY d ORDER BY d`,
       db.supportTicket.count({ where: { status: 'OPEN' } }), db.invoice.count({ where: { gateway: 'MANUAL', status: 'OPEN', claimedAt: { not: null } } }), db.payment.count({ where: { status: { in: ['REVIEW', 'CHARGEBACK'] } } }),
       this.failures(ago(1), 1000), this.queueHealth(), db.providerCredential.count(), db.user.count({ where: { platformRole: { not: 'USER' }, totpEnabledAt: { not: null } } }), db.user.count({ where: { platformRole: { not: 'USER' } } }),
-      db.plan.count({ where: { key: { not: 'FREE' }, isActive: true, OR: [{ priceLkrCents: { gt: 0 } }, { priceUsdCents: { gt: 0 } }] } }), db.systemSetting.findMany({ where: { key: { in: ['billing:payhere', 'billing:stripe', 'billing:bank'] } } }),
+      db.plan.count({ where: { key: { not: 'FREE' }, isActive: true, OR: [{ priceLkrCents: { gt: 0 } }, { priceUsdCents: { gt: 0 } }] } }), db.systemSetting.findMany({ where: { key: { in: ['billing:payhere', 'billing:stripe', 'billing:paddle', 'billing:bank'] } } }),
       db.errorGroup.count({ where: { resolvedAt: null, service: { not: 'browser' } } }), db.incident.count({ where: { closedAt: null } }),
     ]);
     return {

@@ -12,11 +12,13 @@ import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER, REDIS } from '../../common/infra.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
-import { amountText, GatewayError, PayHere, type Charge, type GatewayEvent } from './gateways.js';
+import { amountText, GatewayError, Paddle, PayHere, type Charge, type GatewayEvent } from './gateways.js';
 import { asAppError, BillingSettings } from './settings.service.js';
 
 const DAY = 86_400_000;
 const SYSTEM: RequestContext = { requestId: 'billing', ip: 'billing', userAgent: null };
+/** The ways to pay that report by themselves. */
+type Online = 'PAYHERE' | 'STRIPE' | 'PADDLE';
 type Sub = Subscription & { plan: Plan };
 type Card = { gateway: Exclude<Gateway, 'GIFT'>; payment: Charge; decidedById?: string; note?: string };
 /** Messages that go out when the database work is safely done. */
@@ -79,7 +81,7 @@ export class BillingService {
 
   async checkout(ctx: OrgContext, input: CheckoutInput): Promise<CheckoutStep> {
     const { currency, gateway } = input;
-    await this.settings.assertWay(currency, gateway);
+    await this.settings.assertWay(ctx.user, currency, gateway);
     const profile = await this.profile(ctx);
     if (!profile) throw new AppError(409, 'PROFILE_MISSING');
     const invoice = await this.db.system.$transaction(async (tx) => {
@@ -94,18 +96,28 @@ export class BillingService {
     const back = `${this.env.APP_URL}/billing/invoices/${invoice.id}?paid=1`;
     const order = { id: invoice.id, title: `OmniAI ${input.kind === 'PLAN' ? title(input.plan) : `${credits(invoice.millicredits)} credits`}`, monthly: input.kind === 'PLAN', amountCents: invoice.totalCents, currency, buyer: profile, back, cancelled: `${this.env.APP_URL}/billing?cancelled=1` };
     if (gateway === 'PAYHERE') return { invoiceId: invoice.id, type: 'form', ...(await this.settings.payhere())!.form(order, this.settings.payhereUrl()) };
+    if (gateway === 'PADDLE') {
+      // The number is noted before the customer can pay: only this transaction pays this order.
+      const transaction = await (await this.settings.paddle())!.checkout(order).catch(asAppError);
+      await this.db.system.invoice.updateMany({ where: { id: invoice.id, status: 'OPEN' }, data: { gatewaySessionId: transaction } });
+      return { invoiceId: invoice.id, type: 'redirect', url: `${this.env.APP_URL}/pay?_ptxn=${transaction}` };
+    }
     const customer = (await this.db.system.subscription.findUnique({ where: { organizationId: ctx.org.id } }))?.gatewayCustomerId ?? null;
-    const { url, sessionId } = await (await this.settings.stripe())!.checkout(order, customer).catch(asAppError);
+    const known = customer?.startsWith('ctm_') ? null : customer; // that one is Paddle's
+    const { url, sessionId } = await (await this.settings.stripe())!.checkout(order, known).catch(asAppError);
     await this.db.system.invoice.updateMany({ where: { id: invoice.id, status: 'OPEN' }, data: { gatewaySessionId: sessionId } });
     return { invoiceId: invoice.id, type: 'redirect', url };
   }
-  private async order(tx: Tx, o: { organizationId: string; userId: string | null; kind: 'PLAN' | 'CREDITS'; planId: string | null; millicredits: bigint; currency: Currency; list: number; coupon: string; gateway: 'PAYHERE' | 'STRIPE' | 'MANUAL'; buyer: Party }): Promise<Invoice> {
-    const percent = o.coupon ? (await this.coupon(tx, o.coupon)).percent : 0, { seller, taxPercent } = await this.settings.seller(), totalCents = afterCoupon(o.list, percent);
+  private async order(tx: Tx, o: { organizationId: string; userId: string | null; kind: 'PLAN' | 'CREDITS'; planId: string | null; millicredits: bigint; currency: Currency; list: number; coupon: string; gateway: Exclude<Gateway, 'GIFT'>; buyer: Party }): Promise<Invoice> {
+    const percent = o.coupon ? (await this.coupon(tx, o.coupon)).percent : 0, { seller, taxPercent } = await this.seller(o.gateway), totalCents = afterCoupon(o.list, percent);
     return tx.invoice.create({ data: {
       organizationId: o.organizationId, createdById: o.userId, kind: o.kind, gateway: o.gateway, planId: o.planId, millicredits: o.millicredits, currency: o.currency, listCents: o.list, couponCode: o.coupon || null, totalCents, taxPercent, taxCents: taxInside(totalCents, taxPercent),
       buyer: o.buyer as unknown as Prisma.InputJsonValue, seller: seller as unknown as Prisma.InputJsonValue,
     } });
   }
+
+  /** Paddle is the seller towards the customer and pays the tax, so none may stand on our paper. */
+  private async seller(gateway: Gateway | null) { const s = await this.settings.seller(); return gateway === 'PADDLE' ? { ...s, taxPercent: 0 } : s; }
 
   /** The customer is back from the gateway. If its message is late, ask there. */
   async refresh(ctx: OrgContext, id: string): Promise<InvoiceDetail> {
@@ -118,6 +130,7 @@ export class BillingService {
   }
   private async ask(i: Invoice) {
     if (i.gateway === 'STRIPE') { const e = i.gatewaySessionId && (await (await this.settings.stripe())?.sessionState(i.gatewaySessionId)); if (e) await this.apply('STRIPE', e); return; }
+    if (i.gateway === 'PADDLE') { const e = i.gatewaySessionId && (await (await this.settings.paddle())?.state(i.gatewaySessionId)); if (e) await this.apply('PADDLE', e); return; }
     const payhere = await this.settings.payhere(), [found] = (await payhere?.find(i.id, null)) ?? [];
     if (!found) return;
     const subscriptionId = i.kind === 'PLAN' ? await payhere!.agreement(i.id) : null;
@@ -158,7 +171,9 @@ export class BillingService {
     await this.cancelAtGateways();
   }
   async portal(ctx: OrgContext): Promise<{ url: string }> {
-    const s = await this.db.system.subscription.findUnique({ where: { organizationId: ctx.org.id } }), stripe = await this.settings.stripe();
+    const s = await this.db.system.subscription.findUnique({ where: { organizationId: ctx.org.id } });
+    if (s?.gateway === 'PADDLE' && s.gatewayCustomerId && s.gatewaySubscriptionId) { const paddle = await this.settings.paddle(); if (paddle) return { url: await paddle.portal(s.gatewayCustomerId, s.gatewaySubscriptionId).catch(asAppError) }; }
+    const stripe = await this.settings.stripe();
     if (s?.gateway !== 'STRIPE' || !s.gatewayCustomerId || !stripe) throw new AppError(409, 'PAYMENT_CLOSED');
     return { url: await stripe.portal(s.gatewayCustomerId, `${this.env.APP_URL}/billing`).catch(asAppError) };
   }
@@ -166,10 +181,10 @@ export class BillingService {
   // --- What gateways report ---
 
   /** Written down before anything else. The answer to the gateway does not wait for the rest. */
-  async receive(gateway: 'PAYHERE' | 'STRIPE', payload: Record<string, unknown>): Promise<string> {
-    const eventKey = gateway === 'STRIPE' ? String(payload.id) : createHash('sha256').update(JSON.stringify(Object.entries(payload).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
+  async receive(gateway: Online, payload: Record<string, unknown>): Promise<string> {
+    const eventKey = gateway === 'STRIPE' ? String(payload.id) : gateway === 'PADDLE' ? String(payload.event_id) : createHash('sha256').update(JSON.stringify(Object.entries(payload).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
     // The number of a card is masked already, but there is no reason to keep it or the name on it.
-    const kept = Object.fromEntries(Object.entries(payload).filter(([k]) => !k.startsWith('card_') && k !== 'md5sig'));
+    const kept = gateway === 'PADDLE' ? Paddle.slim(payload) : Object.fromEntries(Object.entries(payload).filter(([k]) => !k.startsWith('card_') && k !== 'md5sig'));
     await this.db.system.billingEvent.createMany({ data: [{ gateway, eventKey, payload: kept as Prisma.InputJsonValue }], skipDuplicates: true });
     return (await this.db.system.billingEvent.findUniqueOrThrow({ where: { gateway_eventKey: { gateway, eventKey } }, select: { id: true } })).id;
   }
@@ -178,8 +193,8 @@ export class BillingService {
     if (!e || e.processedAt) return;
     try {
       const payload = e.payload as Record<string, unknown>;
-      const event = e.gateway === 'PAYHERE' ? PayHere.read(payload, e.createdAt) : await (async () => { const stripe = await this.settings.stripe(); if (!stripe) throw new Error('Stripe is not set up'); return stripe.read(payload); })();
-      await this.apply(e.gateway as 'PAYHERE' | 'STRIPE', event);
+      const event = e.gateway === 'PAYHERE' ? PayHere.read(payload, e.createdAt) : e.gateway === 'PADDLE' ? Paddle.read(payload) : await (async () => { const stripe = await this.settings.stripe(); if (!stripe) throw new Error('Stripe is not set up'); return stripe.read(payload); })();
+      await this.apply(e.gateway as Online, event);
       await this.db.system.billingEvent.update({ where: { id: e.id }, data: { processedAt: new Date(), error: null } });
     } catch (error) {
       this.logger.error({ event: e.id, gateway: e.gateway, err: (error as Error).message }, 'payment message could not be worked on');
@@ -187,11 +202,12 @@ export class BillingService {
       if (attempts === 3) await this.tellAdmins('billing.problem', {});
     }
   }
-  async apply(gateway: 'PAYHERE' | 'STRIPE', event: GatewayEvent) {
+  async apply(gateway: Online, event: GatewayEvent) {
     switch (event.type) {
       case 'paid': return this.paid({ gateway, payment: event });
       case 'failed': return this.failed(gateway, event);
       case 'ended': return this.ended(gateway, event.subscriptionId);
+      case 'refundRefused': return this.refundRefused(gateway, event.paymentId);
       case 'refunded': case 'chargeback': return this.returned(gateway, event.paymentId, event.type === 'refunded' ? 'REFUNDED' : 'CHARGEBACK', { takeCredits: true });
     }
   }
@@ -216,6 +232,8 @@ export class BillingService {
       };
 
       if (fresh && fresh.status !== 'PAID' && fresh.status !== 'REFUNDED') {
+        // At Paddle the browser may name an order, so its number alone proves nothing.
+        if (fresh.gateway !== gateway || (gateway === 'PADDLE' && fresh.gatewaySessionId !== c.paymentId)) return review('this payment belongs to another order');
         if (c.currency !== fresh.currency || c.amountCents !== fresh.totalCents) return review(`expected ${amountText(fresh.totalCents)} ${fresh.currency}`);
         if (fresh.couponCode) await tx.coupon.updateMany({ where: { code: fresh.couponCode }, data: { uses: { increment: 1 } } });
         if (fresh.kind === 'CREDITS') {
@@ -253,7 +271,7 @@ export class BillingService {
 
   /** The next month of the same plan at the agreed price. */
   private async again(tx: Tx, sub: Sub): Promise<Prisma.InvoiceUncheckedCreateInput & { gateway: 'MANUAL' }> {
-    const [{ seller, taxPercent }, profile, before] = [await this.settings.seller(), await tx.billingProfile.findUnique({ where: { organizationId: sub.organizationId } }), await tx.invoice.findFirst({ where: { organizationId: sub.organizationId, kind: 'PLAN', planId: sub.planId, status: 'PAID' }, orderBy: { createdAt: 'desc' } })];
+    const [{ seller, taxPercent }, profile, before] = [await this.seller(sub.gateway), await tx.billingProfile.findUnique({ where: { organizationId: sub.organizationId } }), await tx.invoice.findFirst({ where: { organizationId: sub.organizationId, kind: 'PLAN', planId: sub.planId, status: 'PAID' }, orderBy: { createdAt: 'desc' } })];
     const total = sub.priceCents!;
     return {
       organizationId: sub.organizationId, kind: 'PLAN', gateway: 'MANUAL', planId: sub.planId, millicredits: sub.plan.monthlyMillicredits, currency: sub.currency!, listCents: before?.listCents ?? total, couponCode: sub.couponCode, totalCents: total, taxPercent, taxCents: taxInside(total, taxPercent),
@@ -277,7 +295,7 @@ export class BillingService {
     return tx.invoice.update({ where: { id: i.id }, data: { ...period, status: 'PAID', number: `INV-${year}-${String(last).padStart(5, '0')}`, paidAt: payment.paidAt } });
   }
 
-  private async failed(gateway: 'PAYHERE' | 'STRIPE', e: Extract<GatewayEvent, { type: 'failed' }>) {
+  private async failed(gateway: Online, e: Extract<GatewayEvent, { type: 'failed' }>) {
     const late = await this.db.system.$transaction(async (tx) => {
       const found = await tx.subscription.findUnique({ where: { gateway_gatewaySubscriptionId: { gateway, gatewaySubscriptionId: e.subscriptionId } } });
       if (!found) return null;
@@ -289,7 +307,7 @@ export class BillingService {
     if (late) await this.late(late);
   }
   /** The gateway stopped by itself, or somebody stopped it there. */
-  private async ended(gateway: 'PAYHERE' | 'STRIPE', subscriptionId: string) {
+  private async ended(gateway: Online, subscriptionId: string) {
     const told = await this.db.system.$transaction(async (tx) => {
       const found = await tx.subscription.findUnique({ where: { gateway_gatewaySubscriptionId: { gateway, gatewaySubscriptionId: subscriptionId } } });
       if (!found) return null;
@@ -310,13 +328,14 @@ export class BillingService {
       if (!found) throw new Error(`refund of the unknown payment ${gatewayPaymentId}`);
       const sub = await this.lock(tx, found.organizationId), payment = await tx.payment.findUniqueOrThrow({ where: { id: found.id }, include: { invoice: true } });
       if (payment.status === 'REFUNDED' || payment.status === 'CHARGEBACK') return null;
+      const take = payment.refundTakesCredits ?? o.takeCredits; // what the administrator chose when asking Paddle
       const counted = payment.status === 'SUCCEEDED', invoice = payment.invoice;
-      await tx.payment.update({ where: { id: payment.id }, data: { status, refundedAt: new Date(), ...(o.note && { note: o.note }) } });
+      await tx.payment.update({ where: { id: payment.id }, data: { status, refundedAt: new Date(), refundAskedAt: null, ...(o.note && { note: o.note }) } });
       if (counted && invoice?.status === 'PAID') {
         await tx.invoice.update({ where: { id: invoice.id }, data: { status: 'REFUNDED' } });
-        if (o.takeCredits) await this.credits.take(tx, sub.organizationId, invoice.millicredits, 'ADMIN_ADJUSTMENT', `refund:${payment.id}`, { reason: status });
+        if (take) await this.credits.take(tx, sub.organizationId, invoice.millicredits, 'ADMIN_ADJUSTMENT', `refund:${payment.id}`, { reason: status });
         // The month that is running was paid with this money.
-        if (invoice.kind === 'PLAN' && sub.planId === invoice.planId && sub.gateway === gateway && invoice.periodEnd?.getTime() === sub.currentPeriodEnd?.getTime()) { await this.endAgreement(tx, sub); await this.toFree(tx, sub, new Date(), o.takeCredits); }
+        if (invoice.kind === 'PLAN' && sub.planId === invoice.planId && sub.gateway === gateway && invoice.periodEnd?.getTime() === sub.currentPeriodEnd?.getTime()) { await this.endAgreement(tx, sub); await this.toFree(tx, sub, new Date(), take); }
       }
       await this.audit.record(tx, o.ctx ?? SYSTEM, status === 'REFUNDED' ? 'billing.refunded' : 'billing.chargeback', sub.organizationId, { number: invoice?.number ?? '', amount: `${amountText(payment.amountCents)} ${payment.currency}` });
       return { org: sub.organizationId, amount: `${amountText(payment.amountCents)} ${payment.currency}` };
@@ -324,6 +343,18 @@ export class BillingService {
     if (!done) return;
     if (status === 'REFUNDED') await this.tell(done.org, 'billing.refunded', { amount: done.amount }); else await this.tellAdmins('billing.problem', {});
     await this.cancelAtGateways();
+  }
+
+  /** Paddle was asked and thinks about it. Until it agrees, the customer keeps what was bought. */
+  async refundAsked(payment: Payment, takeCredits: boolean, note: string, ctx: RequestContext) {
+    await this.db.system.$transaction(async (tx) => {
+      const { count } = await tx.payment.updateMany({ where: { id: payment.id, status: payment.status }, data: { refundAskedAt: new Date(), refundTakesCredits: takeCredits, note } });
+      if (count) await this.audit.record(tx, ctx, 'billing.refund_asked', payment.organizationId, { amount: `${amountText(payment.amountCents)} ${payment.currency}` });
+    });
+  }
+  private async refundRefused(gateway: Online, gatewayPaymentId: string) {
+    const [p] = await this.db.system.payment.updateManyAndReturn({ where: { gateway, gatewayPaymentId, refundAskedAt: { not: null } }, data: { refundAskedAt: null, refundTakesCredits: null } });
+    if (p) await this.tellAdmins('billing.refundRefused', { workspace: await this.workspace(p.organizationId), amount: `${amountText(p.amountCents)} ${p.currency}`, href: '/admin/payments' });
   }
 
   // --- Changing a subscription ---
@@ -340,7 +371,7 @@ export class BillingService {
     const open = await this.db.system.gatewayCancellation.findMany({ where: { doneAt: null, ...(!all && { attempts: 0 }) }, take: 50, orderBy: { createdAt: 'asc' } });
     for (const c of open) {
       try {
-        const gateway = c.gateway === 'STRIPE' ? await this.settings.stripe() : await this.settings.payhere();
+        const gateway = c.gateway === 'STRIPE' ? await this.settings.stripe() : c.gateway === 'PADDLE' ? await this.settings.paddle() : await this.settings.payhere();
         if (!gateway) throw new GatewayError('GATEWAY_KEY', 'not set up');
         await gateway.cancel(c.gatewaySubscriptionId);
         await this.db.system.gatewayCancellation.update({ where: { id: c.id }, data: { doneAt: new Date(), error: null } });
@@ -412,6 +443,7 @@ export class BillingService {
   }
   private async look(s: Sub) {
     if (s.gateway === 'STRIPE') { for (const c of (await (await this.settings.stripe())?.paidInvoices(s.gatewaySubscriptionId!)) ?? []) await this.paid({ gateway: 'STRIPE', payment: c }); return; }
+    if (s.gateway === 'PADDLE') { for (const c of (await (await this.settings.paddle())?.paidMonths(s.gatewaySubscriptionId!)) ?? []) await this.paid({ gateway: 'PADDLE', payment: c }); return; }
     const first = await this.db.system.payment.findFirst({ where: { gateway: 'PAYHERE', gatewaySubscriptionId: s.gatewaySubscriptionId, invoiceId: { not: null } }, orderBy: { createdAt: 'asc' } });
     if (first) for (const c of (await (await this.settings.payhere())?.find(first.invoiceId!, s.gatewaySubscriptionId)) ?? []) await this.paid({ gateway: 'PAYHERE', payment: c });
   }
@@ -439,7 +471,7 @@ export class BillingService {
   }
   private async tellAdmins(type: string, params: Record<string, string>) {
     const admins = await this.db.system.user.findMany({ where: { platformRole: 'ADMIN', suspendedAt: null }, select: { id: true }, take: 50 });
-    await this.db.system.notification.createMany({ data: admins.map(({ id }) => ({ userId: id, type, params: { ...params, href: '/admin/billing' } })) });
+    await this.db.system.notification.createMany({ data: admins.map(({ id }) => ({ userId: id, type, params: { href: '/admin/billing', ...params } })) });
   }
   private async workspace(id: string) { return (await this.db.system.organization.findUnique({ where: { id }, select: { name: true } }))?.name ?? ''; }
 }

@@ -44,7 +44,7 @@ export function startFakeOpenRouter(port = 4555) {
     const url = new URL(req.url, 'http://x');
     const json = (status, body, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
     if (url.pathname === '/favicon.ico') return json(404, {});
-    if (/^\/(payhere|stripe)\//.test(url.pathname)) return handlePayments(req, res, url, state.payments, json);
+    if (/^\/(payhere|stripe|paddle)\//.test(url.pathname)) return handlePayments(req, res, url, state.payments, json);
     if (/^\/((google|microsoft|telegram|n8n)\/|calendar\.ics|not-a-calendar)/.test(url.pathname)) return handleOutside(req, res, url, state.outside, json);
     if (url.pathname === '/outside') return json(200, state.outside);
     if (url.pathname.startsWith('/graph/')) return handleMeta(req, res, url, state.meta, json);

@@ -5,7 +5,7 @@ import { aiConfig, loadEnv } from '@omniai/shared/server';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript, shared with the browser tests
-import { newPayments, PAYHERE, payhereNote, signStripe, STRIPE_KEY, stripeInvoice } from '../../../tests/fake-payments.mjs';
+import { newPayments, PADDLE_KEY, PADDLE_TEST_KEY, paidTransaction, PAYHERE, payhereNote, signPaddle, signStripe, STRIPE_KEY, STRIPE_TEST_KEY, stripeInvoice } from '../../../tests/fake-payments.mjs';
 // @ts-expect-error plain JavaScript, shared with the browser tests
 import { startFakeOpenRouter } from '../../../tests/fake-openrouter.mjs';
 import { BillingService } from '../dist/modules/billing/billing.service.js';
@@ -14,7 +14,7 @@ import { startApp } from './helpers.js';
 let t: Awaited<ReturnType<typeof startApp>>;
 type User = Awaited<ReturnType<typeof t.signUp>>;
 type Json = Record<string, unknown>;
-interface Payments { payhere: { cancelled: string[]; refunds: Json[]; payments: Json[]; subs: Record<string, Json>; down: boolean }; stripe: { hooks: { url: string; secret: string; events: string[] }[]; sessions: Record<string, Json & { order: string; amount: number; interval: string | null; customer: string | null; paid: boolean }>; invoices: Json[]; cancelled: string[]; refunds: string[] } }
+interface Payments { payhere: { cancelled: string[]; refunds: Json[]; payments: Json[]; subs: Record<string, Json>; down: boolean; wrongDomain: boolean }; stripe: { hooks: { url: string; secret: string; events: string[] }[]; sessions: Record<string, Json & { order: string; amount: number; interval: string | null; customer: string | null; paid: boolean }>; invoices: Json[]; cancelled: string[]; refunds: string[] }; paddle: { link: string | null; hooks: { destination: string; endpoint_secret_key: string; subscribed_events: string[] }[]; tokens: Json[]; transactions: Record<string, Json & { id: string }>; cancelled: string[]; refunds: Json[]; lacks: string | null; noDomain: boolean; approves?: boolean } }
 let fake: { state: { payments: Payments }; close: () => Promise<void> };
 let admin: User, user: User, billing: BillingService;
 const DAY = 86_400_000;
@@ -77,7 +77,7 @@ it('calculates months, discounts and tax', () => {
 describe('setting up', () => {
   it('sells nothing until an administrator set prices and a gateway', async () => {
     expect((await t.api('post', '/billing/checkout', { ...me(), body: { kind: 'PLAN', plan: 'PRO', currency: 'LKR', gateway: 'PAYHERE' } }).expect(409)).body.error.code).toBe('GATEWAY_NOT_READY');
-    expect(await get('/billing/ways')).toEqual({ LKR: [], USD: [], test: false });
+    expect(await get('/billing/ways')).toEqual({ LKR: [], USD: [], test: [] });
     expect(await get('/billing/packs')).toEqual([]);
     for (const path of ['/admin/billing', '/admin/billing/settings', '/admin/billing/payments', '/admin/billing/workspaces']) await t.api('get', path, me()).expect(403);
     const plan = { priceLkrCents: 990_000, priceUsdCents: 3500, monthlyCredits: 20_000, maxMembers: 10, maxAgents: 50, maxWorkflows: 25, maxWhatsapp: 1, video: true, customRoles: false, trialDays: 7, trialCredits: 1000, isActive: true };
@@ -97,12 +97,42 @@ describe('setting up', () => {
     for (let i = 0; i < 2; i++) await t.api('put', '/admin/billing/settings/stripe', { ...root(), body: { secretKey: STRIPE_KEY } }).expect(204);
     expect(fake.state.payments.stripe.hooks).toMatchObject([{ url: 'http://localhost:3000/api/v1/billing/webhooks/stripe', events: expect.arrayContaining(['invoice.paid']) }]); // the old one was replaced
     const shown = await t.api('get', '/admin/billing/settings', root()).expect(200);
-    expect(shown.body).toMatchObject({ payhere: { merchantId: PAYHERE.merchantId, hint: '…cret', sandbox: true }, stripe: { hint: '…y123', test: true } });
+    expect(shown.body).toMatchObject({ payhere: { merchantId: PAYHERE.merchantId, hint: '…cret', sandbox: false }, stripe: { hint: '…y123', test: false }, paddle: null });
     const stored = JSON.stringify(await t.prisma.systemSetting.findMany());
     for (const secret of [PAYHERE.merchantSecret, PAYHERE.appSecret, STRIPE_KEY, fake.state.payments.stripe.hooks[0]!.secret]) { expect(shown.text).not.toContain(secret); expect(stored).not.toContain(secret); }
     await t.api('put', '/admin/billing/settings/bank', { ...root(), body: { enabled: true, details: '' } }).expect(400);
     await t.api('put', '/admin/billing/settings/bank', { ...root(), body: { enabled: true, details: 'Bank of Ceylon, 123' } }).expect(204);
-    expect(await get('/billing/ways')).toEqual({ LKR: ['PAYHERE', 'MANUAL'], USD: ['STRIPE', 'MANUAL'], test: true });
+    expect(await get('/billing/ways')).toEqual({ LKR: ['PAYHERE', 'MANUAL'], USD: ['STRIPE', 'MANUAL'], test: [] });
+  });
+
+  it('says what to do when PayHere allows the key only for another domain', async () => {
+    fake.state.payments.payhere.wrongDomain = true;
+    const r = await t.api('put', '/admin/billing/settings/payhere', { ...root(), body: PAYHERE }).expect(409);
+    fake.state.payments.payhere.wrongDomain = false;
+    expect(r.body.error).toMatchObject({ code: 'GATEWAY_DOMAIN', details: [{ field: 'said', message: 'Access denied for the domain' }] });
+  });
+
+  it('lets only administrators pay in test mode', async () => {
+    await t.api('put', '/admin/billing/settings/payhere', { ...root(), body: { ...PAYHERE, sandbox: true, usd: true } }).expect(204);
+    await t.api('put', '/admin/billing/settings/stripe', { ...root(), body: { secretKey: STRIPE_TEST_KEY } }).expect(204);
+    await t.api('put', '/admin/billing/settings/paddle', { ...root(), body: { apiKey: PADDLE_TEST_KEY } }).expect(204);
+    // Test cards are printed in every manual: with them, anybody could have credits for nothing.
+    expect(await get('/billing/ways')).toEqual({ LKR: ['MANUAL'], USD: ['MANUAL'], test: [] });
+    await t.api('put', '/billing/profile', { ...me(), body: PROFILE }).expect(204);
+    for (const [currency, gateway] of [['LKR', 'PAYHERE'], ['USD', 'PAYHERE'], ['USD', 'STRIPE'], ['USD', 'PADDLE']]) expect((await t.api('post', '/billing/checkout', { ...me(), body: { kind: 'PLAN', plan: 'PRO', currency, gateway } }).expect(409)).body.error.code).toBe('GATEWAY_NOT_READY');
+    expect(await t.prisma.invoice.count({ where: { organizationId: user.org } })).toBe(0);
+    const boss = { cookie: admin.cookie, org: admin.org };
+    expect(await get('/billing/ways', boss)).toEqual({ LKR: ['PAYHERE', 'MANUAL'], USD: ['STRIPE', 'PADDLE', 'PAYHERE', 'MANUAL'], test: ['PAYHERE', 'STRIPE', 'PADDLE'] });
+    // An administrator tries it out. While that plan runs, the account cannot be changed under it.
+    await t.api('put', '/billing/profile', { ...boss, body: PROFILE }).expect(204);
+    await payPayhere(await buy({}, boss));
+    expect(await sub(boss)).toMatchObject({ plan: 'PRO', gateway: 'PAYHERE' });
+    expect((await t.api('put', '/admin/billing/settings/payhere', { ...root(), body: PAYHERE }).expect(409)).body.error.code).toBe('PAYMENT_CLOSED');
+    await t.api('post', '/billing/cancel', boss).expect(204);
+    await t.api('put', '/admin/billing/settings/payhere', { ...root(), body: PAYHERE }).expect(204);
+    await t.api('put', '/admin/billing/settings/stripe', { ...root(), body: { secretKey: STRIPE_KEY } }).expect(204);
+    await t.api('delete', '/admin/billing/settings/paddle', root()).expect(204);
+    expect(await get('/billing/ways')).toEqual({ LKR: ['PAYHERE', 'MANUAL'], USD: ['STRIPE', 'MANUAL'], test: [] });
   });
 });
 
@@ -301,6 +331,182 @@ describe('Stripe', () => {
     const again = await payStripe((await dollars()).invoiceId);
     await stripe('charge.dispute.created', { payment_intent: `pi_of_${again.invoice}` });
     expect(await t.prisma.payment.findFirst({ where: { gatewayPaymentId: again.invoice } })).toMatchObject({ status: 'CHARGEBACK' });
+  });
+});
+
+describe('Paddle', () => {
+  const paddle = () => fake.state.payments.paddle;
+  const tell = async (type: string, data: Json, id = `evt_p${++n}`) => {
+    const raw = JSON.stringify({ event_id: id, event_type: type, data });
+    const r = await request(t.app.getHttpServer()).post('/api/v1/billing/webhooks/paddle').set('content-type', 'application/json').set('paddle-signature', signPaddle(paddle().hooks.at(-1)!.endpoint_secret_key, raw)).send(raw);
+    await events();
+    return r;
+  };
+  const dollars = (more: Json = {}) => buy({ currency: 'USD', gateway: 'PADDLE', ...more });
+  const idOf = (o: { url: string }) => new URL(o.url).searchParams.get('_ptxn')!;
+  type Paid = Json & { id: string; subscription_id: string };
+  const pay = async (o: { url: string }, more: Json = {}) => { const id = idOf(o), x = paidTransaction(paddle().transactions[id], more) as Paid; paddle().transactions[id] = x; await tell('transaction.completed', x); return x; };
+  const again = (x: Paid, more: Json = {}) => ({ ...x, id: `txn_again${++n}`, origin: 'subscription_recurring', ...more });
+  const paymentOf = (id: string) => t.prisma.payment.findFirstOrThrow({ where: { gatewayPaymentId: id } });
+  beforeEach(async () => { await t.api('put', '/billing/profile', { ...me(), body: PROFILE }).expect(204); });
+
+  it('prepares the account by itself, and names what the key may not do', async () => {
+    const put = (apiKey: string) => t.api('put', '/admin/billing/settings/paddle', { ...root(), body: { apiKey } });
+    expect((await t.api('get', '/billing/paddle').expect(409)).body.error.code).toBe('GATEWAY_NOT_READY');
+    await put('sk_live_something').expect(400);
+    await t.api('put', '/admin/billing/settings/paddle', { ...me(), body: { apiKey: PADDLE_KEY } }).expect(403);
+    expect((await put(PADDLE_KEY.replace('good', 'evil')).expect(409)).body.error.code).toBe('GATEWAY_KEY');
+    paddle().lacks = 'adjustments';
+    expect((await put(PADDLE_KEY).expect(409)).body.error).toMatchObject({ code: 'GATEWAY_KEY', details: [{ message: expect.stringContaining('(adjustment.write)') }] });
+    paddle().lacks = null; paddle().noDomain = true; paddle().link = null;
+    expect((await put(PADDLE_KEY).expect(409)).body.error).toMatchObject({ code: 'GATEWAY_REFUSED', details: [{ message: expect.stringContaining('not approved') }] });
+    paddle().noDomain = false; paddle().hooks = []; paddle().tokens = [];
+    for (let i = 0; i < 2; i++) await put(PADDLE_KEY).expect(204);
+    expect(paddle().link).toBe('http://localhost:3000/pay');
+    expect(paddle().hooks).toMatchObject([{ destination: 'http://localhost:3000/api/v1/billing/webhooks/paddle', subscribed_events: expect.arrayContaining(['transaction.completed', 'adjustment.updated']) }]);
+    expect(paddle().tokens).toHaveLength(1);
+    expect((await t.api('get', '/billing/paddle').expect(200)).body).toEqual({ token: paddle().tokens[0]!.token, test: false });
+    const shown = await t.api('get', '/admin/billing/settings', root()).expect(200), stored = JSON.stringify(await t.prisma.systemSetting.findMany());
+    expect(shown.body.paddle).toEqual({ hint: '…cdef', test: false });
+    for (const secret of [PADDLE_KEY, paddle().hooks[0]!.endpoint_secret_key]) { expect(shown.text).not.toContain(secret); expect(stored).not.toContain(secret); }
+    paddle().link = 'https://other-product.example/buy';
+    await put(PADDLE_KEY).expect(204);
+    expect(paddle().link).toBe('https://other-product.example/buy'); // belongs to somebody else
+  });
+
+  it('starts, renews and ends a plan', async () => {
+    const o = await dollars();
+    expect(o).toMatchObject({ type: 'redirect', url: expect.stringMatching(/^http:\/\/localhost:3000\/pay\?_ptxn=txn_/) });
+    expect(paddle().transactions[idOf(o)]).toMatchObject({ currency_code: 'USD', custom_data: { invoice_id: o.invoiceId }, items: [{ quantity: 1, price: { tax_mode: 'internal', unit_price: { amount: '3500', currency_code: 'USD' }, billing_cycle: { interval: 'month', frequency: 1 } } }] });
+    expect(await sub()).toMatchObject({ plan: 'FREE' });
+    const paid = await pay(o);
+    expect(await sub()).toMatchObject({ plan: 'PRO', gateway: 'PADDLE', currency: 'USD', priceCents: 3500 });
+    expect(await wallet()).toEqual({ all: 20_500, plan: 20_000 });
+    // Paddle pays the tax, so none stands on our paper, although 18% are set.
+    expect(await get<InvoiceDetail>(`/billing/invoices/${o.invoiceId}`)).toMatchObject({ status: 'PAID', totalCents: 3500, taxPercent: 0, taxCents: 0 });
+    expect(JSON.stringify(await t.prisma.billingEvent.findMany({ where: { gateway: 'PADDLE' } }))).not.toMatch(/RAJAN|4242/);
+    const end = (await sub()).currentPeriodEnd, next = again(paid);
+    await tell('transaction.completed', next, 'evt_twice'); await tell('transaction.completed', next, 'evt_twice'); await tell('transaction.completed', next);
+    expect((await sub()).currentPeriodStart).toBe(end);
+    expect(await get<InvoiceItem[]>('/billing/invoices')).toHaveLength(2);
+    expect(await wallet()).toEqual({ all: 20_500, plan: 20_000 });
+    expect((await t.api('post', '/billing/portal', me()).expect(200)).body.url).toContain('/paddle/portal/ctm_');
+    // Changing the card is a transaction without money.
+    await tell('transaction.completed', again(paid, { origin: 'subscription_payment_method_change', details: { totals: { total: '0', discount: '0' } } }));
+    expect(await get<InvoiceItem[]>('/billing/invoices')).toHaveLength(2);
+    await tell('subscription.past_due', { id: paid.subscription_id, status: 'past_due', items: paid.items });
+    expect((await sub()).status).toBe('PAST_DUE');
+    await tell('transaction.completed', again(paid));
+    expect((await sub()).status).toBe('ACTIVE');
+    await tell('subscription.updated', { id: paid.subscription_id, scheduled_change: null });
+    expect((await sub()).status).toBe('ACTIVE');
+    await tell('subscription.updated', { id: paid.subscription_id, scheduled_change: { action: 'cancel' } });
+    expect((await sub())).toMatchObject({ plan: 'PRO', status: 'CANCELLED' });
+  });
+
+  it('cancels at Paddle, and does not mind that it was done there already', async () => {
+    const paid = await pay(await dollars());
+    paddle().cancelled.push(paid.subscription_id);
+    await t.api('post', '/billing/cancel', me()).expect(204);
+    expect(await sub()).toMatchObject({ plan: 'PRO', status: 'CANCELLED' });
+    expect(await t.prisma.gatewayCancellation.findFirst({ where: { gatewaySubscriptionId: paid.subscription_id } })).toMatchObject({ doneAt: expect.any(Date) });
+    const other = await pay(await dollars({ plan: 'STARTER' }));
+    await t.api('post', '/billing/cancel', me()).expect(204);
+    expect(paddle().cancelled).toContain(other.subscription_id);
+  });
+
+  it('gives nothing for a changed order or somebody else’s number', async () => {
+    const o = await dollars(), x = paddle().transactions[idOf(o)]!, item = (x.items as Json[])[0]!;
+    // The browser may open a purchase of its own and claim that it pays this order.
+    await tell('transaction.completed', paidTransaction({ ...x, id: 'txn_own' }, { origin: 'web', subscription_id: 'sub_own' }));
+    expect((await sub()).plan).toBe('FREE');
+    expect(await paymentOf('txn_own')).toMatchObject({ status: 'REVIEW', note: 'this payment belongs to another order' });
+    expect(paddle().cancelled).toContain('sub_own');
+    // Nor may it lower the price with a discount or more of something cheaper.
+    await pay(o, { details: { totals: { total: '100', discount: '3400' } } });
+    expect((await sub()).plan).toBe('FREE');
+    expect(await paymentOf(idOf(o))).toMatchObject({ status: 'REVIEW', amountCents: 100 });
+    const second = await dollars();
+    await pay(second, { items: [{ ...item, quantity: 2 }], details: { totals: { total: '7000', discount: '0' } } });
+    expect((await sub()).plan).toBe('FREE');
+    // An order for a bank transfer cannot be paid by naming it at Paddle.
+    const bank = await buy({ currency: 'USD', gateway: 'MANUAL' });
+    await tell('transaction.completed', paidTransaction({ ...x, id: 'txn_bank', custom_data: { invoice_id: bank.invoiceId } }));
+    expect((await sub()).plan).toBe('FREE');
+  });
+
+  it('takes our own price, also when the card is charged in euros or without tax', async () => {
+    await pay(await dollars(), { currency_code: 'EUR', details: { totals: { total: '2541', discount: '0' } } });
+    expect(await sub()).toMatchObject({ plan: 'PRO', currency: 'USD', priceCents: 3500 });
+  });
+
+  it('believes only signed and fresh messages', async () => {
+    const raw = JSON.stringify({ event_id: 'evt_bad', event_type: 'transaction.completed', data: {} }), secret = paddle().hooks.at(-1)!.endpoint_secret_key, now = Math.floor(Date.now() / 1000);
+    const send = (header: string, body = raw) => request(t.app.getHttpServer()).post('/api/v1/billing/webhooks/paddle').set('content-type', 'application/json').set('paddle-signature', header).send(body);
+    for (const header of [signPaddle('other', raw), signPaddle(secret, raw, now - 3600), signPaddle(secret, raw).replace(/ts=\d+/, `ts=${now + 1}`), signPaddle(secret, raw).replace(/ts=\d+/, 'ts=x'), 'nonsense', `ts=${now};h1=`]) await send(header).expect(401);
+    await send(signPaddle(secret, raw), raw.replace('evt_bad', 'evt_worse')).expect(401);
+    expect(await t.prisma.billingEvent.count({ where: { eventKey: { startsWith: 'evt_bad' } } })).toBe(0);
+    await send(signPaddle(secret, raw).replace(';h1', `;h1=${'0'.repeat(64)};h1`)).expect(200); // two while the secret is being changed
+  });
+
+  it('finds payments whose messages were lost', async () => {
+    const o = await dollars(), id = idOf(o);
+    await t.api('post', `/billing/invoices/${o.invoiceId}/refresh`, me()).expect(200);
+    expect((await sub()).plan).toBe('FREE');
+    const paid = paidTransaction(paddle().transactions[id]) as Paid; paddle().transactions[id] = paid;
+    const redis = (billing as unknown as { redis: { del: (k: string) => Promise<unknown> } }).redis;
+    await redis.del(`billing:ask:${o.invoiceId}`);
+    expect((await t.api('post', `/billing/invoices/${o.invoiceId}/refresh`, me()).expect(200)).body.status).toBe('PAID');
+    const next = again(paid), end = new Date((await sub()).currentPeriodEnd!); paddle().transactions[next.id] = next;
+    await billing.sweep(new Date(end.getTime() + 7 * 3_600_000));
+    expect(await sub()).toMatchObject({ plan: 'PRO', status: 'ACTIVE', currentPeriodStart: end.toISOString() });
+  });
+
+  it('waits with a refund until Paddle has agreed', async () => {
+    const paid = await pay(await dollars()), p = await paymentOf(paid.id), refund = (body: Json = {}) => t.api('post', `/admin/billing/payments/${p.id}/refund`, { ...root(), body: { reason: 'Bought by mistake', takeCredits: false, ...body } });
+    const row = async () => (await get<{ items: AdminPayment[] }>('/admin/billing/payments', root())).items.find((x) => x.id === p.id);
+    await refund().expect(204);
+    expect(paddle().refunds.at(-1)).toMatchObject({ action: 'refund', type: 'full', transaction_id: paid.id, reason: 'Bought by mistake' });
+    expect(await sub()).toMatchObject({ plan: 'PRO', status: 'ACTIVE' });
+    expect(await row()).toMatchObject({ status: 'SUCCEEDED', refundAsked: true, canRefund: false });
+    await refund().expect(409);
+    // Paddle says no: everything is as before, and the administrators hear about it.
+    await tell('adjustment.updated', { id: 'adj_1', action: 'refund', type: 'full', status: 'rejected', transaction_id: paid.id });
+    expect(await row()).toMatchObject({ status: 'SUCCEEDED', refundAsked: false, canRefund: true });
+    expect((await get<{ items: { type: string }[] }>('/notifications', root())).items[0]!.type).toBe('billing.refundRefused');
+    paddle().refunds = [];
+    await refund().expect(204);
+    await tell('adjustment.created', { id: 'adj_2', action: 'refund', type: 'full', status: 'pending_approval', transaction_id: paid.id });
+    expect((await sub()).plan).toBe('PRO');
+    await tell('adjustment.updated', { id: 'adj_2', action: 'refund', type: 'full', status: 'approved', transaction_id: paid.id });
+    expect(await sub()).toMatchObject({ plan: 'FREE' });
+    expect(await row()).toMatchObject({ status: 'REFUNDED', refundAsked: false });
+    expect(await wallet()).toEqual({ all: 500, plan: 0 }); // as chosen when it was asked for: nothing bought is taken
+    expect(paddle().cancelled).toContain(paid.subscription_id);
+  });
+
+  it('handles refunds and disputes made at Paddle', async () => {
+    const paid = await pay(await dollars());
+    await tell('adjustment.created', { action: 'refund', type: 'partial', status: 'approved', transaction_id: paid.id, items: [{ type: 'partial' }] });
+    await tell('adjustment.created', { action: 'chargeback_warning', type: 'full', status: 'approved', transaction_id: paid.id });
+    expect((await sub()).plan).toBe('PRO');
+    await tell('adjustment.created', { action: 'refund', type: 'partial', status: 'approved', transaction_id: paid.id, items: [{ type: 'full' }] });
+    expect((await sub()).plan).toBe('FREE');
+    const other = await pay(await dollars());
+    await tell('adjustment.created', { action: 'chargeback', type: 'full', status: 'approved', transaction_id: other.id });
+    expect(await paymentOf(other.id)).toMatchObject({ status: 'CHARGEBACK' });
+    paddle().approves = true;
+    const third = await pay(await dollars());
+    await t.api('post', `/admin/billing/payments/${(await paymentOf(third.id)).id}/refund`, { ...root(), body: { reason: 'At once' } }).expect(204);
+    expect((await sub()).plan).toBe('FREE');
+    paddle().approves = false;
+  });
+
+  it('keeps the customer numbers of Stripe and Paddle apart', async () => {
+    await pay(await dollars({ plan: 'STARTER' }));
+    const o = await buy({ currency: 'USD', gateway: 'STRIPE' });
+    expect(Object.values(fake.state.payments.stripe.sessions).find((s) => s.order === o.invoiceId)!.customer).toBeNull();
+    expect((await t.api('delete', '/admin/billing/settings/paddle', root()).expect(409)).body.error.code).toBe('PAYMENT_CLOSED'); // somebody still pays
   });
 });
 

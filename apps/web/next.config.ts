@@ -18,6 +18,8 @@ const config: NextConfig = {
         { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
       ],
     },
+    // Paddle opens its window only for a site it knows, so it may see the name of this one, but no address.
+    { source: '/pay', headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
   ],
 };
 

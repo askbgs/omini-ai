@@ -204,7 +204,7 @@ push messages on the phone (reminders arrive at the bell and by email).
 ## Billing
 
 ```
-browser -> order (invoice, OPEN) -> PayHere form / Stripe page / bank details
+browser -> order (invoice, OPEN) -> PayHere form / Stripe page / Paddle window on /pay / bank details
 gateway -> signed message -> billing_events -> one transaction: payment, invoice number, plan, credits
 ```
 
@@ -224,6 +224,14 @@ gateway -> signed message -> billing_events -> one transaction: payment, invoice
 |---|---|---|
 | PayHere | LKR, and USD if PayHere allows it for the account | Recurring API for plans. The Merchant API cancels, refunds and finds lost payments |
 | Stripe | USD | Checkout and customer portal. OmniAI registers its webhook itself |
+| Paddle | USD | Merchant of record: Paddle is the seller, pays the tax and sends the receipt, so our own paper shows no tax. OmniAI sets up the payment link, the webhook and the browser token itself. Refunds wait for Paddle's decision (`refund_asked_at`) |
+
+Rules for Paddle: a payment counts for an order only if its transaction number is the one noted at checkout, because the browser can name any order in `custom_data`.
+Our price in dollars is compared, not the amount on the card, which may be in another currency or without tax. A discount, a second item or another quantity makes the payment a
+case for a person. Its script may only run on `/pay`; the content policy of every other page does not know Paddle.
+
+**Test mode is for administrators.** Test cards are public, but the credits they buy cost real money at the AI services. So a gateway with test keys is neither shown to nor
+accepted from anyone else (`BillingSettings.ways`). Test and live keys cannot be exchanged while a plan runs through them.
 | Bank transfer | both | An administrator confirms each transfer. The next month is announced five days before |
 
 Not built: yearly plans, proration, partial refunds, several plans at once, wallets of other gateways.

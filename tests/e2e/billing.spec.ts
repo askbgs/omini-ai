@@ -68,9 +68,26 @@ test('gateways are tried before they are saved', async () => {
   await expect(ph.getByRole('alert')).toContainText('did not accept these keys');
   await ph.getByLabel('App secret').fill('app-secret');
   await ph.getByRole('button', { name: 'Test and save' }).click();
-  await expect(ph.getByText('Test mode', { exact: true })).toBeVisible();
+  await expect(ph.getByText('Test mode, for administrators only')).toBeVisible();
+  // Customers see nothing of it: a test card would give them credits for nothing.
+  await customer.goto('/billing/plans');
+  await expect(customer.getByText('Nothing can be bought here yet.')).toBeVisible();
+  await admin.goto('/billing/plans');
+  await admin.getByRole('link', { name: 'Get Pro' }).click();
+  await expect(admin.getByText('Only administrators see this way to pay.')).toBeVisible();
+  await admin.goto('/admin/gateways');
+  await ph.getByLabel('Sandbox (test mode)').uncheck();
+  await ph.getByRole('button', { name: 'Test and save' }).click();
+  await expect(ph.getByText('On, real payments')).toBeVisible();
+  const pd = card('Paddle');
+  await pd.getByLabel('API key').fill('sk_live_goodkey123');
+  await pd.getByRole('button', { name: 'Test and save' }).click();
+  await expect(pd.getByText('This starts with pdl_live_apikey_')).toBeVisible();
+  await pd.getByLabel('API key').fill('pdl_live_apikey_01goodkey4567890abcdef');
+  await pd.getByRole('button', { name: 'Test and save' }).click();
+  await expect(pd.getByText('On, real payments')).toBeVisible();
   const st = card('Stripe');
-  await st.getByLabel('Secret key').fill('sk_test_goodkey123');
+  await st.getByLabel('Secret key').fill('sk_live_goodkey123');
   await st.getByRole('button', { name: 'Test and save' }).click();
   await expect(st.getByText('…y123 is saved.')).toBeVisible();
   const bank = card('Bank transfer');
@@ -121,6 +138,40 @@ test('buys credits with Stripe, and coming back early waits for the confirmation
   await expect(customer.getByText('Thank you. 1,234 credits are in your workspace.')).toBeVisible();
   await customer.goto('/billing');
   await expect(customer.getByText('Bought credits')).toBeVisible();
+});
+
+test('buys credits in the window by Paddle, after closing it once', async () => {
+  const blocked: string[] = [];
+  customer.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) blocked.push(m.text()); });
+  await customer.goto('/billing/plans');
+  await customer.getByRole('button', { name: 'US dollars' }).click();
+  await customer.getByRole('link', { name: /^1,234 credits.+500|^1,234 credits.+2.50/ }).click();
+  await customer.getByText('Paddle sells the plan or credits for us').click();
+  await customer.getByRole('button', { name: /Pay.*2\.50/ }).click();
+  await expect(customer).toHaveURL(/\/pay\?_ptxn=txn_/);
+  const paddle = customer.frameLocator('iframe[title="Paddle"]');
+  await expect(paddle.getByRole('heading', { name: 'OmniAI 1234 credits USD 2.50' })).toBeVisible();
+  await expect(paddle.getByText('@')).toBeVisible(); // the email address is filled in already
+  await paddle.getByRole('button', { name: 'Close' }).click();
+  await expect(customer.getByRole('heading', { name: 'You have not paid' })).toBeVisible();
+  await customer.getByRole('button', { name: 'Open the window again' }).click();
+  await paddle.getByRole('button', { name: 'Pay now' }).click();
+  await expect(customer.getByText('Thank you. 1,234 credits are in your workspace.')).toBeVisible();
+  await expect(customer.getByText('Paddle.com sold this for us')).toBeVisible();
+  await customer.goto('/pay');
+  await expect(customer.getByRole('heading', { name: 'There is no payment here' })).toBeVisible();
+  // The rest of the app allows nothing of Paddle.
+  expect((await customer.request.get('/billing')).headers()['content-security-policy']).not.toContain('paddle');
+  expect(blocked).toEqual([]);
+
+  await admin.goto('/admin/payments');
+  await admin.getByRole('button', { name: /Nila.*Paddle/ }).click();
+  const dialog = admin.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Pay back' }).click();
+  await dialog.getByLabel('Reason').fill('Bought twice');
+  await dialog.getByRole('button', { name: /Pay back .*2\.50/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(admin.getByRole('button', { name: /Nila.*Paddle/ })).toContainText('Refund at Paddle');
 });
 
 test('cancels, and keeps the plan until the end of the month', async () => {

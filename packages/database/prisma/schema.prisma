@@ -1507,6 +1507,7 @@ model AssistantRoutine {
 enum PaymentGateway {
   PAYHERE
   STRIPE
+  PADDLE
   MANUAL
   GIFT
 }
@@ -1622,6 +1623,9 @@ model Payment {
   decidedById String? @map("decided_by_id") @db.Uuid
   paidAt DateTime @map("paid_at") @db.Timestamptz(3)
   refundedAt DateTime? @map("refunded_at") @db.Timestamptz(3)
+  /// Paddle was asked for a refund and has not decided yet.
+  refundAskedAt DateTime? @map("refund_asked_at") @db.Timestamptz(3)
+  refundTakesCredits Boolean? @map("refund_takes_credits")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

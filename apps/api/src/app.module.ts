@@ -30,7 +30,7 @@ import { ChatController, SharedChatController } from './modules/chat/chat.contro
 import { ChatService } from './modules/chat/chat.service.js';
 import { GenerationService } from './modules/chat/generation.service.js';
 import { AdminBillingController } from './modules/billing/admin-billing.controller.js';
-import { BillingController, BillingWebhookController } from './modules/billing/billing.controller.js';
+import { BillingController, BillingWebhookController, PaddlePageController } from './modules/billing/billing.controller.js';
 import { BillingService } from './modules/billing/billing.service.js';
 import { BillingClock } from './modules/billing/clock.js';
 import { PlansService } from './modules/billing/plans.service.js';
@@ -114,7 +114,7 @@ export class WorkflowsModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule, AgentsModule, IntegrationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantClock] })
 export class AssistantModule {}
 
-@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
+@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, PaddlePageController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
 export class BillingModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController, StatusController, MonitoringController], providers: [PlatformService, MonitoringService, Watch] })

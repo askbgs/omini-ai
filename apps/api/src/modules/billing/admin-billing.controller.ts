@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, ParseUUI
 import { ApiTags } from '@nestjs/swagger';
 import { CreditsService, type Invoice, type Payment, type Plan, type Prisma } from '@omniai/database';
 import {
-  adjustSchema, bankSchema, couponSchema, couponUpdateSchema, decisionSchema, giftSchema, MILLICREDITS, packSchema, payhereSchema, paymentListSchema, PLAN_KEYS, planSchema, reference, refundSchema, sellerSchema, stripeSchema, workspaceSearchSchema,
+  adjustSchema, bankSchema, couponSchema, couponUpdateSchema, decisionSchema, giftSchema, MILLICREDITS, packSchema, paddleSchema, payhereSchema, paymentListSchema, PLAN_KEYS, planSchema, reference, refundSchema, sellerSchema, stripeSchema, workspaceSearchSchema,
   type AdminBilling, type AdminPayment, type AdminWorkspace, type Currency, type PlanKey,
 } from '@omniai/shared';
 import { z } from 'zod';
@@ -33,7 +33,7 @@ export class AdminBillingController {
       db.$queryRaw<{ month: string; lkr: bigint; usd: bigint }[]>`SELECT to_char(m, 'YYYY-MM') AS month, COALESCE(sum(p.amount_cents) FILTER (WHERE p.currency = 'LKR'), 0)::bigint AS lkr, COALESCE(sum(p.amount_cents) FILTER (WHERE p.currency = 'USD'), 0)::bigint AS usd
         FROM generate_series(date_trunc('month', now() AT TIME ZONE 'Asia/Colombo') - interval '6 months', date_trunc('month', now() AT TIME ZONE 'Asia/Colombo'), '1 month') m
         LEFT JOIN payments p ON date_trunc('month', p.paid_at AT TIME ZONE 'Asia/Colombo') = m AND p.status = 'SUCCEEDED' GROUP BY m ORDER BY m`,
-      db.subscription.groupBy({ by: ['currency'], where: { gateway: { in: ['PAYHERE', 'STRIPE', 'MANUAL'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } }, _sum: { priceCents: true }, _count: true }),
+      db.subscription.groupBy({ by: ['currency'], where: { gateway: { in: ['PAYHERE', 'STRIPE', 'PADDLE', 'MANUAL'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } }, _sum: { priceCents: true }, _count: true }),
       db.invoice.count({ where: { gateway: 'MANUAL', status: 'OPEN', claimedAt: { not: null } } }), db.payment.count({ where: { status: { in: ['REVIEW', 'CHARGEBACK'] } } }), db.billingEvent.count({ where: { processedAt: null, attempts: { gte: 3 } } }), db.gatewayCancellation.count({ where: { doneAt: null, attempts: { gte: 2 } } }),
       this.ai.settings(), db.plan.findMany({ orderBy: { sortOrder: 'asc' }, include: { _count: { select: { subscriptions: true } } } }), db.creditPack.findMany({ orderBy: { millicredits: 'asc' } }), db.coupon.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
     ]);
@@ -84,8 +84,8 @@ export class AdminBillingController {
     const what = (i: (Invoice & { plan: Plan | null }) | null) => (!i ? '' : i.kind === 'PLAN' ? i.plan!.key : `${credits(i.millicredits)}`);
     return {
       items: [
-        ...orders.map((i): AdminPayment => ({ id: i.id, invoiceId: i.id, type: 'order', workspace: i.organization.name, number: null, reference: reference(i.id), gateway: 'MANUAL', status: 'WAITING', currency: i.currency as Currency, amountCents: i.totalCents, what: what(i), note: i.claimNote ?? '', at: i.claimedAt!.toISOString(), canRefund: false })),
-        ...rows.slice(0, 50).map((p): AdminPayment => ({ id: p.id, invoiceId: p.invoiceId, type: 'payment', workspace: p.organization.name, number: p.invoice?.number ?? null, reference: p.gatewayPaymentId, gateway: p.gateway, status: p.status, currency: p.currency as Currency, amountCents: p.amountCents, what: what(p.invoice), note: p.note, at: p.paidAt.toISOString(), canRefund: p.status === 'SUCCEEDED' || p.status === 'REVIEW' })),
+        ...orders.map((i): AdminPayment => ({ id: i.id, invoiceId: i.id, type: 'order', workspace: i.organization.name, number: null, reference: reference(i.id), gateway: 'MANUAL', status: 'WAITING', currency: i.currency as Currency, amountCents: i.totalCents, what: what(i), note: i.claimNote ?? '', at: i.claimedAt!.toISOString(), canRefund: false, refundAsked: false })),
+        ...rows.slice(0, 50).map((p): AdminPayment => ({ id: p.id, invoiceId: p.invoiceId, type: 'payment', workspace: p.organization.name, number: p.invoice?.number ?? null, reference: p.gatewayPaymentId, gateway: p.gateway, status: p.status, currency: p.currency as Currency, amountCents: p.amountCents, what: what(p.invoice), note: p.note, at: p.paidAt.toISOString(), canRefund: (p.status === 'SUCCEEDED' || p.status === 'REVIEW') && !p.refundAskedAt, refundAsked: !!p.refundAskedAt })),
       ],
       nextCursor: rows.length > 50 ? rows[49]!.id : null,
       issues: [...events.map((e) => ({ what: `${e.gateway} webhook`, error: e.error ?? '', at: e.createdAt.toISOString() })), ...cancellations.map((c) => ({ what: `${c.gateway} ${c.gatewaySubscriptionId}`, error: c.error ?? '', at: c.createdAt.toISOString() }))],
@@ -103,9 +103,12 @@ export class AdminBillingController {
   @Post('payments/:id/refund') @HttpCode(204) @RateLimit(30, 600) @DocBody(refundSchema)
   async refund(@Ctx() ctx: AuthedContext, @Id() id: string, @Body(new ZodPipe(refundSchema)) { reason, takeCredits, outside }: Out<typeof refundSchema>) {
     const p = await this.payment(id);
-    if (!['SUCCEEDED', 'REVIEW'].includes(p.status)) throw new AppError(409, 'PAYMENT_CLOSED');
-    if (!outside && p.gateway === 'STRIPE') await (await this.settings.stripe())?.refund(p.gatewayPaymentId).catch(asAppError);
-    if (!outside && p.gateway === 'PAYHERE') await (await this.settings.payhere())?.refund(p.gatewayPaymentId, reason).catch(asAppError);
+    if (!['SUCCEEDED', 'REVIEW'].includes(p.status) || p.refundAskedAt) throw new AppError(409, 'PAYMENT_CLOSED');
+    if (!outside && p.gateway !== 'MANUAL') {
+      const gateway = p.gateway === 'STRIPE' ? await this.settings.stripe() : p.gateway === 'PADDLE' ? await this.settings.paddle() : await this.settings.payhere();
+      if (!gateway) throw new AppError(409, 'GATEWAY_NOT_READY'); // without its keys no money goes back
+      if ((await gateway.refund(p.gatewayPaymentId, reason).catch(asAppError)) === 'waiting') return this.billing.refundAsked(p, takeCredits, reason, ctx);
+    }
     await this.billing.returned(p.gateway as 'PAYHERE', p.gatewayPaymentId, 'REFUNDED', { takeCredits, note: reason, ctx });
   }
   /** A payment that did not fit was looked at, and the money is kept. */
@@ -146,6 +149,7 @@ export class AdminBillingController {
   @Put('settings/payhere') @HttpCode(204) @RateLimit(20, 600) @DocBody(payhereSchema) payhere(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(payhereSchema)) body: Out<typeof payhereSchema>) { return this.settings.savePayhere(ctx, body); }
   /** Also tells Stripe where to report payments, so nothing has to be set up there by hand. */
   @Put('settings/stripe') @HttpCode(204) @RateLimit(20, 600) @DocBody(stripeSchema) stripe(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(stripeSchema)) body: Out<typeof stripeSchema>) { return this.settings.saveStripe(ctx, body); }
-  @Delete('settings/:gateway') @HttpCode(204) removeGateway(@Ctx() ctx: AuthedContext, @Param('gateway', new ParseEnumPipe({ payhere: 'payhere', stripe: 'stripe' })) gateway: 'payhere' | 'stripe') { return this.settings.remove(ctx, gateway); }
+  @Put('settings/paddle') @HttpCode(204) @RateLimit(20, 600) @DocBody(paddleSchema) paddle(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(paddleSchema)) body: Out<typeof paddleSchema>) { return this.settings.savePaddle(ctx, body); }
+  @Delete('settings/:gateway') @HttpCode(204) removeGateway(@Ctx() ctx: AuthedContext, @Param('gateway', new ParseEnumPipe({ payhere: 'payhere', stripe: 'stripe', paddle: 'paddle' })) gateway: 'payhere' | 'stripe' | 'paddle') { return this.settings.remove(ctx, gateway); }
 }
 const found = ({ count }: { count: number }) => { if (!count) throw new AppError(404, 'NOT_FOUND'); };

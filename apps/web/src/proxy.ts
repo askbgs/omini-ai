@@ -22,13 +22,16 @@ export function proxy(request: NextRequest) {
   const dev = process.env.NODE_ENV !== 'production';
   // Pictures and videos come straight from the private storage, by signed link.
   const media = process.env.MEDIA_ORIGIN ?? '';
+  // Paddle's window opens on one page only. In tests a stand-in takes its place.
+  const paddle = pathname === '/pay', stand = process.env.INTEGRATIONS_TEST_URL ?? '', cdn = paddle ? `https://cdn.paddle.com https://sandbox-cdn.paddle.com ${stand}` : '';
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${media}`.trim(),
+    `style-src 'self' 'unsafe-inline' ${cdn}`.trim(),
+    `img-src 'self' data: blob: ${media} ${cdn}`.trim(),
     `media-src 'self' blob: ${media}`.trim(),
-    `connect-src 'self'${dev ? ' ws:' : ''}`,
+    `connect-src 'self'${dev ? ' ws:' : ''}${paddle ? ' https://*.paddle.com' : ''}`,
+    ...(paddle ? [`frame-src https://buy.paddle.com https://sandbox-buy.paddle.com ${stand}`.trim()] : []),
     "object-src 'none'", "base-uri 'self'", `form-action 'self' https://*.payhere.lk ${process.env.INTEGRATIONS_TEST_URL ?? ''}`.trim(), "frame-ancestors 'none'",
   ].join('; ');
   const headers = new Headers(request.headers);

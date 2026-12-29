@@ -9609,6 +9609,34 @@
         ]
       }
     },
+    "/api/v1/billing/webhooks/paddle": {
+      "post": {
+        "operationId": "BillingWebhookController_paddle",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/v1/billing/paddle": {
+      "get": {
+        "operationId": "PaddlePageController_page",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/api/v1/billing/plans": {
       "get": {
         "operationId": "BillingController_plans",
@@ -9900,6 +9928,7 @@
                         "enum": [
                           "PAYHERE",
                           "STRIPE",
+                          "PADDLE",
                           "MANUAL"
                         ]
                       },
@@ -9945,6 +9974,7 @@
                         "enum": [
                           "PAYHERE",
                           "STRIPE",
+                          "PADDLE",
                           "MANUAL"
                         ]
                       },
@@ -11130,6 +11160,40 @@
                 },
                 "required": [
                   "secretKey"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/billing/settings/paddle": {
+      "put": {
+        "operationId": "AdminBillingController_paddle",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "apiKey": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^pdl_(sdbx|live)_apikey_\\w{20,}$"
+                  }
+                },
+                "required": [
+                  "apiKey"
                 ]
               }
             }

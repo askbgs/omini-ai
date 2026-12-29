@@ -67,7 +67,7 @@ function Plan() {
       {can('billing.manage') && (
         <div className="mt-auto flex flex-wrap gap-2 pt-6">
           <Button asChild variant="secondary"><Link href="/billing/plans">{t(s.plan === 'FREE' ? 'billing.choose' : s.status === 'CANCELLED' ? 'billing.again' : 'billing.change')}</Link></Button>
-          {s.gateway === 'STRIPE' && <Button variant="secondary" busy={portal.isPending} onClick={() => portal.mutate()}>{t('billing.card')}</Button>}
+          {(s.gateway === 'STRIPE' || s.gateway === 'PADDLE') && <Button variant="secondary" busy={portal.isPending} onClick={() => portal.mutate()}>{t('billing.card')}</Button>}
           {(paid || s.status === 'TRIAL') && <Button variant="ghost" onClick={() => setCancelling(true)}>{t(s.status === 'TRIAL' ? 'billing.endTrial' : 'billing.cancel')}</Button>}
         </div>
       )}

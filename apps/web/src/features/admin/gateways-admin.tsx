@@ -1,5 +1,5 @@
 'use client';
-import { bankSchema, payhereSchema, sellerSchema, stripeSchema, type AdminGateways } from '@omniai/shared';
+import { bankSchema, paddleSchema, payhereSchema, sellerSchema, stripeSchema, type AdminGateways } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -25,7 +25,7 @@ export function GatewaysAdmin() {
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-96 rounded-3xl" />}
-      {data && <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2"><Payhere data={data} /><StripeCard data={data} /><Bank data={data} /><Seller data={data} /></div>}
+      {data && <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2"><Payhere data={data} /><PaddleCard data={data} /><StripeCard data={data} /><Bank data={data} /><Seller data={data} /></div>}
     </>
   );
 }
@@ -34,7 +34,7 @@ function State({ on, test }: { on: boolean; test?: boolean }) {
   const t = useTranslations('adminGateways.state');
   return <span className="flex items-center gap-2 text-sm font-medium"><span aria-hidden className={cn('size-2.5 rounded-full', !on ? 'bg-muted' : test ? 'bg-fill' : 'bg-good')} />{t(!on ? 'off' : test ? 'test' : 'on')}</span>;
 }
-function Remove({ gateway, name }: { gateway: 'payhere' | 'stripe'; name: string }) {
+function Remove({ gateway, name }: { gateway: 'payhere' | 'stripe' | 'paddle'; name: string }) {
   const t = useTranslations('adminGateways');
   const client = useQueryClient();
   const [asking, setAsking] = useState(false);
@@ -66,7 +66,36 @@ function Payhere({ data: { payhere: p, encryptionReady } }: { data: AdminGateway
         </form>
       )}
       <details className="mt-6 border-t pt-4 text-sm"><summary className="cursor-pointer font-medium">{t('how')}</summary>
-        <ol className="mt-3 list-decimal space-y-2.5 pl-5 marker:text-muted"><li>{t.rich('ph1', { a: link(portal) })}</li><li>{t('ph2', { domain: typeof location === 'undefined' ? '' : location.hostname })}</li><li>{t('ph3')}</li><li>{t('ph4')}</li><li>{t('ph5')}</li></ol>
+        <ol className="mt-3 list-decimal space-y-2.5 pl-5 marker:text-muted"><li>{t.rich('ph1', { a: link(portal) })}</li><li>{t('ph2', { domain: typeof location === 'undefined' ? '' : location.hostname })}</li><li>{t('ph3')}</li><li>{t(f.draft.sandbox ? 'phAny' : 'ph4')}</li><li>{t('ph5')}</li></ol>
+      </details>
+    </Card>
+  );
+}
+/** Paddle is asked to prepare everything itself. What only a person can do stands in the list. */
+const PERMISSIONS = ['Transactions: read, write', 'Subscriptions: read, write', 'Adjustments: read, write', 'Customer portal sessions: write', 'Client-side tokens: read, write', 'Notification settings: read, write', 'Checkout settings: read, write'];
+function PaddleCard({ data: { paddle: p, encryptionReady } }: { data: AdminGateways }) {
+  const t = useTranslations('adminGateways');
+  const errors = useTranslations('errors');
+  const saved = useSaved();
+  const f = useDraft({ start: { apiKey: '' }, convert: (d) => d, schema: paddleSchema, submit: (body) => api('/admin/billing/settings/paddle', { method: 'PUT', body }), onSuccess: async () => { f.set({ apiKey: '' }); await saved(); } });
+  const domain = typeof location === 'undefined' ? '' : location.hostname;
+  return (
+    <Card title="Paddle" action={<State on={!!p} test={p?.test} />}>
+      <p className="-mt-2 mb-5 text-sm text-muted">{t('paddleBody')}</p>
+      {!encryptionReady ? <p className="text-sm text-muted">{errors('ENCRYPTION_NOT_CONFIGURED')}</p> : (
+        <form method="post" noValidate onSubmit={f.submit} className="space-y-4">
+          <Field label={t('paddleKey')} type="password" autoComplete="off" placeholder="pdl_…" hint={p ? t('replace', { hint: p.hint }) : undefined} {...f.field('apiKey')} />
+          {f.mutation.error && <ErrorNote error={f.mutation.error} />}
+          <div className="flex flex-wrap gap-2"><Button type="submit" busy={f.mutation.isPending}>{t('testAndSave')}</Button>{p && <Remove gateway="paddle" name="Paddle" />}</div>
+        </form>
+      )}
+      <div className="mt-5 space-y-2 rounded-2xl bg-raised p-4 text-sm"><p>{t.rich('paddleRules', { a: link('https://www.paddle.com/legal/acceptable-use-policy') })}</p><p>{t('paddleFee')}</p></div>
+      <details className="mt-5 border-t pt-4 text-sm"><summary className="cursor-pointer font-medium">{t('how')}</summary>
+        <ol className="mt-3 list-decimal space-y-2.5 pl-5 marker:text-muted">
+          <li>{t.rich('pd1', { a: link('https://sandbox-login.paddle.com/signup') })}</li>
+          <li>{t('pd2')}<ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted">{PERMISSIONS.map((x) => <li key={x}>{x}</li>)}</ul></li>
+          <li>{t('pd3')}</li><li>{t.rich('pd4', { domain, a: link('https://login.paddle.com/signup') })}</li>
+        </ol>
       </details>
     </Card>
   );

@@ -247,6 +247,8 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | assistant | `DELETE` | `/api/v1/assistant/events/{eventId}` |
 | billing | `POST` | `/api/v1/billing/webhooks/payhere` |
 | billing | `POST` | `/api/v1/billing/webhooks/stripe` |
+| billing | `POST` | `/api/v1/billing/webhooks/paddle` |
+| billing | `GET` | `/api/v1/billing/paddle` |
 | billing | `GET` | `/api/v1/billing/plans` |
 | billing | `GET` | `/api/v1/billing/packs` |
 | billing | `GET` | `/api/v1/billing/ways` |
@@ -285,6 +287,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | admin | `PUT` | `/api/v1/admin/billing/settings/bank` |
 | admin | `PUT` | `/api/v1/admin/billing/settings/payhere` |
 | admin | `PUT` | `/api/v1/admin/billing/settings/stripe` |
+| admin | `PUT` | `/api/v1/admin/billing/settings/paddle` |
 | admin | `DELETE` | `/api/v1/admin/billing/settings/{gateway}` |
 | platform | `GET` | `/api/v1/platform` |
 | admin | `GET` | `/api/v1/admin/overview` |

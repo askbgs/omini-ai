@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useApiForm } from '@/lib/use-api-form';
 import { cn } from '@/lib/utils';
+import { rememberOrder } from './pay';
 
 type Way = Exclude<Gateway, 'GIFT'>;
 /** PayHere takes its order as a form that the browser sends itself. */
@@ -43,7 +44,7 @@ export function Checkout() {
   );
 }
 
-function Form(p: { plan: PlanItem['key'] | undefined; packId: string | null; currency: Currency; cost: number; credits: number; ways: Way[]; test: boolean; sub: SubscriptionItem; start: BillingProfileInput }) {
+function Form(p: { plan: PlanItem['key'] | undefined; packId: string | null; currency: Currency; cost: number; credits: number; ways: Way[]; test: Way[]; sub: SubscriptionItem; start: BillingProfileInput }) {
   const t = useTranslations();
   const format = useFormat();
   const router = useRouter();
@@ -65,6 +66,7 @@ function Form(p: { plan: PlanItem['key'] | undefined; packId: string | null; cur
       void client.invalidateQueries({ queryKey: ['org', org.id] });
       if (step.type === 'bank') return router.push(`/billing/invoices/${step.invoiceId}`);
       setLeaving(true);
+      if (way === 'PADDLE') rememberOrder(new URL(step.url).searchParams.get('_ptxn') ?? '', { invoiceId: step.invoiceId, email: form.getValues().email });
       if (step.type === 'form') sendForm(step.url, step.fields); else location.assign(step.url);
     },
   });
@@ -106,7 +108,7 @@ function Form(p: { plan: PlanItem['key'] | undefined; packId: string | null; cur
             ))}
           </div>
         </fieldset>
-        {p.test && way !== 'MANUAL' && <p className="mt-4 text-sm text-muted">{t('billing.testMode')}</p>}
+        {p.test.includes(way) && <p className="mt-4 text-sm text-muted">{t('billing.testMode')}</p>}
         {old && <p className="mt-4 text-sm text-muted">{t('billing.replaces', { plan: t(`plans.${p.sub.plan}`) })}</p>}
         {form.mutation.error && <div className="mt-4"><ErrorNote error={form.mutation.error} /></div>}
         <Button type="submit" className="mt-5 w-full" busy={form.mutation.isPending || leaving}>{way === 'MANUAL' ? t('billing.orderNow') : t('billing.pay', { amount: format.money(total, p.currency) })}</Button>

@@ -98,12 +98,15 @@ Google (the redirect address stays the same). For Outlook, enter an app under Ad
 No new variables. Keys are entered in the app under **Platform settings, Payment set-up**, tested, and stored encrypted with `AI_ENCRYPTION_KEY`.
 
 1. **Prices**: *Billing* tab. Plans and credit sizes without a price are not sold.
-2. **PayHere**: start with a sandbox account. Add the domain under *Integrations*, create an API key with *Automated Charging API*. For the live account,
+2. **PayHere**: start with a sandbox account. Add the domain under *Integrations*, create an API key with *Automated Charging API* and `*` as its allowed domain. For the live account,
    PayHere has to approve the business and allow the domain **and the server's address** for the Merchant API. On Railway the api service needs
    [static outbound IPs](https://docs.railway.com/networking/static-outbound-ips) for that. Without the Merchant API the key test fails and nothing is saved, because plans could not be cancelled.
-3. **Stripe**: paste the secret key; the webhook is registered by itself. Save the customer portal settings once in Stripe.
-4. **Bank transfer**: enter the account. Transfers to confirm appear under *Payments*, and administrators get a notification.
-5. Buy something yourself in test mode, cancel it, and refund it before you switch to live keys.
+3. **Paddle** (US dollars, open to sellers in Sri Lanka): create an API key with the permissions listed on the page and paste it. The payment page `/pay`, the webhook and the
+   browser token are set up by themselves. Start with a sandbox key. For a live account, Paddle checks you and your website: it must show prices, terms, a refund policy and a
+   privacy policy. Read its acceptable use policy first; it has special rules for AI products, above all for pictures of people. Fee: 5% + $0.50 per payment.
+4. **Stripe**: paste the secret key; the webhook is registered by itself. Save the customer portal settings once in Stripe.
+5. **Bank transfer**: enter the account. Transfers to confirm appear under *Payments*, and administrators get a notification.
+6. Buy something yourself in test mode, cancel it, and refund it before you switch to live keys.
 
 `APP_URL` must be the public address: gateways send their messages there.
 

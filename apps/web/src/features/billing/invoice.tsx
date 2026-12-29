@@ -72,6 +72,7 @@ function Paper({ i }: { i: InvoiceDetail }) {
         {i.taxPercent > 0 && <div className={`${row} text-muted`}><span>{t('billing.taxInside', { percent: i.taxPercent })}</span><span className="tabular-nums">{format.money(i.taxCents, i.currency)}</span></div>}
       </div>
       <p className="mt-6 text-sm text-muted">{i.status === 'REFUNDED' ? t('billing.wasRefunded') : t('billing.wasPaid', { way: t(`billing.ways.${i.gateway as 'STRIPE'}`), date: format.dayLong(i.paidAt!) })}</p>
+      {i.gateway === 'PADDLE' && <p className="mt-2 text-sm text-muted">{t('billing.paddleSells')}</p>}
     </article>
   );
 }

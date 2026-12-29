@@ -134,7 +134,8 @@
     "taken": "This already exists.",
     "code": "Enter the six digits from your app, or a recovery code.",
     "codeWrong": "This code does not work.",
-    "passwordWrong": "This password is wrong."
+    "passwordWrong": "This password is wrong.",
+    "paddleKey": "This starts with pdl_live_apikey_ or pdl_sdbx_apikey_."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -266,7 +267,8 @@
     "TWO_STEP_OFF": "Two-step login is not on.",
     "TWO_STEP_FIRST": "Turn on two-step login for your own account first.",
     "NOT_YOURSELF": "You cannot do this to your own account.",
-    "LAST_ADMIN": "OmniAI needs an administrator. Make someone else one first."
+    "LAST_ADMIN": "OmniAI needs an administrator. Make someone else one first.",
+    "GATEWAY_DOMAIN": "The keys are right, but PayHere does not let OmniAI use this API key. In a sandbox account, open “Settings”, “API keys”, edit the key and put * as the allowed domain. For a live account, ask support@payhere.lk to allow your domain and the address of your server."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -356,7 +358,8 @@
       "cancelled": "{actor} cancelled the plan {plan}",
       "refunded": "{amount} was refunded",
       "chargeback": "{amount} was taken back by the bank",
-      "given": "OmniAI set the plan to {plan}"
+      "given": "OmniAI set the plan to {plan}",
+      "refund_asked": "{actor} asked Paddle to pay back {amount}"
     },
     "user": {
       "registered": "{actor} created an account",
@@ -451,7 +454,8 @@
       "notFound": "We could not find your transfer {reference}. Please check it.",
       "claimed": "{workspace} says that {reference} was transferred.",
       "problem": "A payment needs your attention.",
-      "notCancelled": "An agreement of {workspace} could not be cancelled at the payment service. We keep trying."
+      "notCancelled": "An agreement of {workspace} could not be cancelled at the payment service. We keep trying.",
+      "refundRefused": "Paddle refused to pay back {amount} to {workspace}."
     },
     "security": {
       "codeUsed": "You logged in with a recovery code. {left} are left.",
@@ -588,7 +592,7 @@
     "trialStarted": "Your trial of {plan} has started.",
     "ownersOnly": "Only owners of the workspace can see and buy this.",
     "nothingForSale": "Nothing can be bought here yet. You can keep using the free plan.",
-    "testMode": "Test mode: no real money moves.",
+    "testMode": "Test mode: no real money moves. Only administrators see this way to pay.",
     "has": {
       "agents": "{count, plural, one {# agent} other {# agents}}",
       "agentsAll": "Any number of agents",
@@ -629,12 +633,14 @@
     "ways": {
       "PAYHERE": "PayHere",
       "STRIPE": "Stripe",
-      "MANUAL": "Bank transfer"
+      "MANUAL": "Bank transfer",
+      "PADDLE": "Paddle"
     },
     "waysBody": {
       "PAYHERE": "Card or another way PayHere offers. You pay on PayHere’s page.",
       "STRIPE": "International cards. You pay on Stripe’s page.",
-      "MANUAL": "You transfer the money yourself. It starts when we have found it."
+      "MANUAL": "You transfer the money yourself. It starts when we have found it.",
+      "PADDLE": "International cards, PayPal and more. Paddle sells the plan or credits for us, and tax is included."
     },
     "replaces": "This ends your {plan} plan at once. Its unused credits stay with you, and it is not charged again.",
     "orderNow": "Order and see bank details",
@@ -670,7 +676,8 @@
     "withdraw": "Withdraw order",
     "claimedTitle": "We are looking for your transfer",
     "claimedBody": "You will get a message as soon as we have found it.",
-    "vat": "VAT number: {number}"
+    "vat": "VAT number: {number}",
+    "paddleSells": "Paddle.com sold this for us and has collected the tax. The receipt that Paddle sent by email is your tax invoice."
   },
   "settings": {
     "profile": "Profile",
@@ -2503,7 +2510,9 @@
     "takeBody": "Credits go, as far as they are still there. A running plan ends either way.",
     "outside": "I have already paid it back myself",
     "outsideBody": "Otherwise OmniAI tells the payment service to do it.",
-    "outsideBank": "Transfer the money back at your bank first. OmniAI cannot do that."
+    "outsideBank": "Transfer the money back at your bank first. OmniAI cannot do that.",
+    "refundWaits": "Refund at Paddle",
+    "refundAsked": "Paddle was asked to pay this back and has not decided yet. The customer keeps what was bought until then."
   },
   "adminWorkspaces": {
     "title": "Workspaces",
@@ -2550,7 +2559,7 @@
     "title": "Payment set-up",
     "state": {
       "on": "On, real payments",
-      "test": "Test mode",
+      "test": "Test mode, for administrators only",
       "off": "Off"
     },
     "payhereBody": "For rupees. Plans are charged by PayHere every month.",
@@ -2561,7 +2570,7 @@
     "kept": "{hint} is saved. Leave empty to keep it.",
     "keptPlain": "Saved. Leave empty to keep it.",
     "sandbox": "Sandbox (test mode)",
-    "sandboxBody": "Needs the keys of a sandbox account. No real money moves.",
+    "sandboxBody": "Needs the keys of a sandbox account. No real money moves, and only administrators can pay this way.",
     "usd": "Also take US dollars",
     "usdBody": "Only if PayHere has switched on dollars for your account.",
     "testAndSave": "Test and save",
@@ -2576,7 +2585,7 @@
     "ph5": "Paste the four values here. OmniAI tries them at PayHere before it saves them.",
     "stripeBody": "For US dollars and international cards. OmniAI sets up the messages from Stripe by itself.",
     "secretKey": "Secret key",
-    "stripeCountry": "Stripe does not open accounts for businesses in Sri Lanka. You need a company in a <a>country Stripe supports</a>. Without one, PayHere can take dollars, too.",
+    "stripeCountry": "Stripe does not open accounts for businesses in Sri Lanka. You need a company in a <a>country Stripe supports</a>. Without one, use Paddle for dollars, or PayHere.",
     "st1": "Copy the secret key at <a>Stripe</a>. Start with a test key.",
     "st2": "Paste it here. OmniAI tries it and registers its own address at Stripe.",
     "st3": "Save the <a>customer portal</a> settings once, so that customers can change their card.",
@@ -2591,7 +2600,16 @@
     "taxHint": "Prices include it. 0 if you are not registered for VAT.",
     "grace": "Days of patience",
     "graceHint": "So long a plan stays when a payment is missing.",
-    "replace": "{hint} is saved. Paste a new key to replace it."
+    "replace": "{hint} is saved. Paste a new key to replace it.",
+    "phAny": "Edit this API key and put * as its allowed domain. Otherwise PayHere answers “Access denied for the domain”.",
+    "paddleBody": "For US dollars and customers abroad. Paddle sells in its own name, looks after tax, and pays you once a month.",
+    "paddleKey": "API key",
+    "paddleRules": "Paddle checks every business. It has <a>special rules</a> for AI products, above all for pictures of people. Ask Paddle before you count on it.",
+    "paddleFee": "Paddle’s usual fee is 5% and $0.50 for each payment. Small credit sizes earn nothing that way: of $1.50, only $0.92 is left.",
+    "pd1": "Open a <a>sandbox account</a> at Paddle first. It is free, and needs no approval.",
+    "pd2": "Under “Developer tools” and “Authentication”, create an API key with these permissions:",
+    "pd3": "Paste the key here. OmniAI tries it, and sets up the payment page and the messages at Paddle by itself. Then buy something yourself with a test card.",
+    "pd4": "For real payments, open a <a>live account</a>. Paddle checks you and the website {domain}, which must show prices, terms, a refund policy and a privacy policy. When both are approved, paste a live key here."
   },
   "security": {
     "title": "Two-step login",
@@ -2988,5 +3006,16 @@
     "request": "Request",
     "solve": "Mark as solved",
     "marked": "Marked. If it happens again, it comes back."
+  },
+  "pay": {
+    "opening": "The payment window is opening.",
+    "open": "Pay in the window by Paddle.",
+    "paid": "Thank you. One moment, please.",
+    "closedTitle": "You have not paid",
+    "closedBody": "The payment window was closed. Nothing was charged.",
+    "again": "Open the window again",
+    "missingTitle": "There is no payment here",
+    "failedTitle": "The payment window did not open",
+    "failedBody": "A blocker in your browser can be the reason. Allow paddle.com and try again, or choose another way to pay."
   }
 }

@@ -2,7 +2,7 @@
 
 One platform. Every AI. A multi-tenant AI workspace in English, Tamil and Sinhala.
 
-**Status: phase 10 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows, integrations, the personal assistant, billing with PayHere, Stripe and bank transfer, and the administration work.
+**Status: phase 10 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows, integrations, the personal assistant, billing with PayHere, Paddle, Stripe and bank transfer, and the administration work.
 What still has to be tried with real accounts is listed under Acceptance in [docs/TASKS.md](docs/TASKS.md).
 
 ## Run it locally

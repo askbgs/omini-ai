@@ -3,17 +3,17 @@ import type { BillingProfileInput, Currency, ErrorCode } from '@omniai/shared';
 
 export class GatewayError extends Error {
   override readonly name = 'GatewayError';
-  constructor(readonly code: Extract<ErrorCode, 'GATEWAY_KEY' | 'GATEWAY_REFUSED' | 'GATEWAY_UNREACHABLE'>, readonly said = '') { super(`${code}: ${said}`); }
+  constructor(readonly code: Extract<ErrorCode, 'GATEWAY_KEY' | 'GATEWAY_DOMAIN' | 'GATEWAY_REFUSED' | 'GATEWAY_UNREACHABLE'>, readonly said = '') { super(`${code}: ${said}`); }
 }
 /** Money that arrived. `invoiceId` is the order it pays; a renewal only knows its agreement. */
 export interface Charge { paymentId: string; invoiceId: string | null; subscriptionId: string | null; customerId: string | null; amountCents: number; currency: string; method: string; paidAt: Date }
-/** What the two gateways report, in the same words. */
+/** What the gateways report, in the same words. */
 export type GatewayEvent =
   | ({ type: 'paid' } & Charge)
   | { type: 'failed'; subscriptionId: string; paymentId: string | null; amountCents: number; currency: string; reason: string }
   /** The gateway will not charge any more. */
   | { type: 'ended'; subscriptionId: string }
-  | { type: 'refunded' | 'chargeback'; paymentId: string }
+  | { type: 'refunded' | 'chargeback' | 'refundRefused'; paymentId: string }
   | { type: 'ignored' };
 export interface Order { id: string; title: string; monthly: boolean; amountCents: number; currency: Currency; buyer: BillingProfileInput; back: string; cancelled: string }
 type Fields = Record<string, unknown>;
@@ -73,6 +73,8 @@ export class PayHere {
     const token = await call(`${this.base}/merchant/v1/oauth/token`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${appId}:${appSecret}`).toString('base64')}`, 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
     if (!str(token.body.access_token)) throw new GatewayError(token.status >= 500 ? 'GATEWAY_UNREACHABLE' : 'GATEWAY_KEY', str(token.body.error_description) || str(token.body.msg));
     const r = await call(`${this.base}/merchant/v1/${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${str(token.body.access_token)}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    // The key is right, but it may only be used from another domain.
+    if (/access denied for the domain/i.test(str(r.body.msg))) throw new GatewayError('GATEWAY_DOMAIN', str(r.body.msg));
     if (r.status === 401 || r.body.status === -2) throw new GatewayError('GATEWAY_KEY', str(r.body.msg));
     if (r.body.status !== 1) throw new GatewayError(r.status >= 500 ? 'GATEWAY_UNREACHABLE' : 'GATEWAY_REFUSED', str(r.body.msg));
     return r.body.data;
@@ -190,5 +192,117 @@ export class Stripe {
   private async ours(intent: string): Promise<string> {
     const list = (await this.api('GET', 'invoice_payments', { payment: { type: 'payment_intent', payment_intent: intent } })).data as { invoice?: unknown }[] | undefined;
     return idOf(list?.[0]?.invoice) || intent;
+  }
+}
+
+// --- Paddle: sells in its own name, so it also looks after tax and sends the customer a receipt ---
+
+export interface PaddleConfig { apiKey: string; webhookSecret: string }
+export const PADDLE_EVENTS = ['transaction.completed', 'subscription.updated', 'subscription.past_due', 'subscription.paused', 'subscription.canceled', 'adjustment.created', 'adjustment.updated'];
+/** What OmniAI asks of the key, and a request that proves it. They name nothing that exists, so nothing is changed. */
+const PADDLE_NEEDS = [['transaction.write', 'transactions'], ['adjustment.write', 'adjustments'], ['subscription.write', `subscriptions/sub_${'0'.repeat(26)}/cancel`], ['customer_portal_session.write', `customers/ctm_${'0'.repeat(26)}/portal-sessions`]] as const;
+const list = (v: unknown) => (Array.isArray(v) ? (v as Fields[]) : []);
+const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Fields) : {});
+const when = (v: unknown) => { const d = new Date(str(v)); return Number.isNaN(d.getTime()) ? new Date() : d; };
+
+export class Paddle {
+  private readonly base: string;
+  constructor(private readonly config: PaddleConfig, test?: string) { this.base = test ? `${test}/paddle/api` : Paddle.isTest(config.apiKey) ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com'; }
+  static isTest = (key: string) => key.startsWith('pdl_sdbx_');
+
+  private async api(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object): Promise<unknown> {
+    const r = await call(`${this.base}/${path}`, { method, headers: { authorization: `Bearer ${this.config.apiKey}`, 'paddle-version': '1', ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    if (r.status < 400) return r.body.data;
+    const e = obj(r.body.error), said = [str(e.detail), ...list(e.errors).map((x) => `${str(x.field)}: ${str(x.message)}`)].filter(Boolean).join(' ');
+    throw new GatewayError(r.status === 401 || r.status === 403 ? 'GATEWAY_KEY' : r.status === 429 || r.status >= 500 ? 'GATEWAY_UNREACHABLE' : 'GATEWAY_REFUSED', said);
+  }
+
+  /** Checks what the key may do, and prepares the account: payment page, messages, and the token for the browser. */
+  async setUp(page: string, webhook: string): Promise<{ webhookSecret: string; clientToken: string }> {
+    for (const [permission, path] of PADDLE_NEEDS) {
+      await this.api('POST', path, {}).catch((e: unknown) => {
+        if (!(e instanceof GatewayError) || e.code === 'GATEWAY_UNREACHABLE') throw e;
+        if (e.code === 'GATEWAY_KEY') throw new GatewayError('GATEWAY_KEY', `${e.said} (${permission})`);
+      });
+    }
+    // Paddle sells nothing without a payment link. One that is there may belong to another product, so it stays.
+    if (!str(obj(await this.api('GET', 'settings/checkout-url')).default_url)) await this.api('PATCH', 'settings/checkout-url', { default_url: page });
+    const old = list(await this.api('GET', 'notification-settings?per_page=200')).find((n) => n.destination === webhook), wanted = { description: 'OmniAI', subscribed_events: PADDLE_EVENTS };
+    const hook = obj(old ? await this.api('PATCH', `notification-settings/${str(old.id)}`, { ...wanted, active: true }) : await this.api('POST', 'notification-settings', { ...wanted, destination: webhook, type: 'url', include_sensitive_fields: false }));
+    const token = list(await this.api('GET', 'client-tokens?status=active&per_page=200')).find((c) => c.name === 'OmniAI' && c.status === 'active') ?? obj(await this.api('POST', 'client-tokens', { name: 'OmniAI' }));
+    if (!str(hook.endpoint_secret_key) || !str(token.token)) throw new GatewayError('GATEWAY_REFUSED', 'no webhook secret or client-side token was given');
+    return { webhookSecret: str(hook.endpoint_secret_key), clientToken: str(token.token) };
+  }
+
+  /** The price already includes tax, so the customer pays exactly what OmniAI shows. */
+  async checkout(o: Order): Promise<string> {
+    const t = obj(await this.api('POST', 'transactions', {
+      collection_mode: 'automatic', currency_code: o.currency, custom_data: { invoice_id: o.id },
+      items: [{ quantity: 1, price: { description: o.title, name: o.title, tax_mode: 'internal', unit_price: { amount: String(o.amountCents), currency_code: o.currency }, billing_cycle: o.monthly ? { interval: 'month', frequency: 1 } : null, quantity: { minimum: 1, maximum: 1 }, product: { name: o.title, tax_category: 'standard' } } }],
+    }));
+    if (!str(t.id)) throw new GatewayError('GATEWAY_REFUSED', 'no transaction was made');
+    return str(t.id);
+  }
+  /**
+   * The money of a finished transaction. Our own price counts, not what the card was charged: that can be another currency, or without tax
+   * for a company abroad. As soon as anything about the order was changed, the total counts, does not fit, and a person looks at it.
+   */
+  private static charge(t: Fields): Charge | null {
+    const items = list(t.items), totals = obj(obj(t.details).totals), origin = str(t.origin), first = origin === 'web' || origin === 'api', unit = obj(obj(items[0]?.price).unit_price);
+    const plain = items.length === 1 && Number(items[0]!.quantity) === 1 && !items[0]!.proration && Number(totals.discount ?? 0) === 0 && (first || origin === 'subscription_recurring');
+    const amountCents = Number(plain ? unit.amount : totals.total);
+    if (!str(t.id) || !(Number(totals.total) > 0) || !(amountCents > 0)) return null; // changing a card is a transaction of nothing
+    const paid = list(t.payments).find((p) => p.status === 'captured');
+    return { paymentId: str(t.id), invoiceId: first ? str(obj(t.custom_data).invoice_id) || null : null, subscriptionId: str(t.subscription_id) || null, customerId: str(t.customer_id) || null, amountCents, currency: str(plain ? unit.currency_code : t.currency_code), method: str(obj(paid?.method_details).type) || 'card', paidAt: when(t.billed_at) };
+  }
+  static read(event: Fields): GatewayEvent {
+    const d = obj(event.data), kind = str(event.event_type);
+    if (kind === 'transaction.completed') { const c = Paddle.charge(d); return c ? { type: 'paid', ...c } : { type: 'ignored' }; }
+    if (kind === 'subscription.past_due') { const unit = obj(obj(list(d.items)[0]?.price).unit_price); return { type: 'failed', subscriptionId: str(d.id), paymentId: null, amountCents: Number(unit.amount) || 0, currency: str(unit.currency_code), reason: '' }; }
+    if (kind === 'subscription.canceled' || kind === 'subscription.paused') return { type: 'ended', subscriptionId: str(d.id) };
+    if (kind === 'subscription.updated') return ['cancel', 'pause'].includes(str(obj(d.scheduled_change).action)) ? { type: 'ended', subscriptionId: str(d.id) } : { type: 'ignored' };
+    if (kind === 'adjustment.created' || kind === 'adjustment.updated') {
+      const paymentId = str(d.transaction_id), items = list(d.items), whole = d.type === 'full' || (items.length > 0 && items.every((i) => i.type === 'full'));
+      if (d.action === 'chargeback') return { type: 'chargeback', paymentId };
+      if (d.action === 'refund' && d.status === 'rejected') return { type: 'refundRefused', paymentId };
+      if (d.action === 'refund' && d.status === 'approved' && whole) return { type: 'refunded', paymentId };
+    }
+    return { type: 'ignored' };
+  }
+  /** Names and card numbers are of no use here, so they are not kept. */
+  static slim(event: Fields): Fields {
+    const d = obj(event.data), keep = ['id', 'status', 'origin', 'items', 'currency_code', 'custom_data', 'subscription_id', 'customer_id', 'transaction_id', 'billed_at', 'scheduled_change', 'action', 'type'];
+    return { event_id: event.event_id, event_type: event.event_type, data: { ...Object.fromEntries(keep.filter((k) => k in d).map((k) => [k, d[k]])), ...(d.details !== undefined && { details: { totals: obj(d.details).totals } }), ...(Array.isArray(d.payments) && { payments: list(d.payments).map((p) => ({ status: p.status, method_details: { type: obj(p.method_details).type } })) }) } };
+  }
+  /** For a message that is late: asks about the order itself. */
+  async state(transactionId: string): Promise<GatewayEvent> {
+    const t = obj(await this.api('GET', `transactions/${encodeURIComponent(transactionId)}`)), c = t.status === 'completed' ? Paddle.charge(t) : null;
+    return c ? { type: 'paid', ...c } : { type: 'ignored' };
+  }
+  /** Paid months of an agreement, for messages that never arrived. */
+  async paidMonths(subscriptionId: string): Promise<Charge[]> {
+    return list(await this.api('GET', `transactions?subscription_id=${encodeURIComponent(subscriptionId)}&status=completed&origin=subscription_recurring&per_page=12`)).map(Paddle.charge).filter((c) => c !== null);
+  }
+  async cancel(subscriptionId: string) {
+    const path = `subscriptions/${encodeURIComponent(subscriptionId)}`;
+    try { await this.api('POST', `${path}/cancel`, { effective_from: 'immediately' }); } catch (e) {
+      if (!(e instanceof GatewayError && e.code === 'GATEWAY_REFUSED') || obj(await this.api('GET', path)).status !== 'canceled') throw e;
+    }
+  }
+  /** Paddle decides about most refunds itself. Until then the money is not on its way. */
+  async refund(transactionId: string, reason: string): Promise<'done' | 'waiting'> {
+    const a = obj(await this.api('POST', 'adjustments', { action: 'refund', type: 'full', transaction_id: transactionId, reason }));
+    if (a.status === 'rejected') throw new GatewayError('GATEWAY_REFUSED');
+    return a.status === 'approved' ? 'done' : 'waiting';
+  }
+  /** Where customers change their card. */
+  async portal(customerId: string, subscriptionId: string) {
+    return str(obj(obj(obj(await this.api('POST', `customers/${encodeURIComponent(customerId)}/portal-sessions`, { subscription_ids: [subscriptionId] })).urls).general).overview);
+  }
+  verify(raw: Buffer, header: string, now = Date.now()): boolean {
+    const parts = header.split(';').map((p) => p.trim().split('=') as [string, string]), ts = parts.find(([k]) => k === 'ts')?.[1];
+    if (!ts || !this.config.webhookSecret || !(Math.abs(now / 1000 - Number(ts)) <= 300)) return false;
+    const want = createHmac('sha256', this.config.webhookSecret).update(`${ts}:`).update(raw).digest('hex');
+    return parts.some(([k, v]) => k === 'h1' && !!v && same(v, want));
   }
 }
