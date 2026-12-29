@@ -35,6 +35,8 @@ const currentPassword = z.string().min(1, 'required').max(128, 'tooLong');
 export const loginCodeSchema = z.object({ ticket: z.string().min(20).max(200), code: anyCode });
 export const twoStepSetupSchema = z.object({ password: currentPassword });
 export const twoStepEnableSchema = z.object({ code: appCode });
+/** The code only where two-step login is on. */
+export const deleteAccountSchema = z.object({ password: currentPassword, code: anyCode.or(z.literal('')).default('') });
 export const twoStepConfirmSchema = z.object({ password: currentPassword, code: anyCode });
 export interface TwoStepState { enabled: boolean; since: string | null; codesLeft: number; required: boolean }
 

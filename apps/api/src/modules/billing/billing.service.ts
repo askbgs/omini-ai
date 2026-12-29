@@ -389,6 +389,16 @@ export class BillingService {
     await tx.subscription.update({ where: { id: sub.id }, data: { ...NOTHING, planId: free.id, status: 'ACTIVE', currentPeriodStart: now, currentPeriodEnd: addMonth(now, now.getUTCDate()), anchorDay: now.getUTCDate() } });
     if (give && free.monthlyMillicredits > 0n) await this.credits.grant(tx, sub.organizationId, free.monthlyMillicredits, 'SUBSCRIPTION_ALLOCATION', `free:${sub.id}:${now.getTime()}`, { plan: true });
   }
+  /** The workspace is being deleted: nothing more is charged, and orders that nobody paid go. Paid invoices stay. */
+  async closeWorkspace(organizationId: string) {
+    await this.db.system.$transaction(async (tx) => {
+      const sub = await this.lock(tx, organizationId), free = await tx.plan.findUniqueOrThrow({ where: { key: 'FREE' } });
+      await this.endAgreement(tx, sub);
+      await tx.subscription.update({ where: { id: sub.id }, data: { ...NOTHING, planId: free.id, status: 'CANCELLED', gatewayCustomerId: null, currentPeriodEnd: null } });
+      await tx.invoice.deleteMany({ where: { organizationId, number: null, payments: { none: {} } } });
+    });
+    await this.cancelAtGateways();
+  }
   async gift(ctx: RequestContext, organizationId: string, key: PlanKey, until: Date | null) {
     await this.db.system.$transaction(async (tx) => {
       const sub = await this.lock(tx, organizationId).catch(() => { throw new AppError(404, 'NOT_FOUND'); }), plan = await tx.plan.findUniqueOrThrow({ where: { key } }), now = new Date();

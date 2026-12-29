@@ -74,6 +74,27 @@ test('terms, privacy and refunds are open to everybody, in three languages', asy
   }
 });
 
+test('deletes the account, after a look at what goes with it', async ({ page }) => {
+  const email = newEmail('bye');
+  await register(page, 'Bye', email);
+  await page.goto('/settings/security');
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const box = page.getByRole('dialog');
+  await expect(box.getByText('These workspaces are deleted')).toBeVisible();
+  await expect(box.getByText('Bye', { exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(box.getByText('Fill this in.')).toBeVisible();
+  await box.getByLabel('Password', { exact: true }).fill('not my password');
+  await box.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(box.getByRole('alert')).toBeVisible();
+  await box.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await box.getByRole('button', { name: 'Delete for good' }).click();
+  await expect(page.getByText('Your account is deleted.')).toBeVisible();
+  await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Email or password is wrong.')).toBeVisible();
+});
+
 test('reset a forgotten password', async ({ page }) => {
   const email = newEmail('reset');
   await register(page, 'Reset', email);

@@ -8,6 +8,8 @@ export async function runMaintenance(prisma: PrismaClient, knowledge?: Pick<Queu
   const sessions = await prisma.session.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: new Date(now.getTime() - 30 * DAY) } }] } });
   const tokens = await prisma.verificationToken.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - DAY) } } });
 
+  await prisma.formerAccount.deleteMany({ where: { deletedAt: { lt: new Date(now.getTime() - 365 * DAY) } } });
+
   // Uploads that were never sent.
   const uploads = await prisma.conversationAttachment.deleteMany({ where: { messageId: null, createdAt: { lt: new Date(now.getTime() - DAY) } } });
   // Chats whose first message was refused.

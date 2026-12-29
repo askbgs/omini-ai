@@ -6,6 +6,7 @@ import { Button, Card, ErrorNote, Skeleton, useErrorText } from '@/components/ui
 import { useToast } from '@/components/ui/toast';
 import { PasswordField } from '@/features/auth/forms';
 import { useAuditText } from '@/features/security/audit-log';
+import { DeleteAccountCard } from '@/features/security/delete-account';
 import { TwoStepCard } from '@/features/security/two-step';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
@@ -58,6 +59,7 @@ export default function SecurityPage() {
         {events.isPending && <Skeleton className="h-16" />}
         <ul className="space-y-2.5 text-sm">{events.data?.map((e) => <li key={e.id} className="flex items-baseline justify-between gap-4"><span className="min-w-0 [overflow-wrap:anywhere]">{text(e)}<span className="block text-muted">{[e.metadata.device, e.ip].filter(Boolean).join(', ')}</span></span><time className="shrink-0 text-muted">{format.date(e.at)}</time></li>)}</ul>
       </Card>
+      <DeleteAccountCard />
     </>
   );
 }

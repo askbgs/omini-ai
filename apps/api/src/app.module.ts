@@ -30,6 +30,9 @@ import { ChatController, SharedChatController } from './modules/chat/chat.contro
 import { ChatService } from './modules/chat/chat.service.js';
 import { GenerationService } from './modules/chat/generation.service.js';
 import { AdminBillingController } from './modules/billing/admin-billing.controller.js';
+import { AccountClock } from './modules/account/clock.js';
+import { AccountController } from './modules/account/account.controller.js';
+import { AccountService } from './modules/account/account.service.js';
 import { BillingController, BillingWebhookController, PaddlePageController } from './modules/billing/billing.controller.js';
 import { BillingService } from './modules/billing/billing.service.js';
 import { BillingClock } from './modules/billing/clock.js';
@@ -79,7 +82,7 @@ export class SwitchModule {}
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
-  exports: [AuditService, CreditsService, MailService, PlansService, SessionService, TwoStepService, OrganizationsService],
+  exports: [AuthService, AuditService, CreditsService, MailService, PlansService, SessionService, TwoStepService, OrganizationsService],
 })
 export class CoreModule {}
 
@@ -102,7 +105,7 @@ export class MediaModule {}
 @Module({ providers: [WorkflowStarter], exports: [WorkflowStarter] })
 export class WorkflowStartModule {}
 
-@Module({ imports: [CoreModule, AiModule, KnowledgeModule, WorkflowStartModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService], exports: [ChannelService] })
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule, WorkflowStartModule], controllers: [WhatsappWebhookController, WhatsappController], providers: [ChannelService, ConnectionsService, InboxService, IncomingService], exports: [ChannelService, ConnectionsService] })
 export class WhatsappModule {}
 
 @Module({ imports: [CoreModule], controllers: [GoogleCallbackController, MicrosoftCallbackController, IntegrationsController, AdminGoogleController, AdminMicrosoftController], providers: [IntegrationsService, AccountsService], exports: [IntegrationsService, AccountsService] })
@@ -114,11 +117,15 @@ export class WorkflowsModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule, AgentsModule, IntegrationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantClock] })
 export class AssistantModule {}
 
-@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, PaddlePageController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
+@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, PaddlePageController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock], exports: [BillingService] })
 export class BillingModule {}
+
+/** Knows all the others, because everything of a person has to go. */
+@Module({ imports: [CoreModule, BillingModule, IntegrationsModule, WhatsappModule], controllers: [AccountController], providers: [AccountService, AccountClock] })
+export class AccountModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController, StatusController, MonitoringController], providers: [PlatformService, MonitoringService, Watch] })
 export class PlatformModule {}
 
-@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, PlatformModule] })
+@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, AccountModule, PlatformModule] })
 export class AppModule {}

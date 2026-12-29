@@ -289,6 +289,8 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | admin | `PUT` | `/api/v1/admin/billing/settings/stripe` |
 | admin | `PUT` | `/api/v1/admin/billing/settings/paddle` |
 | admin | `DELETE` | `/api/v1/admin/billing/settings/{gateway}` |
+| users | `GET` | `/api/v1/users/me/delete` |
+| users | `POST` | `/api/v1/users/me/delete` |
 | platform | `GET` | `/api/v1/platform` |
 | admin | `GET` | `/api/v1/admin/overview` |
 | admin | `GET` | `/api/v1/admin/jobs` |

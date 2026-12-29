@@ -115,6 +115,11 @@
 - [x] A code of six digits after signing up or logging in; before that only the code page, logging out and (for administrators) the email settings are open
 - [ ] Switch email on in production: until then nobody is asked for a code
 
+### Deleting an account (30 December 2026)
+
+- [x] Settings, Security: password (and code), a look at what goes, paid plans stopped, Google and WhatsApp told, files removed, invoices kept
+- [ ] Download of all own data in one file
+
 ## Phase 9: Administration and security ✅ (29 December 2026)
 
 - [x] Administration with its own menu: overview, users, workspaces, support, plans, payments, usage and cost, background work, activity, general, AI, payment services, email, Google, Microsoft

@@ -57,7 +57,7 @@ function LoginCode({ ticket, next, back }: { ticket: string; next: string; back:
   );
 }
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, deleted = false }: { next: string; deleted?: boolean }) {
   const t = useTranslations('auth');
   const [ticket, setTicket] = useState<string | null>(null);
   const form = useApiForm<LoginInput>({
@@ -68,6 +68,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <>
       <Title>{t('login.title')}</Title>
+      {deleted && <p role="status" className="mb-5 rounded-2xl bg-panel p-4 text-sm">{t('login.deleted')}</p>}
       <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
         {form.mutation.error && <ErrorNote error={form.mutation.error} />}
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />

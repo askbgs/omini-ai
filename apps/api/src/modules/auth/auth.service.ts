@@ -47,6 +47,8 @@ export class AuthService {
       const { user, session } = await this.db.system.$transaction(async (tx) => {
         const user = await tx.user.create({ data: { name: input.name, email: input.email, locale: input.locale, passwordHash } });
         const as = { ...ctx, user };
+        // Somebody who deleted an account not long ago had the starting credits already.
+        if (await tx.formerAccount.count({ where: { emailHash: sha256(`former:${input.email}`) } })) await tx.user.update({ where: { id: user.id }, data: { signupCreditsGrantedAt: new Date() } });
         await this.orgs.create(tx, as, user.id, input.name);
         await this.audit.record(tx, as, 'user.registered', null);
         // Without email there is nothing to confirm, so the credits come straight away.
@@ -87,6 +89,7 @@ export class AuthService {
     if (fresh) await this.mail.send({ to: user.email, locale: user.locale, template: 'newLogin', vars: { name: user.name, device: deviceName(ctx.userAgent) ?? '?', ip: ctx.ip, url: `${this.env.APP_URL}/settings/security` } }, `login-${sha256(session).slice(0, 20)}`, ctx.requestId);
     return session;
   }
+  home() { return this.env.APP_URL; }
   async assertPassword(ctx: AuthedContext, password: string) { if (!(await verify(ctx.user.passwordHash, password))) throw new AppError(400, 'WRONG_PASSWORD', [{ field: 'password', message: 'passwordWrong' }]); }
 
   async me(ctx: AuthedContext): Promise<MeResponse> {

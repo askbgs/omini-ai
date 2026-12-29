@@ -60,7 +60,8 @@
       "title": "Welcome back",
       "submit": "Log in",
       "other": "New to OmniAI?",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "deleted": "Your account is deleted. Thank you for having been here."
     },
     "register": {
       "title": "Create your account",
@@ -278,7 +279,8 @@
     "GATEWAY_DOMAIN": "The keys are right, but PayHere does not let OmniAI use this API key. In a sandbox account, open “Settings”, “API keys”, edit the key and put * as the allowed domain. For a live account, ask support@payhere.lk to allow your domain and the address of your server.",
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
     "EMAIL_CODE": "This code is not right. Check the newest email.",
-    "EMAIL_CODE_EXPIRED": "This code is too old, or was tried too often. Ask for a new one."
+    "EMAIL_CODE_EXPIRED": "This code is too old, or was tried too often. Ask for a new one.",
+    "ACCOUNT_OWNER": "You are the only owner of a workspace that others still use. Make somebody else an owner first."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -380,7 +382,8 @@
       "two_step_off": "{actor} turned off two-step login",
       "two_step_failed": "Login with a wrong code",
       "recovery_code_used": "{actor} used a recovery code",
-      "recovery_codes_renewed": "{actor} made new recovery codes"
+      "recovery_codes_renewed": "{actor} made new recovery codes",
+      "deleted": "An account was deleted"
     },
     "admin": {
       "role_granted": "{email} became an administrator",
@@ -3031,5 +3034,17 @@
     "privacy": "Privacy policy",
     "refunds": "Refund policy",
     "short": "The most important points. The English text below is the one that counts."
+  },
+  "deleteAccount": {
+    "title": "Delete account",
+    "body": "Deletes your account with all chats, pictures, files, agents and connections. This cannot be undone.",
+    "button": "Delete my account",
+    "ask": "Delete your account for good?",
+    "delete": "These workspaces are deleted with everything in them and all credits:",
+    "leave": "You leave these workspaces. Your own chats, pictures and private agents in them are deleted. Shared agents and workflows stay:",
+    "blocked": "You are the only owner here, and other people still use it. Open “Members” in this workspace and make somebody else an owner, or remove the others:",
+    "plan": "Your paid plan ends at once. Nothing more is charged, and the rest of the month is not paid back.",
+    "kept": "Invoices are kept as long as the law requires. Copies in backups disappear within 6 months.",
+    "now": "Delete for good"
   }
 }

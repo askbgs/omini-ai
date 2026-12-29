@@ -47,6 +47,9 @@ export class TwoStepService {
     return user;
   }
 
+  /** For a step that cannot be undone. */
+  prove(ctx: AuthedContext, code: string) { return this.check(ctx, ctx.user, code); }
+
   /** Every code works once. Counted for the person, so a new ticket or address does not bring new tries. */
   private async check(ctx: RequestContext, user: User, code: string) {
     await this.limiter.hit(`two-step:${user.id}`, TRIES, true);

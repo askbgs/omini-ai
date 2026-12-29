@@ -99,6 +99,8 @@ model User {
   totpLastStep           Int          @default(0) @map("totp_last_step")
   /// Default system instructions copied into each new chat.
   chatInstructions       String?      @map("chat_instructions")
+  /// Set until everything of a deleted account is gone.
+  deletedAt              DateTime?    @map("deleted_at") @db.Timestamptz(3)
   signupCreditsGrantedAt DateTime?    @map("signup_credits_granted_at") @db.Timestamptz(3)
   createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -159,6 +161,14 @@ model VerificationToken {
   @@index([userId, purpose])
   @@index([expiresAt])
   @@map("verification_tokens")
+}
+
+/// Fingerprints of deleted addresses, so that starting credits come once.
+model FormerAccount {
+  emailHash String   @id @map("email_hash")
+  deletedAt DateTime @default(now()) @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("former_accounts")
 }
 
 model RecoveryCode {

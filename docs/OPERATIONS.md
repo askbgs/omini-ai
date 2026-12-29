@@ -48,6 +48,7 @@ Never into the live database. Always into a new one, then switch over.
    `pnpm build:packages && pnpm --filter @omniai/worker build && pnpm db:restore 2026-12-29 "<public address of the new database>"`
    It refuses a database that already holds something, and a file that is damaged.
 3. Set `DATABASE_URL` of `omniai-api` and `omniai-worker` to the new database, and take Public Access away.
+   Accounts that were deleted since the backup are back. Look for `user.deleted` in the newest log you still have, and delete them again.
 4. Payments since the backup are not lost: PayHere, Paddle and Stripe are asked about them again. Compare the last day in **Payments** by hand.
 
 Practise this once before customers pay, and once a year.
