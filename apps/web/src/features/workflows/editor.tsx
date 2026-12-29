@@ -155,15 +155,16 @@ function Canvas({ workflow }: { workflow: WorkflowDetail }) {
   const ready = definition.nodes.length > 0 && definition.nodes.every((n) => sizes[n.id]?.width), shownRun = runId && !selected ? runId : null;
   const fitted = useRef(false);
   useEffect(() => { if (!ready || (fitted.current && !shownRun)) return; fitted.current = true; const wait = setTimeout(() => void flow.fitView({ maxZoom: 1, padding: '8%', duration: shownRun ? 250 : 0 }), 80); return () => clearTimeout(wait); }, [ready, shownRun, flow]);
-  // A box that its own settings would cover moves to the middle of what is left.
+  // A box that its own settings would cover moves into view, only as far as it has to, so that its neighbours stay where they were.
   useEffect(() => {
     if (!selected) return;
     const wait = setTimeout(() => {
       const n = latest.current.nodes.find((x) => x.id === selected), box = area.current?.getBoundingClientRect();
       if (!n || !box) return;
       const phone = innerWidth < 1024, zoom = flow.getZoom(), from = flow.flowToScreenPosition(n.position), bottom = phone ? box.top + box.height * 0.28 : box.bottom;
-      if (from.x >= box.left && from.y >= box.top && from.x + 240 * zoom <= box.right && from.y + 60 * zoom <= bottom) return;
-      void flow.setCenter(n.position.x + 120, n.position.y + 30 + (phone ? (box.height * 0.36) / zoom : 0), { zoom, duration: 250 });
+      const move = (start: number, size: number, low: number, high: number) => (start < low ? low + 24 - start : start + size > high ? Math.max(high - 24 - size, low + 24) - start : 0);
+      const x = move(from.x, 240 * zoom, box.left, box.right), y = move(from.y, 60 * zoom, box.top, bottom), now = flow.getViewport();
+      if (x || y) void flow.setViewport({ x: now.x + x, y: now.y + y, zoom }, { duration: 250 });
     }, 80);
     return () => clearTimeout(wait);
   }, [selected, flow]);

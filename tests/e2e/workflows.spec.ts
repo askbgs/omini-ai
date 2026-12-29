@@ -147,6 +147,7 @@ test('connect Telegram and Google, then a form writes into a sheet', async () =>
   await box('Send Telegram').click();
   await panel().getByLabel('Connection').selectOption({ label: 'Shop alerts (@shop_alerts_bot)' });
   await panel().getByLabel('Chat', { exact: true }).selectOption({ label: 'Shop team' });
+  await page.getByRole('button', { name: 'Fit view' }).click(); // the first step may have left the picture
   await box(/^Form/).click();
   const address = (await panel().getByText(/\/f\/[\w-]{43}$/).textContent())!;
   await page.getByRole('button', { name: 'Publish' }).click();
