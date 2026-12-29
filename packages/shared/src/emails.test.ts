@@ -11,8 +11,9 @@ describe('renderEmail', () => {
   });
   it.each(['en', 'ta', 'si'] as const)('fills every placeholder in %s', (locale) => {
     for (const template of ['verify', 'reset'] as const) {
-      const mail = renderEmail({ to: 'a@b.lk', locale, template, vars: { name: 'Nila', url: 'https://x.lk' } });
+      const mail = renderEmail({ to: 'a@b.lk', locale, template, vars: { name: 'Nila', code: '123456', url: 'https://x.lk' } });
       expect(mail.text + mail.subject + mail.html).not.toMatch(/\{\w+\}/);
+      if (template === 'verify') for (const part of [mail.subject, mail.text, mail.html]) expect(part).toContain('123456');
     }
   });
 });

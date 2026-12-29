@@ -26,6 +26,9 @@ declare module 'express' {
 export const Ctx = createParamDecorator((_: unknown, host: ExecutionContext) => host.switchToHttp().getRequest<Request>().ctx);
 
 export const PUBLIC = 'omniai:public';
+/** Open to signed-in people who have not confirmed their email address yet. Everything else waits for that. */
+export const UNCONFIRMED = 'omniai:unconfirmed';
+export const Unconfirmed = () => SetMetadata(UNCONFIRMED, true);
 export const PERMISSION = 'omniai:permission';
 export const PLATFORM_ADMIN = 'omniai:platform-admin';
 export const RATE_LIMIT = 'omniai:rate-limit';

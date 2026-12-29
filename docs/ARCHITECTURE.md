@@ -157,6 +157,7 @@ version that never changes, so a run always finishes with the version it started
 | Injection | Blanks are filled in once with plain data, no code. SQL takes values only as `$1`; sheets are written as RAW, so nothing becomes a formula; values in a web address are encoded |
 | Reaching private servers | Web calls and databases go through the public-address check; a workflow cannot call OmniAI itself |
 | Leaking a saved key | Encrypted with `AI_ENCRYPTION_KEY` and tied to its row; sent only to its own server, never along a redirect; never in the history |
+| Accounts with somebody else's address | `AccessGuard` refuses everything except routes marked `@Unconfirmed()` until the code from the email was entered. Codes are stored as hashes, work for 15 minutes and five tries, one a minute, six an hour. Without working email nobody is asked |
 | Spam in the platform's name | OmniAI's own address writes only to members of the workspace. Customers get mail from the workspace's own Gmail or Resend |
 | Emptying the balance | A credit limit per workflow and 24 hours |
 | Borrowing connections | Row-level security: a connection of another workspace does not exist |

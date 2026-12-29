@@ -54,6 +54,9 @@ unavailable, and starting credits are granted without confirming the address. Do
 
 The easy way to turn email on: log in as a platform administrator, open **AI settings → Email**, paste a Resend key and a sender address on a
 domain verified in Resend, and send the test. The key is encrypted with `AI_ENCRYPTION_KEY`, which both omniai-api and omniai-worker need.
+From then on **everybody has to confirm their address** with a six-digit code before anything opens, people with an old account too. While email is off
+or in test mode nobody could receive a code, so nobody is asked. An administrator can always open the email page, and can confirm a person by hand under *Users*.
+
 These settings win over the variables below and take effect at once. With the sender `onboarding@resend.dev` only the owner of the Resend
 account can be reached, so OmniAI keeps treating email as off for customers.
 

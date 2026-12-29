@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
-  changePasswordSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, twoStepConfirmSchema, twoStepEnableSchema, twoStepSetupSchema, type AuditItem, registerSchema, resetPasswordSchema, tokenSchema, type SessionItem,
+  changePasswordSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, twoStepConfirmSchema, twoStepEnableSchema, twoStepSetupSchema, type AuditItem, registerSchema, resetPasswordSchema, emailCodeSchema, sendCodeSchema, type SessionItem,
 } from '@omniai/shared';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
-import { Ctx, Public, RateLimit, type AuthedContext, type RequestContext } from '../../common/context.js';
+import { Ctx, Public, RateLimit, Unconfirmed, type AuthedContext, type RequestContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { Database } from '../../common/infra.module.js';
@@ -76,6 +76,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @Unconfirmed()
   @HttpCode(204)
   async logout(@Ctx() ctx: AuthedContext, @Res({ passthrough: true }) res: Response) {
     await this.db.system.session.updateMany({ where: { id: ctx.sessionId }, data: { revokedAt: new Date() } });
@@ -84,6 +85,7 @@ export class AuthController {
 
   /** Swaps the session token for a new one and extends the session. */
   @Post('refresh')
+  @Unconfirmed()
   @HttpCode(204)
   async refresh(@Ctx() ctx: AuthedContext, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = await this.sessions.rotate(ctx.sessionId, String(req.cookies[SESSION_COOKIE]));
@@ -91,6 +93,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @Unconfirmed()
   me(@Ctx() ctx: AuthedContext) {
     return this.auth.me(ctx);
   }
@@ -121,20 +124,25 @@ export class AuthController {
     return this.auth.changePassword(ctx, body.currentPassword, body.newPassword);
   }
 
+  // --- Confirming the address ---
+
   @Post('verify-email')
   @HttpCode(204)
-  @Public()
-  @RateLimit(10, 3600)
-  @DocBody(tokenSchema)
-  verify(@Ctx() ctx: RequestContext, @Body(new ZodPipe(tokenSchema)) body: z.output<typeof tokenSchema>) {
-    return this.auth.verifyEmail(ctx, body.token);
+  @Unconfirmed()
+  @RateLimit(20, 900)
+  @DocBody(emailCodeSchema)
+  verify(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(emailCodeSchema)) { code }: z.output<typeof emailCodeSchema>) {
+    return this.auth.confirmEmail(ctx, code);
   }
 
-  @Post('resend-verification')
-  @HttpCode(204)
-  @RateLimit(3, 3600)
-  resend(@Ctx() ctx: AuthedContext) {
-    return this.auth.resendVerification(ctx);
+  /** Answers how many seconds to wait for the next one. */
+  @Post('send-code')
+  @HttpCode(200)
+  @Unconfirmed()
+  @RateLimit(30, 900)
+  @DocBody(sendCodeSchema)
+  sendCode(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(sendCodeSchema)) { again }: z.output<typeof sendCodeSchema>) {
+    return this.auth.sendCode(ctx, again);
   }
 
   @Get('sessions')

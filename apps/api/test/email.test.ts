@@ -59,6 +59,7 @@ describe('email settings', () => {
     expect(await emailEnabled()).toBe(false);
     // No confirmation email can arrive, so the starting credits must not wait for one.
     const newcomer = await t.signUp('Newcomer', false);
+    await t.api('get', '/notifications', { cookie: newcomer.cookie }).expect(200); // nor may anybody be shut out
     expect((await t.prisma.creditWallet.findUniqueOrThrow({ where: { organizationId: newcomer.org } })).balance).toBeGreaterThan(0n);
     expect((await t.api('post', '/auth/forgot-password', { body: { email: boss.email } }).expect(503)).body.error.code).toBe('EMAIL_DISABLED');
   });

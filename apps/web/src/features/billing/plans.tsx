@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { LegalLinks } from '@/components/legal-links';
 import { Button, ErrorNote, PageTitle, Skeleton } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
@@ -76,6 +77,7 @@ export function Plans() {
           </ul>
         ) : <p className="mt-4 text-sm text-muted">{t('billing.noPacks')}</p>}
       </section>
+      <LegalLinks className="mt-12 border-t pt-6" />
     </>
   );
 }

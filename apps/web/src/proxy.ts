@@ -35,6 +35,7 @@ export function proxy(request: NextRequest) {
     "object-src 'none'", "base-uri 'self'", `form-action 'self' https://*.payhere.lk ${process.env.INTEGRATIONS_TEST_URL ?? ''}`.trim(), "frame-ancestors 'none'",
   ].join('; ');
   const headers = new Headers(request.headers);
+  headers.set('x-path', pathname + search); // for the way back after confirming the address
   headers.set('content-security-policy', csp); // Next reads the nonce from here
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', csp);

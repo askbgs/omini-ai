@@ -472,14 +472,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "token": {
+                  "code": {
                     "type": "string",
-                    "minLength": 20,
-                    "maxLength": 200
+                    "maxLength": 20
                   }
                 },
                 "required": [
-                  "token"
+                  "code"
                 ]
               }
             }
@@ -495,12 +494,28 @@
         ]
       }
     },
-    "/api/v1/auth/resend-verification": {
+    "/api/v1/auth/send-code": {
       "post": {
-        "operationId": "AuthController_resend",
+        "operationId": "AuthController_sendCode",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "again": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "204": {
+          "200": {
             "description": ""
           }
         },

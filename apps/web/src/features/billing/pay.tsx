@@ -4,6 +4,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LegalLinks } from '@/components/legal-links';
 import { Logo } from '@/components/logo';
 import { Button, ErrorNote } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -70,6 +71,7 @@ export function PaddlePage({ script }: { script: string }) {
         {text === 'missing' && <><h1 className="text-3xl font-extrabold tracking-tight">{t('pay.missingTitle')}</h1><Button asChild className="mt-6"><Link href="/billing">{t('nav.billing')}</Link></Button></>}
         {text === 'failed' && <><h1 className="text-3xl font-extrabold tracking-tight">{t('pay.failedTitle')}</h1><p className="mt-3 text-muted">{t('pay.failedBody')}</p><Button className="mt-6" onClick={() => location.reload()}>{t('common.retry')}</Button></>}
         {typeof state === 'object' && <ErrorNote error={state.error} onRetry={() => void open()} />}
+        <LegalLinks className="mt-14 border-t pt-6" />
       </main>
     </div>
   );

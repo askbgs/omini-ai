@@ -1,13 +1,13 @@
 'use client';
 import {
-  forgotPasswordSchema, loginCodeSchema, loginSchema, registerSchema, resetPasswordSchema,
-  type ForgotPasswordInput, type InvitationPreview, type LoginInput, type MeResponse, type RegisterInput,
+  emailCodeSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, registerSchema, resetPasswordSchema,
+  type CodeSent, type ForgotPasswordInput, type InvitationPreview, type LoginInput, type MeResponse, type RegisterInput,
 } from '@omniai/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button, ErrorNote, Field, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
@@ -21,7 +21,7 @@ const withNext = (path: string, next: string) => (next === '/' ? path : `${path}
 async function enter(next: string) {
   const me = await api<MeResponse>('/auth/me');
   setCookie('locale', me.user.locale);
-  location.assign(next);
+  location.assign(me.mustConfirmEmail ? withNext('/verify-email', next) : next);
 }
 
 export function PasswordField(props: Omit<ComponentProps<typeof Field>, 'trailing' | 'type'>) {
@@ -102,6 +102,7 @@ export function RegisterForm({ next, email = '' }: { next: string; email?: strin
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
         <PasswordField label={t('password')} autoComplete="new-password" hint={t('passwordHint')} {...form.field('password')} />
         <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('register.submit')}</Button>
+        <p className="text-sm text-muted">{t.rich('register.agree', { terms: (c) => <TextLink href="/terms">{c}</TextLink>, privacy: (c) => <TextLink href="/privacy">{c}</TextLink> })}</p>
       </form>
       <p className="mt-5 text-sm text-muted">{t('register.other')} <TextLink href={withNext('/login', next)}>{t('login.submit')}</TextLink></p>
     </>
@@ -152,18 +153,30 @@ export function ResetForm({ token }: { token: string }) {
   );
 }
 
-/** Needs a click, because mail scanners open links and would use the token up. */
-export function VerifyEmail({ token }: { token: string }) {
-  const t = useTranslations('auth');
-  const verify = useMutation({ mutationFn: () => api('/auth/verify-email', { method: 'POST', body: { token } }) });
+/** Nothing else opens before the six digits from the email are entered. */
+export function VerifyEmail({ email, next, staff }: { email: string; next: string; staff: boolean }) {
+  const t = useTranslations();
+  const [wait, setWait] = useState(0);
+  const asked = useRef(false);
+  const send = useMutation({ mutationFn: (again: boolean) => api<CodeSent>('/auth/send-code', { method: 'POST', body: { again } }), onSuccess: (r) => setWait(r.wait) });
+  const form = useApiForm<{ code: string }>({ schema: emailCodeSchema as never, defaultValues: { code: '' }, submit: (body) => api('/auth/verify-email', { method: 'POST', body }).then(() => location.assign(next)) });
+  const logout = useMutation({ mutationFn: () => api('/auth/logout', { method: 'POST' }), onSuccess: () => location.assign('/login') });
+  const { mutate } = send;
+  useEffect(() => { if (!asked.current) { asked.current = true; mutate(false); } }, [mutate]);
+  useEffect(() => { if (wait <= 0) return; const id = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(id); }, [wait]);
   return (
     <>
-      <Title>{t('verify.title')}</Title>
-      <p className="mb-5" role="status">{t(verify.isSuccess ? 'verify.done' : 'verify.body')}</p>
-      {verify.error && <div className="mb-4"><ErrorNote error={verify.error} /></div>}
-      {verify.isSuccess || verify.isError
-        ? <Button asChild className="w-full"><a href="/">{t('verify.continue')}</a></Button>
-        : <Button className="w-full" busy={verify.isPending} onClick={() => verify.mutate()}>{t('verify.submit')}</Button>}
+      <Title>{t('auth.verify.title')}</Title>
+      <p className="mb-5 text-muted [overflow-wrap:anywhere]">{t.rich('auth.verify.body', { email, b: (c) => <strong className="font-semibold text-ink">{c}</strong> })}</p>
+      <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
+        {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+        {send.error && <ErrorNote error={send.error} />}
+        <Field label={t('auth.verify.label')} hint={t('auth.verify.hint')} autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={12} className="[&_input]:text-2xl [&_input]:font-bold [&_input]:tracking-[0.4em]" {...form.field('code')} />
+        <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('auth.verify.submit')}</Button>
+        <Button variant="secondary" className="w-full" disabled={wait > 0} busy={send.isPending} onClick={() => { form.mutation.reset(); send.mutate(true); }}>{wait > 0 ? t('auth.verify.wait', { seconds: wait }) : t('auth.verify.again')}</Button>
+      </form>
+      <p className="mt-6 text-sm text-muted">{t('auth.verify.wrong')} <button type="button" disabled={logout.isPending} onClick={() => logout.mutate()} className="font-medium text-accent underline-offset-4 hover:underline">{t('header.logout')}</button></p>
+      {staff && <p className="mt-3 text-sm text-muted">{t('auth.verify.staff')} <TextLink href="/admin/email">{t('adminEmail.title')}</TextLink></p>}
     </>
   );
 }
@@ -182,7 +195,7 @@ export function Invite({ token, signedInAs }: { token: string; signedInAs: strin
   const here = `/invite?token=${token}`;
 
   if (preview.isPending) return <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-20" /></div>;
-  if (preview.error) return <><Title>{t('auth.verify.continue')}</Title><ErrorNote error={preview.error} /></>;
+  if (preview.error) return <><Title>{t('auth.invite.heading')}</Title><ErrorNote error={preview.error} /></>;
   const { organizationName, email, role, roleName } = preview.data;
   return (
     <>

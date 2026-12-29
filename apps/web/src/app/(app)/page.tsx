@@ -1,15 +1,12 @@
 'use client';
 import type { ConversationItem, DashboardResponse, Page } from '@omniai/shared';
-import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, ArrowUp, Circle, CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { Button, Card, ErrorNote, PageTitle, Skeleton, useErrorText } from '@/components/ui';
-import { useToast } from '@/components/ui/toast';
+import { Button, Card, ErrorNote, PageTitle, Skeleton } from '@/components/ui';
 import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
-import { api } from '@/lib/api';
 import { askLater } from '@/lib/ask';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -27,31 +24,13 @@ function Step({ done, children, action }: { done: boolean; children: ReactNode; 
 function Setup({ data }: { data: DashboardResponse }) {
   const t = useTranslations('dashboard');
   const { me, org, can } = useWorkspace();
-  const toast = useToast();
-  const errorText = useErrorText();
-  const resend = useMutation({
-    mutationFn: () => api('/auth/resend-verification', { method: 'POST' }),
-    onSuccess: () => toast(t('resent', { email: me.user.email })),
-    onError: (e) => toast(errorText(e), true),
-  });
-  const verified = me.user.emailVerified || !me.emailEnabled;
   const named = org.name !== me.user.name;
   const invited = data.members.count > 1 || data.openInvitations > 0;
-  const done = verified && (!can('org.update') || named) && (!can('members.invite') || invited);
+  const done = (!can('org.update') || named) && (!can('members.invite') || invited);
   if (done) return null;
   return (
     <Card title={t('setup')}>
       <ul className="-my-2.5 divide-y">
-        <Step
-          done={verified}
-          action={
-            <Button size="sm" variant="secondary" busy={resend.isPending} onClick={() => resend.mutate()}>
-              {t('resend')}
-            </Button>
-          }
-        >
-          {t('stepVerify')}
-        </Step>
         {can('org.update') && (
           <Step done={named} action={<GoTo href="/settings/workspace" label={t('stepName')} />}>
             {t('stepName')}

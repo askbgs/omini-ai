@@ -5,7 +5,6 @@ import type { z } from 'zod';
 import { Ctx, PlatformAdmin, Public, type AuthedContext } from '../../common/context.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { PlatformService } from './platform.service.js';
-import { Switchboard } from './switchboard.js';
 
 const Id = () => Param('id', ParseUUIDPipe);
 type Out<S extends z.ZodType> = z.output<S>;
@@ -13,9 +12,9 @@ type Out<S extends z.ZodType> = z.output<S>;
 @ApiTags('platform')
 @Controller('platform')
 export class PlatformController {
-  constructor(private readonly switches: Switchboard) {}
-  /** What the sign-up page has to know. */
-  @Public() @Get() async open() { return { registration: (await this.switches.settings()).registration }; }
+  constructor(private readonly platform: PlatformService) {}
+  /** What pages for visitors have to know. */
+  @Public() @Get() open() { return this.platform.open(); }
 }
 
 /** Class: what support staff may do. Whatever changes something names a stronger right. */

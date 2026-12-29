@@ -3,6 +3,7 @@ import { LOCALES, type Locale } from '@omniai/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { LANGUAGE_NAMES, useSwitchLanguage } from '@/components/language';
+import { LegalLinks } from '@/components/legal-links';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 import { Orbit } from './orbit';
@@ -34,7 +35,7 @@ export function AuthPanel({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="flex items-start justify-center px-5 py-10 sm:px-8 lg:items-center">
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm">{children}<LegalLinks className="mt-10 border-t pt-5" /></div>
       </main>
     </div>
   );

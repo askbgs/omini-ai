@@ -35,7 +35,8 @@ test('chat: stream, format, edit, rewrite, switch versions, reload', async ({ pa
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(e.message));
   await register(page, 'Nila', newEmail('chat'));
-  // Unconfirmed accounts have no credits: the message must come back, not vanish.
+  // Without credits, the message must come back, not vanish.
+  execFileSync('psql', [process.env.DATABASE_URL!, '-qc', `UPDATE credit_wallets SET plan_balance = 0, balance = 0 WHERE organization_id IN (SELECT organization_id FROM organization_members m JOIN users u ON u.id = m.user_id WHERE u.name = 'Nila')`]);
   await page.getByRole('link', { name: 'AI Chat' }).click();
   await say(page, 'too early');
   await expect(page.getByText('Not enough credits.')).toBeVisible();

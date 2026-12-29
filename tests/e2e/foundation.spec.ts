@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { linkFrom, newEmail, PASSWORD, register } from './helpers';
+import { codeFrom, confirm, linkFrom, newEmail, PASSWORD, register } from './helpers';
 
 test('sign up, confirm email, receive credits, log out and back in', async ({ page }) => {
   const problems: string[] = [];
@@ -10,11 +10,6 @@ test('sign up, confirm email, receive credits, log out and back in', async ({ pa
   await expect(page).toHaveURL(/\/login/);
   const email = newEmail('nila');
   await register(page, 'Nila', email);
-  await expect(page.getByText('0 credits')).toBeVisible();
-
-  await page.goto(await linkFrom(email, 'verify'));
-  await page.getByRole('button', { name: 'Confirm email' }).click();
-  await page.getByRole('link', { name: 'Continue to OmniAI' }).click();
   await expect(page.getByText('500 credits')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
 
@@ -34,6 +29,48 @@ test('sign up, confirm email, receive credits, log out and back in', async ({ pa
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Nila' })).toBeVisible();
   expect(problems.filter((p) => !p.includes('401'))).toEqual([]); // the wrong password above
+});
+
+test('nobody gets in without the code from the email', async ({ page }) => {
+  const email = newEmail('gate'), title = page.getByRole('heading', { name: 'Confirm your email' });
+  await page.goto('/register');
+  await expect(page.getByText('By creating an account you accept the terms')).toBeVisible();
+  await page.getByLabel('Your name').fill('Gate'); await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(title).toBeVisible();
+  await page.goto('/chat');
+  await expect(title).toBeVisible();
+  await expect(page).toHaveURL(/verify-email\?next=%2Fchat/);
+  await expect(page.getByRole('button', { name: /New code in \d+ s/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(title).toBeVisible(); // also after logging in again
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page.getByText('Enter the six digits from the email.')).toBeVisible();
+  const code = await codeFrom(email);
+  await page.getByLabel('Code from the email').fill(code === '000000' ? '111111' : '000000');
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page.getByText('This code is not right.')).toBeVisible();
+  await page.getByLabel('Code from the email').fill(code);
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome, Gate' })).toBeVisible();
+  await page.goto('/verify-email');
+  await expect(page.getByRole('heading', { name: 'Welcome, Gate' })).toBeVisible();
+});
+
+test('terms, privacy and refunds are open to everybody, in three languages', async ({ page }) => {
+  await page.goto('/login');
+  for (const [link, title, ta] of [['Terms and conditions', 'Terms and Conditions', 'விதிமுறைகள்'], ['Privacy policy', 'Privacy Policy', 'தனியுரிமைக் கொள்கை'], ['Refund policy', 'Refund Policy', 'பணம் திருப்பும் கொள்கை']] as const) {
+    await page.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name: link }).click();
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    expect(await page.locator('article').innerText()).not.toMatch(/[{}]/);
+    await page.context().addCookies([{ name: 'locale', value: 'ta', url: page.url() }]);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 2, name: ta })).toBeVisible();
+    await page.context().addCookies([{ name: 'locale', value: 'en', url: page.url() }]);
+    await page.reload();
+  }
 });
 
 test('reset a forgotten password', async ({ page }) => {
@@ -80,6 +117,7 @@ test('invite a teammate who signs up from the link, then change and remove them'
   await expect(theirs.getByLabel('Email')).toHaveValue(guest);
   await theirs.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await theirs.getByRole('button', { name: 'Create account' }).click();
+  await confirm(theirs, guest); // and then back to the invitation
   await theirs.getByRole('button', { name: 'Join workspace' }).click();
   await expect(theirs.getByRole('button', { name: 'Workspace: Trinco Traders' })).toBeVisible();
 
@@ -119,11 +157,12 @@ test('the interface switches to Tamil and Sinhala, and the choice follows the ac
 
 for (const [name, width] of [['phone', 360], ['tablet', 820], ['laptop', 1280]] as const) {
   test(`no sideways scrolling on a ${name}, in any language`, async ({ page }) => {
+    test.slow(); // many pages
     await page.setViewportSize({ width, height: 800 });
     await register(page, 'Wide', newEmail(`w${width}`));
     for (const locale of ['en', 'ta', 'si']) {
       await page.context().addCookies([{ name: 'locale', value: locale, url: page.url() }]);
-      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/assistant', '/assistant/plan', '/assistant/settings', '/nope']) {
+      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/assistant', '/assistant/plan', '/assistant/settings', '/terms', '/nope']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
         const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

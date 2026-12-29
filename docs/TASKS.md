@@ -106,8 +106,14 @@
 - [x] Paddle for US dollars: plans and credits, renewals, cancelling, change of card, refunds that wait for Paddle, disputes, lost messages; set-up from one API key
 - [x] Test mode of every gateway only for administrators; PayHere's "Access denied for the domain" explained
 - [ ] First purchase with a real sandbox account of Paddle (everything so far used a stand-in), above all the window on `/pay` under our content policy
-- [ ] Terms, refund policy and privacy policy on the website: Paddle asks for them before it approves a live account
+- [x] Terms, refund policy and privacy policy on the website (`/terms`, `/refunds`, `/privacy`), which Paddle asks for
+- [ ] A lawyer's look at these three pages; the owner's decision on the refund rule (14 days, 10% of the credits); a public page with prices
 - [ ] Paddle's answer on AI pictures, video and WhatsApp
+
+### Confirming email addresses (29 December 2026)
+
+- [x] A code of six digits after signing up or logging in; before that only the code page, logging out and (for administrators) the email settings are open
+- [ ] Switch email on in production: until then nobody is asked for a code
 
 ## Phase 9: Administration and security ✅ (29 December 2026)
 

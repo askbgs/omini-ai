@@ -65,7 +65,8 @@
     "register": {
       "title": "Create your account",
       "submit": "Create account",
-      "other": "Already have an account?"
+      "other": "Already have an account?",
+      "agree": "By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>."
     },
     "forgot": {
       "title": "Reset your password",
@@ -80,16 +81,21 @@
     },
     "verify": {
       "title": "Confirm your email",
-      "body": "One click finishes setting up your account.",
-      "submit": "Confirm email",
-      "done": "Your email is confirmed.",
-      "continue": "Continue to OmniAI"
+      "body": "We have sent a code with 6 digits to <b>{email}</b>. Enter it to open OmniAI.",
+      "submit": "Confirm and continue",
+      "label": "Code from the email",
+      "hint": "It works for 15 minutes. Look in the spam folder, too.",
+      "again": "Send a new code",
+      "wait": "New code in {seconds} s",
+      "wrong": "Not your address?",
+      "staff": "No code arrives? As an administrator you can check the"
     },
     "invite": {
       "title": "Join {organization}",
       "body": "You are invited as {role}, using {email}.",
       "accept": "Join workspace",
-      "wrongAccount": "You are logged in as {email}. Log out, then use the invited address."
+      "wrongAccount": "You are logged in as {email}. Log out, then use the invited address.",
+      "heading": "Continue to OmniAI"
     },
     "name": "Your name",
     "email": "Email",
@@ -135,7 +141,8 @@
     "code": "Enter the six digits from your app, or a recovery code.",
     "codeWrong": "This code does not work.",
     "passwordWrong": "This password is wrong.",
-    "paddleKey": "This starts with pdl_live_apikey_ or pdl_sdbx_apikey_."
+    "paddleKey": "This starts with pdl_live_apikey_ or pdl_sdbx_apikey_.",
+    "emailCode": "Enter the six digits from the email."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -268,7 +275,10 @@
     "TWO_STEP_FIRST": "Turn on two-step login for your own account first.",
     "NOT_YOURSELF": "You cannot do this to your own account.",
     "LAST_ADMIN": "OmniAI needs an administrator. Make someone else one first.",
-    "GATEWAY_DOMAIN": "The keys are right, but PayHere does not let OmniAI use this API key. In a sandbox account, open “Settings”, “API keys”, edit the key and put * as the allowed domain. For a live account, ask support@payhere.lk to allow your domain and the address of your server."
+    "GATEWAY_DOMAIN": "The keys are right, but PayHere does not let OmniAI use this API key. In a sandbox account, open “Settings”, “API keys”, edit the key and put * as the allowed domain. For a live account, ask support@payhere.lk to allow your domain and the address of your server.",
+    "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
+    "EMAIL_CODE": "This code is not right. Check the newest email.",
+    "EMAIL_CODE_EXPIRED": "This code is too old, or was tried too often. Ask for a new one."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -282,11 +292,8 @@
     "invitations": "Open invitations: {count}",
     "activity": "Recent activity",
     "setup": "Finish setting up",
-    "stepVerify": "Confirm your email to receive your starting credits",
     "stepName": "Name your workspace",
     "stepInvite": "Invite a teammate",
-    "resend": "Send the email again",
-    "resent": "Email sent to {email}",
     "ask": "Ask AI anything",
     "askSend": "Ask"
   },
@@ -893,9 +900,9 @@
       "on": "Email is on"
     },
     "stateBody": {
-      "off": "People cannot reset a forgotten password, and you share invitation links yourself.",
+      "off": "People can use OmniAI without confirming their address, cannot reset a forgotten password, and you share invitation links yourself.",
       "test": "Your key works, but onboarding@resend.dev only reaches your own inbox. Customers get no email until you use an address on your own domain.",
-      "on": "Account confirmation, password reset and invitations are sent by email."
+      "on": "Everybody has to confirm their address with a code before they can use OmniAI. Codes, password reset and invitations are sent by email."
     },
     "how": "How to set it up",
     "step1": "Create an account at <a>Resend</a>.",
@@ -2595,7 +2602,7 @@
     "bankHint": "Bank, branch, account name and account number, as customers should see them.",
     "bankOn": "Offer bank transfer",
     "seller": "Your business on invoices",
-    "sellerBody": "Changes apply to new invoices. Paid ones never change.",
+    "sellerBody": "Changes apply to new invoices. Paid ones never change. Name, email, city and country also stand on the public terms, privacy and refund pages.",
     "tax": "Tax in percent",
     "taxHint": "Prices include it. 0 if you are not registered for VAT.",
     "grace": "Days of patience",
@@ -3017,5 +3024,12 @@
     "missingTitle": "There is no payment here",
     "failedTitle": "The payment window did not open",
     "failedBody": "A blocker in your browser can be the reason. Allow paddle.com and try again, or choose another way to pay."
+  },
+  "legal": {
+    "nav": "Legal",
+    "terms": "Terms and conditions",
+    "privacy": "Privacy policy",
+    "refunds": "Refund policy",
+    "short": "The most important points. The English text below is the one that counts."
   }
 }

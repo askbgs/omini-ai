@@ -1,11 +1,11 @@
 import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { sha256, type Env } from '@omniai/shared/server';
+import { canEmailCustomers, EMAIL_SETTING, readEmailSettings, sha256, type Env } from '@omniai/shared/server';
 import { STAFF_CAN, type Feature, type Permission, type PlatformPermission, type RoleKey } from '@omniai/shared';
 import type { Request } from 'express';
 import { SessionService, SESSION_COOKIE } from '../modules/auth/session.service.js';
 import { Switchboard } from '../modules/platform/switchboard.js';
-import { FEATURE, PERMISSION, PLATFORM_ADMIN, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
+import { FEATURE, PERMISSION, PLATFORM_ADMIN, PUBLIC, RATE_LIMIT, UNCONFIRMED, type RateLimitRule } from './context.js';
 import { AppError } from './errors.js';
 import { Database, ENV } from './infra.module.js';
 import { RateLimiter } from './rate-limiter.js';
@@ -24,6 +24,11 @@ export class AccessGuard implements CanActivate {
     private readonly switches: Switchboard,
     @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /** Without working email no code could arrive, so nobody is shut out then. */
+  private async unconfirmed(user: { emailVerifiedAt: Date | null }): Promise<boolean> {
+    return !user.emailVerifiedAt && canEmailCustomers(this.env, readEmailSettings((await this.db.system.systemSetting.findUnique({ where: { key: EMAIL_SETTING } }))?.value));
+  }
 
   async canActivate(host: ExecutionContext): Promise<boolean> {
     const req = host.switchToHttp().getRequest<Request>();
@@ -47,7 +52,7 @@ export class AccessGuard implements CanActivate {
     const open = read<true | 'optional'>(PUBLIC);
     if (open === 'optional' && typeof cookie === 'string') {
       const visitor = await this.sessions.resolve(cookie);
-      if (visitor && !visitor.user.suspendedAt) req.ctx.user = visitor.user;
+      if (visitor && !visitor.user.suspendedAt && !(await this.unconfirmed(visitor.user))) req.ctx.user = visitor.user;
     }
     if (open) return true;
 
@@ -58,6 +63,8 @@ export class AccessGuard implements CanActivate {
     req.ctx.sessionId = session.id;
     req.ctx.shouldRefresh = session.shouldRefresh;
     await this.limiter.hit(`user:${session.user.id}`, { limit: 600, windowSec: 60 }, false);
+
+    if (!read<boolean>(UNCONFIRMED) && (await this.unconfirmed(session.user))) throw new AppError(403, 'EMAIL_NOT_CONFIRMED');
 
     const staff = read<PlatformPermission>(PLATFORM_ADMIN);
     if (staff) {

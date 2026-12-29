@@ -5,7 +5,7 @@ import { decryptSecret, encryptSecret } from '@omniai/ai';
 import { emailSettingsSchema, type AdminEmailOverview, type Locale } from '@omniai/shared';
 import { EMAIL_SECRET_CONTEXT, EMAIL_SETTING, EmailError, isTestSender, renderEmail, sendWithResend, type Env, type SavedEmailSettings } from '@omniai/shared/server';
 import type { z } from 'zod';
-import { Ctx, PlatformAdmin, RateLimit, type AuthedContext } from '../../common/context.js';
+import { Ctx, PlatformAdmin, RateLimit, Unconfirmed, type AuthedContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { Database, ENV } from '../../common/infra.module.js';
@@ -14,6 +14,7 @@ import { MailService } from './mail.service.js';
 
 @ApiTags('admin')
 @PlatformAdmin('settings')
+@Unconfirmed() // if codes do not arrive, somebody must be able to repair the settings
 @Controller('admin/email')
 export class AdminEmailController {
   constructor(

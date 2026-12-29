@@ -270,7 +270,7 @@ describe('switches', () => {
   });
   it('closes the door for strangers, not for people who were invited', async () => {
     await settings({ registration: false }).expect(204);
-    expect((await t.api('get', '/platform').expect(200)).body).toEqual({ registration: false });
+    expect((await t.api('get', '/platform').expect(200)).body).toMatchObject({ registration: false, seller: { name: expect.any(String) } });
     const guest = `guest.${Date.now()}@example.lk`, up = (email: string) => t.api('post', '/auth/register', { body: { name: 'G', email, password: PASSWORD }, ip: newIp() });
     expect(await code(up(guest), 403)).toBe('REGISTRATION_CLOSED');
     await t.api('post', '/organizations/current/invitations', { ...as(user), body: { email: guest, role: 'MEMBER' } }).expect(201);

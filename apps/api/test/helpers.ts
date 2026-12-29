@@ -37,12 +37,19 @@ export async function startApp() {
     return job ? new URL(job.data.vars.url).searchParams.get('token')! : null;
   };
 
+  /** The code from the newest queued email. */
+  const emailCode = async (to: string) => {
+    const jobs = await emails.getJobs(['waiting']);
+    const job = jobs.filter((j) => j.data.to === to && j.data.template === 'verify').sort((a, b) => b.timestamp - a.timestamp)[0];
+    return job ? (job.data.vars as { code: string }).code : null;
+  };
+
   const signUp = async (name: string, verify = true) => {
     const email = `${name.toLowerCase()}.${Date.now()}.${++ip}@example.lk`;
     const from = `10.1.${Math.floor(ip / 250)}.${ip % 250}`;
     const res = await api('post', '/auth/register', { body: { name, email, password: PASSWORD }, ip: from }).expect(204);
     const cookie = cookieOf(res);
-    if (verify) await api('post', '/auth/verify-email', { body: { token: await emailToken(email, 'verify') }, ip: from }).expect(204);
+    if (verify) await api('post', '/auth/verify-email', { cookie, body: { code: await emailCode(email) }, ip: from }).expect(204);
     const me = (await api('get', '/auth/me', { cookie }).expect(200)).body as MeResponse;
     return { name, email, cookie, userId: me.user.id, org: me.organizations[0]!.id };
   };
@@ -54,5 +61,5 @@ export async function startApp() {
     return user;
   };
 
-  return { app, prisma, redis, api, cookieOf, emailToken, signUp, join, stop: async () => { await emails.close(); await app.close(); } };
+  return { app, prisma, redis, api, cookieOf, emailToken, emailCode, signUp, join, stop: async () => { await emails.close(); await app.close(); } };
 }

@@ -22,6 +22,8 @@ export async function api<T = void>(path: string, { method = 'GET', body, org }:
   }
   if (!res.ok) {
     const json = (await res.json().catch(() => null)) as { error?: { code: ErrorCode; details?: unknown; requestId?: string } } | null;
+    // Email was switched on while this person was at work. Only the email settings stay open, so that they can be repaired.
+    if (json?.error?.code === 'EMAIL_NOT_CONFIRMED' && !/^\/(verify-email|admin\/email)/.test(location.pathname)) location.assign(`/verify-email?next=${encodeURIComponent(location.pathname + location.search)}`);
     throw new ApiError(json?.error?.code ?? 'SERVICE_UNAVAILABLE', json?.error?.details, json?.error?.requestId);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;

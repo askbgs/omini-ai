@@ -1,7 +1,8 @@
+import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { Prisma, type TokenPurpose, type Tx, type User } from '@omniai/database';
-import { announcementFor, deviceName, type Locale, type MeResponse, type Permission, type RoleKey } from '@omniai/shared';
+import { announcementFor, deviceName, type CodeSent, type Locale, type MeResponse, type Permission, type RoleKey } from '@omniai/shared';
 import { randomToken, sha256, type Env } from '@omniai/shared/server';
 import type { AuthedContext, RequestContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
@@ -15,7 +16,10 @@ import { TwoStepService } from './two-step.service.js';
 
 // OWASP's Argon2id baseline. The library's default algorithm is Argon2id.
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
-const LIFETIMES: Record<TokenPurpose, number> = { EMAIL_VERIFICATION: 86_400_000, PASSWORD_RESET: 3_600_000 };
+const LIFETIMES: Record<TokenPurpose, number> = { EMAIL_VERIFICATION: 900_000, PASSWORD_RESET: 3_600_000 };
+
+/** Six digits are few: five tries for each code, a new one every minute, six in an hour. */
+const TRIES = 5, PAUSE = 60_000, PER_HOUR = 6;
 
 /** The same browser after an update is not a new device. */
 const kind = (ua: string | null) => (ua ?? '').replace(/[\d._]+/g, '');
@@ -40,16 +44,17 @@ export class AuthService {
     if (!(await this.switches.settings()).registration && !(await this.db.system.invitation.count({ where: { email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }))) throw new AppError(403, 'REGISTRATION_CLOSED');
     const [passwordHash, emailEnabled] = await Promise.all([hash(input.password, ARGON), this.mail.enabled()]);
     try {
-      const { user, session, verification } = await this.db.system.$transaction(async (tx) => {
+      const { user, session } = await this.db.system.$transaction(async (tx) => {
         const user = await tx.user.create({ data: { name: input.name, email: input.email, locale: input.locale, passwordHash } });
         const as = { ...ctx, user };
         await this.orgs.create(tx, as, user.id, input.name);
         await this.audit.record(tx, as, 'user.registered', null);
         // Without email there is nothing to confirm, so the credits come straight away.
         if (!emailEnabled) await this.orgs.grantSignupCredits(tx, as, user.id);
-        return { user, session: await this.sessions.create(tx, user.id, ctx), verification: await this.issueToken(tx, user.id, 'EMAIL_VERIFICATION') };
+        return { user, session: await this.sessions.create(tx, user.id, ctx) };
       });
-      await this.sendVerification(user, verification, ctx.requestId);
+      // If this fails, the page asks for a code again.
+      if (emailEnabled) await this.sendCode({ ...ctx, user }, false).catch(() => undefined);
       return session;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new AppError(409, 'EMAIL_TAKEN');
@@ -90,7 +95,7 @@ export class AuthService {
       orderBy: { createdAt: 'asc' },
       include: { organization: true, role: { include: { permissions: true } } },
     });
-    const { id, email, name, locale, platformRole, emailVerifiedAt, chatInstructions, totpEnabledAt } = ctx.user, settings = await this.switches.settings();
+    const { id, email, name, locale, platformRole, emailVerifiedAt, chatInstructions, totpEnabledAt } = ctx.user, [settings, emailEnabled] = await Promise.all([this.switches.settings(), this.mail.enabled()]);
     return {
       user: { id, email, name, locale, platformRole, emailVerified: emailVerifiedAt !== null, twoStep: totpEnabledAt !== null, chatInstructions },
       session: { id: ctx.sessionId, shouldRefresh: ctx.shouldRefresh ?? false },
@@ -99,7 +104,7 @@ export class AuthService {
         permissions: m.role.permissions.map((p) => p.permissionKey as Permission), features: await this.switches.features(m.organization.id),
       }))),
       announcement: announcementFor(settings.announcement, locale), twoStepMissing: platformRole !== 'USER' && settings.staffTwoStep && !totpEnabledAt,
-      emailEnabled: await this.mail.enabled(),
+      emailEnabled, mustConfirmEmail: emailEnabled && !emailVerifiedAt,
     };
   }
 
@@ -138,17 +143,40 @@ export class AuthService {
     });
   }
 
-  async verifyEmail(ctx: RequestContext, token: string) {
+  /** The code from the email. Each try is counted before it is looked at, so many at once gain nothing. */
+  async confirmEmail(ctx: AuthedContext, code: string) {
+    if (ctx.user.emailVerifiedAt) return;
+    const row = await this.db.system.verificationToken.findFirst({ where: { userId: ctx.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
+    const open = row && { id: row.id, consumedAt: null, attempts: { lt: TRIES } };
+    if (!open || !(await this.db.system.verificationToken.updateMany({ where: open, data: { attempts: { increment: 1 } } })).count) throw new AppError(400, 'EMAIL_CODE_EXPIRED');
+    if (!timingSafeEqual(Buffer.from(row.tokenHash), Buffer.from(sha256(`${row.id}:${code}`)))) throw new AppError(400, 'EMAIL_CODE');
     await this.db.system.$transaction(async (tx) => {
-      const user = await this.consumeToken(tx, token, 'EMAIL_VERIFICATION');
-      await this.markVerified(tx, { ...ctx, user }, user);
+      const { count } = await tx.verificationToken.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: new Date() } });
+      if (count) await this.markVerified(tx, ctx, ctx.user);
     });
   }
 
-  async resendVerification(ctx: AuthedContext) {
+  /** Sends a code, unless one is on its way already. With `again`, a new one takes the place of the old. */
+  async sendCode(ctx: RequestContext & { user: User }, again: boolean): Promise<CodeSent> {
     if (!(await this.mail.enabled())) throw new AppError(503, 'EMAIL_DISABLED');
-    if (ctx.user.emailVerifiedAt) return;
-    await this.sendVerification(ctx.user, await this.issueToken(this.db.system, ctx.user.id, 'EMAIL_VERIFICATION'), ctx.requestId);
+    if (ctx.user.emailVerifiedAt) return { wait: 0 };
+    const id = randomUUID(), code = String(randomInt(1_000_000)).padStart(6, '0'), now = Date.now();
+    const wait = await this.db.system.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${ctx.user.id}::uuid FOR UPDATE`; // two windows ask at the same moment
+      const sent = await tx.verificationToken.findMany({ where: { userId: ctx.user.id, purpose: 'EMAIL_VERIFICATION', createdAt: { gt: new Date(now - 3_600_000) } }, orderBy: { createdAt: 'desc' } }), last = sent[0];
+      const pause = last ? last.createdAt.getTime() + PAUSE - now : 0, works = !!last && !last.consumedAt && last.expiresAt.getTime() > now && last.attempts < TRIES;
+      if (pause > 0 || (works && !again)) return Math.max(0, pause);
+      if (sent.length >= PER_HOUR) throw new AppError(429, 'RATE_LIMITED');
+      await tx.verificationToken.updateMany({ where: { userId: ctx.user.id, purpose: 'EMAIL_VERIFICATION', consumedAt: null }, data: { consumedAt: new Date() } });
+      await tx.verificationToken.create({ data: { id, userId: ctx.user.id, purpose: 'EMAIL_VERIFICATION', tokenHash: sha256(`${id}:${code}`), expiresAt: new Date(now + LIFETIMES.EMAIL_VERIFICATION) } });
+      return null;
+    });
+    if (wait !== null) return { wait: Math.ceil(wait / 1000) };
+    if (!(await this.mail.send({ to: ctx.user.email, locale: ctx.user.locale, template: 'verify', vars: { name: ctx.user.name, code, url: `${this.env.APP_URL}/verify-email` } }, `verify-${id}`, ctx.requestId))) {
+      await this.db.system.verificationToken.deleteMany({ where: { id } }); // it never left, so it does not count
+      throw new AppError(503, 'EMAIL_UNREACHABLE');
+    }
+    return { wait: PAUSE / 1000 };
   }
 
   private async markVerified(tx: Tx, ctx: RequestContext, user: User) {
@@ -158,25 +186,18 @@ export class AuthService {
     await this.orgs.grantSignupCredits(tx, ctx, user.id);
   }
 
-  private async issueToken(tx: Tx, userId: string, purpose: TokenPurpose) {
+  private async issueToken(tx: Tx, userId: string, purpose: 'PASSWORD_RESET') {
     const value = randomToken();
     const row = await tx.verificationToken.create({ data: { userId, purpose, tokenHash: sha256(value), expiresAt: new Date(Date.now() + LIFETIMES[purpose]) } });
     return { id: row.id, value };
   }
 
   /** Single use, including under concurrent requests: only one UPDATE can match. */
-  private async consumeToken(tx: Tx, token: string, purpose: TokenPurpose): Promise<User> {
+  private async consumeToken(tx: Tx, token: string, purpose: 'PASSWORD_RESET'): Promise<User> {
     const where = { tokenHash: sha256(token), purpose, consumedAt: null, expiresAt: { gt: new Date() } };
     const { count } = await tx.verificationToken.updateMany({ where, data: { consumedAt: new Date() } });
     if (!count) throw new AppError(400, 'TOKEN_INVALID');
     const row = await tx.verificationToken.findUniqueOrThrow({ where: { tokenHash: where.tokenHash }, include: { user: true } });
     return row.user;
-  }
-
-  private sendVerification(user: User, token: { id: string; value: string }, requestId: string) {
-    return this.mail.send(
-      { to: user.email, locale: user.locale, template: 'verify', vars: { name: user.name, url: `${this.env.APP_URL}/verify-email?token=${token.value}` } },
-      `verify-${token.id}`, requestId,
-    );
   }
 }

@@ -150,6 +150,8 @@ model VerificationToken {
   tokenHash  String       @unique @map("token_hash")
   expiresAt  DateTime     @map("expires_at") @db.Timestamptz(3)
   consumedAt DateTime?    @map("consumed_at") @db.Timestamptz(3)
+  /// Tries with a wrong code.
+  attempts   Int          @default(0)
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

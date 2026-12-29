@@ -1,5 +1,5 @@
 import 'server-only';
-import { STAFF_CAN, type MeResponse, type PlatformPermission } from '@omniai/shared';
+import { STAFF_CAN, type MeResponse, type PlatformPermission, type PlatformPublic } from '@omniai/shared';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -20,7 +20,8 @@ export async function staffOnly(needs: PlatformPermission): Promise<MeResponse> 
   if (!me || !STAFF_CAN[me.user.platformRole].includes(needs)) notFound();
   return me;
 }
-export async function registrationOpen(): Promise<boolean> {
+export async function platform(): Promise<PlatformPublic | null> {
   const res = await fetch(`${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/v1/platform`, { cache: 'no-store' }).catch(() => null);
-  return !res?.ok || ((await res.json()) as { registration: boolean }).registration;
+  return res?.ok ? ((await res.json()) as PlatformPublic) : null;
 }
+export async function registrationOpen(): Promise<boolean> { return (await platform())?.registration ?? true; }

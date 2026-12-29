@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { LegalLinks } from '@/components/legal-links';
 import { Button, Card, controlStyles, ErrorNote, Field, PageTitle, Skeleton, TextArea } from '@/components/ui';
 import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
 import { api, ApiError } from '@/lib/api';
@@ -113,6 +114,7 @@ function Form(p: { plan: PlanItem['key'] | undefined; packId: string | null; cur
         {form.mutation.error && <div className="mt-4"><ErrorNote error={form.mutation.error} /></div>}
         <Button type="submit" className="mt-5 w-full" busy={form.mutation.isPending || leaving}>{way === 'MANUAL' ? t('billing.orderNow') : t('billing.pay', { amount: format.money(total, p.currency) })}</Button>
         <p className="mt-3 text-sm text-muted">{t(p.plan && way !== 'MANUAL' ? 'billing.agree' : 'billing.agreeOnce')}</p>
+        <LegalLinks className="mt-4 border-t pt-4" />
       </Card>
     </form>
   );

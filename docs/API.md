@@ -26,7 +26,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | auth | `POST` | `/api/v1/auth/reset-password` |
 | auth | `POST` | `/api/v1/auth/change-password` |
 | auth | `POST` | `/api/v1/auth/verify-email` |
-| auth | `POST` | `/api/v1/auth/resend-verification` |
+| auth | `POST` | `/api/v1/auth/send-code` |
 | auth | `GET` | `/api/v1/auth/sessions` |
 | auth | `DELETE` | `/api/v1/auth/sessions/{id}` |
 | users | `PATCH` | `/api/v1/users/me` |

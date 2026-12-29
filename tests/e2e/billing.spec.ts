@@ -1,14 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { linkFrom, newEmail, register } from './helpers';
+import { newEmail, register } from './helpers';
 
 const sql = (q: string) => execFileSync('psql', [process.env.DATABASE_URL!, '-qAtc', q]).toString().trim();
 async function signUp(p: Page, name: string) {
   const mail = newEmail(name.split(' ')[0]!.toLowerCase());
   await register(p, name, mail);
-  await p.goto(await linkFrom(mail, 'verify')); // this brings the free credits
-  await p.getByRole('button', { name: 'Confirm email' }).click();
-  await p.getByRole('link', { name: 'Continue to OmniAI' }).click();
   await expect(p.getByText('500 credits')).toBeVisible();
   return mail;
 }

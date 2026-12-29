@@ -94,19 +94,75 @@ describe('password reset and verification', () => {
     await t.api('post', '/auth/login', { body: { email: user.email, password: 'a brand new password' } }).expect(204);
   });
 
-  it('will not accept a reset token as an email confirmation', async () => {
-    const user = await t.signUp('Cross', false);
-    await t.api('post', '/auth/forgot-password', { body: { email: user.email } }).expect(204);
-    await t.api('post', '/auth/verify-email', { body: { token: await t.emailToken(user.email, 'reset') } }).expect(400);
-  });
+  describe('confirming the address with a code', () => {
+    type Who = Awaited<ReturnType<typeof t.signUp>>;
+    const enter = (u: Who, code: string, ip = '10.8.0.1') => t.api('post', '/auth/verify-email', { cookie: u.cookie, body: { code }, ip });
+    const ask = (u: Who, again: boolean) => t.api('post', '/auth/send-code', { cookie: u.cookie, body: { again }, ip: '10.8.0.2' });
+    const older = (u: Who, ms: number) => t.prisma.$executeRaw`UPDATE verification_tokens SET created_at = created_at - ${ms} * interval '1 millisecond' WHERE user_id = ${u.userId}::uuid`;
+    const wrong = (code: string) => (code === '000000' ? '111111' : '000000');
 
-  it('grants starting credits once, after confirmation', async () => {
-    const user = await t.signUp('Credits', false);
-    const credits = async () => (await t.api('get', '/billing/credits', { cookie: user.cookie, org: user.org }).expect(200)).body.available;
-    expect(await credits()).toBe(0);
-    const token = await t.emailToken(user.email, 'verify');
-    const results = await Promise.all([1, 2, 3].map(() => t.api('post', '/auth/verify-email', { body: { token }, ip: '10.8.0.1' })));
-    expect(results.map((r) => r.status).sort()).toEqual([204, 400, 400]);
-    expect(await credits()).toBe(500);
+    it('opens nothing before, and everything afterwards, with the starting credits once', async () => {
+      const u = await t.signUp('Gate', false), org = { cookie: u.cookie, org: u.org };
+      expect((await t.api('get', '/auth/me', org).expect(200)).body).toMatchObject({ mustConfirmEmail: true, user: { emailVerified: false } });
+      for (const path of ['/billing/credits', '/notifications', '/chat/conversations', '/agents', '/auth/sessions', '/organizations/current/members']) expect((await t.api('get', path, org).expect(403)).body.error.code).toBe('EMAIL_NOT_CONFIRMED');
+      expect((await t.api('post', '/organizations/invitations/accept', { cookie: u.cookie, body: { token: 'x'.repeat(43) } }).expect(403)).body.error.code).toBe('EMAIL_NOT_CONFIRMED');
+      await t.api('post', '/auth/refresh', org).expect(204);
+      const again = t.cookieOf(await t.api('post', '/auth/login', { body: { email: u.email, password: 'correct horse battery' } }).expect(204));
+      await t.api('get', '/notifications', { cookie: again }).expect(403); // logging in again is no way round
+
+      const code = (await t.emailCode(u.email))!;
+      expect(code).toMatch(/^\d{6}$/);
+      const stored = JSON.stringify(await t.prisma.verificationToken.findMany({ where: { userId: u.userId } }));
+      expect(stored).not.toContain(code);
+      await t.api('post', '/auth/verify-email', { body: { code }, ip: '10.8.0.9' }).expect(401); // only for the person who is signed in
+      const other = await t.signUp('Stranger', false);
+      if ((await t.emailCode(other.email)) !== code) expect((await enter(other, code)).status).toBe(400);
+      expect((await t.prisma.user.findUniqueOrThrow({ where: { id: other.userId } })).emailVerifiedAt).toBeNull();
+      await Promise.all([1, 2, 3].map(() => enter(u, `${code.slice(0, 3)} ${code.slice(3)}`)));
+      expect((await t.api('get', '/billing/credits', org).expect(200)).body.available).toBe(500);
+      expect((await t.api('get', '/auth/me', org).expect(200)).body.mustConfirmEmail).toBe(false);
+    });
+
+    it('allows five tries, also when they come at the same moment', async () => {
+      const u = await t.signUp('Guess', false), code = (await t.emailCode(u.email))!;
+      const answers = await Promise.all(Array.from({ length: 12 }, () => enter(u, wrong(code))));
+      expect(answers.filter((r) => r.body.error.code === 'EMAIL_CODE')).toHaveLength(5);
+      expect((await enter(u, code).expect(400)).body.error.code).toBe('EMAIL_CODE_EXPIRED'); // the right one is too late now
+      await older(u, 61_000);
+      expect((await ask(u, false).expect(200)).body.wait).toBe(60); // a dead code is replaced without asking
+      await enter(u, (await t.emailCode(u.email))!).expect(204);
+    });
+
+    it('sends one code at a time, and not too many', async () => {
+      const u = await t.signUp('Again', false), first = (await t.emailCode(u.email))!;
+      expect((await ask(u, true).expect(200)).body.wait).toBeGreaterThan(50); // too early: nothing is sent
+      expect(await t.emailCode(u.email)).toBe(first);
+      await older(u, 61_000);
+      expect((await ask(u, false).expect(200)).body.wait).toBe(0); // the first still works
+      await Promise.all([ask(u, true), ask(u, true), ask(u, true)]);
+      expect(await t.prisma.verificationToken.count({ where: { userId: u.userId } })).toBe(2);
+      const second = (await t.emailCode(u.email))!;
+      if (second !== first) expect((await enter(u, first).expect(400)).body.error.code).toBe('EMAIL_CODE');
+      for (let i = 0; i < 4; i++) { await older(u, 61_000); await ask(u, true).expect(200); }
+      await older(u, 61_000);
+      await ask(u, true).expect(429);
+      await t.prisma.verificationToken.updateMany({ where: { userId: u.userId, consumedAt: null }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      expect((await enter(u, (await t.emailCode(u.email))!).expect(400)).body.error.code).toBe('EMAIL_CODE_EXPIRED');
+    });
+
+    it('keeps only the email settings open for an administrator, so that they can be repaired', async () => {
+      const u = await t.signUp('Fixer', false);
+      await t.api('get', '/admin/email', { cookie: u.cookie }).expect(403);
+      await t.prisma.user.update({ where: { id: u.userId }, data: { platformRole: 'ADMIN' } });
+      await t.api('get', '/admin/email', { cookie: u.cookie }).expect(200);
+      expect((await t.api('get', '/admin/overview', { cookie: u.cookie }).expect(403)).body.error.code).toBe('EMAIL_NOT_CONFIRMED');
+    });
+
+    it('counts the link for a new password as a confirmation, because it came by email', async () => {
+      const u = await t.signUp('Link', false);
+      await t.api('post', '/auth/forgot-password', { body: { email: u.email } }).expect(204);
+      await t.api('post', '/auth/reset-password', { body: { token: await t.emailToken(u.email, 'reset'), password: 'a brand new password' } }).expect(204);
+      expect((await t.prisma.user.findUniqueOrThrow({ where: { id: u.userId } })).emailVerifiedAt).not.toBeNull();
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Prisma, type User } from '@omniai/database';
-import { MILLICREDITS, platformSettingsSchema, type AdminJobs, type AdminOverview, type AdminUsage, type AdminUser, type AdminUserDetail, type AdminWorkspaceDetail, type Locale, type Page, type PlatformRole, type PlatformSettings } from '@omniai/shared';
+import { MILLICREDITS, platformSettingsSchema, type AdminJobs, type AdminOverview, type PlatformPublic, type AdminUsage, type AdminUser, type AdminUserDetail, type AdminWorkspaceDetail, type Locale, type Page, type PlatformRole, type PlatformSettings } from '@omniai/shared';
 import { QUEUES, type Env } from '@omniai/shared/server';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
@@ -32,6 +32,13 @@ export class PlatformService implements OnApplicationShutdown {
   async onApplicationShutdown() { await Promise.allSettled(this.queues.map((q) => q.close())); }
 
   // --- Overview ---
+
+  /** Of the seller only what belongs on the terms: no street, no phone number. */
+  async open(): Promise<PlatformPublic> {
+    const [{ registration }, row] = await Promise.all([this.switches.settings(), this.db.system.systemSetting.findUnique({ where: { key: 'billing' } })]), seller = ((row?.value ?? {}) as { seller?: Record<string, unknown> }).seller ?? {};
+    const text = (k: string) => (typeof seller[k] === 'string' ? seller[k] : '');
+    return { registration, seller: { name: text('name'), email: text('email'), city: text('city'), country: text('country') } };
+  }
 
   async overview(): Promise<AdminOverview> {
     const db = this.db.system, ago = (d: number) => new Date(Date.now() - d * DAY);

@@ -12,6 +12,8 @@ export const loginSchema = z.object({ email, password: z.string().min(1, 'requir
 export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({ token, password });
 export const tokenSchema = z.object({ token });
+export const emailCodeSchema = z.object({ code: z.string().max(20).transform((v) => v.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\d{6}$/, 'emailCode')) });
+export const sendCodeSchema = z.object({ /** Also when an earlier code still works. */ again: z.boolean().default(false) });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1, 'required').max(128, 'tooLong'), newPassword: password });
 export const updateProfileSchema = z.object({ name: name.optional(), locale: z.enum(LOCALES).optional(), chatInstructions: z.string().trim().max(4000, 'tooLong').nullable().optional() });
 export const organizationSchema = z.object({ name });
