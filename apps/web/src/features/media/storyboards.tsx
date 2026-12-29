@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button, ConfirmDialog, controlStyles, ErrorNote, Skeleton, TextArea, useErrorText } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
-import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
+import { useDropFrom, useOrgQuery, useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -83,7 +83,8 @@ function Editor({ board }: { board: StoryboardDetail }) {
     mutationFn: async (s: Draft) => { if (changed) await put(); return api<GenerationItem>('/videos/generate', { method: 'POST', org: org.id, body: { ...body, prompt: s.prompt, scene: { storyboardId: board.id, sceneId: s.id } } }); },
     onSettled: reload, onError: (e) => toast(errorText(e), true),
   });
-  const remove = useMutation({ mutationFn: () => api(`/media/storyboards/${board.id}`, { method: 'DELETE', org: org.id }), onSuccess: async () => { router.push('/videos/storyboards'); await reload(); }, onError: (e) => { setDeleting(false); toast(errorText(e), true); } });
+  const drop = useDropFrom();
+  const remove = useMutation({ mutationFn: () => api(`/media/storyboards/${board.id}`, { method: 'DELETE', org: org.id }), onSuccess: async () => { drop('/media/storyboards', board.id); router.push('/videos/storyboards'); await reload(); }, onError: (e) => { setDeleting(false); toast(errorText(e), true); } });
   const edit = (id: string, change: Partial<Draft>) => setScenes((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)));
   const move = (i: number, by: number) => setScenes((all) => { const next = [...all]; [next[i], next[i + by]] = [next[i + by]!, next[i]!]; return next; });
   return (

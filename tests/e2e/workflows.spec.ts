@@ -94,6 +94,7 @@ test('undo, remove, copy, reload, save as a file and open it again', async () =>
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\/workflows$/);
+  await expect(page.getByRole('link', { name: 'My workflow' })).toHaveCount(1); // the copy is gone, the first one stays
 });
 
 test('dragging a step in, drawing a line and moving a box', async () => {

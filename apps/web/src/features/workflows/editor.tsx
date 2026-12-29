@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ConfirmDialog, Dialog, ErrorNote, Field, Skeleton, useErrorText } from '@/components/ui';
 import { menuBox, MenuItem } from '@/components/ui/menu';
 import { useToast } from '@/components/ui/toast';
-import { useWorkspace } from '@/features/shell/workspace';
+import { useDropFrom, useWorkspace } from '@/features/shell/workspace';
 import { api, ApiError } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ function Canvas({ workflow }: { workflow: WorkflowDetail }) {
   const common = useTranslations('common');
   const errorText = useErrorText(), issueText = useIssueText(), format = useFormat(), toast = useToast(), router = useRouter(), reload = useReload(), client = useQueryClient();
   const { org } = useWorkspace();
-  const flow = useReactFlow();
+  const flow = useReactFlow(), drop = useDropFrom();
   const editable = workflow.canManage;
   const [definition, setDefinition] = useState<WorkflowDefinition>(workflow.definition);
   const [sizes, setSizes] = useState<Record<string, FlowNode['measured']>>({});
@@ -181,7 +181,7 @@ function Canvas({ workflow }: { workflow: WorkflowDetail }) {
       if (a.kind === 'active') { await api(`${path}/active`, { method: 'POST', org: org.id, body: { active: a.active } }); setMeta((m) => ({ ...m, isActive: a.active })); }
       if (a.kind === 'rename') { await api(path, { method: 'PATCH', org: org.id, body: { name: a.name } }); setMeta((m) => ({ ...m, name: a.name })); }
       if (a.kind === 'address') { const { publicToken } = await api<{ publicToken: string }>(`${path}/new-address`, { method: 'POST', org: org.id }); setMeta((m) => ({ ...m, publicToken })); }
-      if (a.kind === 'remove') { dirty.current = false; await api(path, { method: 'DELETE', org: org.id }); router.replace('/workflows'); }
+      if (a.kind === 'remove') { dirty.current = false; await api(path, { method: 'DELETE', org: org.id }); drop('/workflows', workflow.id); router.replace('/workflows'); }
     },
     onSuccess: async () => { setDialog(null); await reload('/workflows'); }, onError: (e) => toast(errorText(e), true),
   });
