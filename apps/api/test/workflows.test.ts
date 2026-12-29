@@ -381,8 +381,8 @@ describe('connections', () => {
     for (const url of ['http://127.0.0.1:5433/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://postgres.railway.internal/']) expect((await go([['a', 'http', { url }]], ['t>a'])).errorCode, url).toMatch(/CONNECTION_(PRIVATE|UNREACHABLE)/);
   });
   it('asks a database with separate values, and only one on the public internet', async () => {
-    const [, user, host, port] = /\/\/([^:@]+)(?::[^@]*)?@([^:/]+):(\d+)/.exec(process.env.TEST_DATABASE_URL!)!;
-    const login = { name: 'Shop DB', host, port: Number(port), database: 'omniai_test', user, password: 'x' };
+    const [, user, password = 'x', host, port] = /\/\/([^:@]+)(?::([^@]*))?@([^:/]+):(\d+)/.exec(process.env.TEST_DATABASE_URL!)!;
+    const login = { name: 'Shop DB', host, port: Number(port), database: 'omniai_test', user, password };
     expect((await connect({ kind: 'POSTGRES', ...login }).expect(400)).body.error.code).toBe('CONNECTION_PRIVATE');
     const { postgres } = await import('../dist/modules/integrations/clients.js'), ask = (q: string, v: unknown[] = []) => postgres({ ...login, host: host!, user: user!, verify: true }, q, v, [`${host}:${port}`]);
     expect(await ask('SELECT $1::text AS name, 2::int AS n', ["'; DROP TABLE users; --"])).toEqual({ rows: [{ name: "'; DROP TABLE users; --", n: 2 }], count: 1 });

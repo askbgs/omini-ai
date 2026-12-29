@@ -9,7 +9,7 @@ import { aiConfig, EMAIL_SETTING, JOB_DEFAULTS, loadEnv, QUEUES, readEmailSettin
 import { Queue, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
-import { BACKUP_SETTING } from '@omniai/shared';
+import { BACKUP_SETTING, type BackupState } from '@omniai/shared';
 import { backUp } from './backup.js';
 import { deliverEmail } from './email.js';
 import { indexDocument } from './knowledge.js';
@@ -58,6 +58,20 @@ async function refreshModels() {
   }
 }
 
+/** Nothing for the last day: a new installation, or a night on which something was in the way. */
+async function backupMissing() {
+  if (!storage || !env.AI_ENCRYPTION_KEY) return false;
+  const row = await prisma.systemSetting.findUnique({ where: { key: BACKUP_SETTING } }), last = (row?.value as unknown as BackupState | undefined)?.items[0];
+  return !last || Date.now() - new Date(last.at).getTime() > 25 * 3_600_000;
+}
+const chores: Record<string, () => Promise<object>> = {
+  cleanup: async () => {
+    if (await backupMissing()) await maintenance.add('backup', {}, { jobId: 'missing-backup', removeOnComplete: true, removeOnFail: true });
+    return runMaintenance(prisma, knowledge);
+  },
+  'sync-models': refreshModels, 'media-sweep': () => sweepMedia(mediaDeps!), backup: () => backUp(prisma, storage!, env),
+};
+
 const workers = [
   new Worker<EmailJob>(QUEUES.email, async (job) => {
     // Read for every job, so a change in the admin page takes effect at once.
@@ -72,7 +86,11 @@ const workers = [
     if (job.name === 'start') await startGeneration(mediaDeps, job.data);
     else await checkGeneration(mediaDeps, job.data, { last: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
   }, { connection, concurrency: Math.max(2, env.WORKER_CONCURRENCY), lockDuration: 120_000 })] : []),
-  new Worker(QUEUES.maintenance, async (job) => logger.info(job.name === 'sync-models' ? await refreshModels() : job.name === 'media-sweep' ? await sweepMedia(mediaDeps!) : job.name === 'backup' ? await backUp(prisma, storage!, env) : await runMaintenance(prisma, knowledge), `${job.name} done`), { connection }),
+  new Worker(QUEUES.maintenance, async (job) => {
+    const work = chores[job.name];
+    if (!work) throw new Error(`this version does not know the job ${job.name}`); // seen while an older and a newer version run side by side
+    logger.info(await work(), `${job.name} done`);
+  }, { connection }),
 ];
 
 const requestIdOf = (job?: Job) => (job?.data as { requestId?: string } | undefined)?.requestId;
@@ -103,7 +121,7 @@ storage?.check().then((r) => logger[r.link && !r.open ? 'info' : 'error'](r, r.o
 // After an update that added these lists, do not wait hours for them.
 if (!(await prisma.mediaModel.count())) await maintenance.add('sync-models', {}, { jobId: 'first-media-sync', removeOnComplete: true, removeOnFail: true });
 
-if (storage && env.AI_ENCRYPTION_KEY && !(await prisma.systemSetting.count({ where: { key: BACKUP_SETTING } }))) await maintenance.add('backup', {}, { jobId: 'first-backup', removeOnComplete: true, removeOnFail: true });
+if (await backupMissing()) await maintenance.add('backup', {}, { jobId: 'missing-backup', removeOnComplete: true, removeOnFail: true });
 
 for (const event of ['uncaughtException', 'unhandledRejection'] as const) process.once(event, (err: unknown) => {
   logger.fatal({ err }, event);
