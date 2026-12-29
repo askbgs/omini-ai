@@ -38,6 +38,15 @@ Only omniai-web gets a public domain. Never expose the API: it trusts the client
 `apply` owns the variables listed in the file. A variable added only in the dashboard is removed by the next `apply`, unless its name is in
 `variables.ignore` at the bottom of the file.
 
+## Your own domain
+
+1. Add it to omniai-web in Railway (*Settings, Networking*) and create the records that Railway shows. `www` is a domain of its own there.
+2. Set `APP_URL` to the new address, with https and without a slash at the end, on **omniai-api, omniai-worker and omniai-web**. Until then signing in
+   answers "This request did not come from OmniAI", because writes are only accepted from `APP_URL`. The old Railway address then leads to the new one.
+3. Register the address again where others call it: **New keys** for WhatsApp, the redirect addresses at Google and Microsoft, and the Stripe key once more.
+
+On a bare domain Railway can keep showing "requires update" when the DNS provider turns the CNAME into an address. If the site opens with a valid certificate, it is fine.
+
 ## Email
 
 The file starts with `EMAIL_TRANSPORT = 'disabled'`: sign-up works, invitation links are shared by hand, password reset is

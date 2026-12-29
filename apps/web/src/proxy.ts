@@ -11,6 +11,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(pathname + search, process.env.API_INTERNAL_URL ?? 'http://localhost:4000'));
   }
 
+  // One address for people: sign-in only works there, and links and cookies belong to it. Railway's health check uses a host of its own, so only known other names move.
+  const home = process.env.APP_URL && new URL(process.env.APP_URL), host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '';
+  if (home && host !== home.host && (host === `www.${home.host}` || host.endsWith('.up.railway.app'))) return NextResponse.redirect(new URL(pathname + search, home), 307);
+
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV !== 'production';
   // Pictures and videos come straight from the private storage, by signed link.
