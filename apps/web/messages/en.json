@@ -12,7 +12,9 @@
     "language": "Language",
     "open": "Open",
     "back": "Back to overview",
-    "seePlans": "See plans"
+    "seePlans": "See plans",
+    "pauseMotion": "Pause the animation",
+    "playMotion": "Play the animation"
   },
   "nav": {
     "label": "Main menu",
