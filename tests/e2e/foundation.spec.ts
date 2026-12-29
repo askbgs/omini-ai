@@ -39,6 +39,7 @@ test('sign up, confirm email, receive credits, log out and back in', async ({ pa
 test('reset a forgotten password', async ({ page }) => {
   const email = newEmail('reset');
   await register(page, 'Reset', email);
+  await page.goto('about:blank'); // an open page would go to the login by itself at the same moment
   await page.context().clearCookies();
   await page.goto('/forgot-password');
   await page.getByLabel('Email').fill(email);
@@ -107,6 +108,7 @@ test('the interface switches to Tamil and Sinhala, and the choice follows the ac
   await page.getByRole('menuitem', { name: 'සිංහල' }).click();
   await expect(page.getByRole('heading', { name: 'සාදරයෙන් පිළිගනිමු, Kavi' })).toBeVisible();
 
+  await page.goto('about:blank'); // an open page would go to the login by itself at the same moment
   await page.context().clearCookies(); // a new device, opening in English
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
