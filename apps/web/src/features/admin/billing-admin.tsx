@@ -12,7 +12,6 @@ import { Tag } from '@/features/billing/parts';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { fromCents, toCents, toNumber, useDraft } from '@/lib/use-draft';
-import { AdminTabs } from './tabs';
 
 const KEY = ['admin', 'billing'];
 const useReload = () => { const client = useQueryClient(); return () => client.invalidateQueries({ queryKey: KEY }); };
@@ -24,7 +23,6 @@ export function BillingAdmin() {
     <>
       <PageTitle>{t('adminBilling.title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-96 rounded-3xl" />}
       {data && <div className="space-y-4"><Income data={data} /><Plans data={data} /><Packs data={data} /><Coupons data={data} /></div>}
@@ -89,7 +87,7 @@ function PlanForm({ plan: p, data, done }: { plan: AdminPlan; data: AdminBilling
   const common = useTranslations('common');
   const reload = useReload(), free = p.key === 'FREE', limit = (n: number | null) => (n === null ? '' : String(n));
   const f = useDraft({
-    start: { priceLkrCents: free ? '' : fromCents(p.priceLkrCents), priceUsdCents: free ? '' : fromCents(p.priceUsdCents), monthlyCredits: String(p.monthlyCredits), maxMembers: String(p.maxMembers), maxAgents: limit(p.maxAgents), maxWorkflows: limit(p.maxWorkflows), maxWhatsapp: limit(p.maxWhatsapp), trialDays: String(p.trialDays), trialCredits: String(p.trialCredits), video: p.video, isActive: p.isActive },
+    start: { priceLkrCents: free ? '' : fromCents(p.priceLkrCents), priceUsdCents: free ? '' : fromCents(p.priceUsdCents), monthlyCredits: String(p.monthlyCredits), maxMembers: String(p.maxMembers), maxAgents: limit(p.maxAgents), maxWorkflows: limit(p.maxWorkflows), maxWhatsapp: limit(p.maxWhatsapp), trialDays: String(p.trialDays), trialCredits: String(p.trialCredits), video: p.video, customRoles: p.customRoles, isActive: p.isActive },
     convert: (d) => ({ ...d, priceLkrCents: toCents(d.priceLkrCents), priceUsdCents: toCents(d.priceUsdCents), monthlyCredits: toNumber(d.monthlyCredits), maxMembers: toNumber(d.maxMembers), maxAgents: toNumber(d.maxAgents), maxWorkflows: toNumber(d.maxWorkflows), maxWhatsapp: toNumber(d.maxWhatsapp), trialDays: toNumber(d.trialDays), trialCredits: toNumber(d.trialCredits) }),
     schema: planSchema, submit: (body) => api(`/admin/billing/plans/${p.key}`, { method: 'PUT', body }), onSuccess: async () => { toast(common('saved')); await reload(); done(); },
   });
@@ -102,7 +100,7 @@ function PlanForm({ plan: p, data, done }: { plan: AdminPlan; data: AdminBilling
         <Field label={t('maxWorkflows')} inputMode="numeric" placeholder={t('unlimited')} {...f.field('maxWorkflows')} /><Field label={t('maxWhatsapp')} inputMode="numeric" placeholder={t('unlimited')} {...f.field('maxWhatsapp')} />
         {!free && <><Field label={t('trialDays')} inputMode="numeric" hint={t('trialHint')} {...f.field('trialDays')} /><Field label={t('trialCredits')} inputMode="numeric" {...f.field('trialCredits')} /></>}
       </div>
-      <div className="-mx-3"><CheckRow title={t('video')} checked={f.draft.video} onChange={(e) => f.set({ video: e.target.checked })} />{!free && <CheckRow title={t('onSale')} body={t('onSaleBody')} checked={f.draft.isActive} onChange={(e) => f.set({ isActive: e.target.checked })} />}</div>
+      <div className="-mx-3"><CheckRow title={t('video')} checked={f.draft.video} onChange={(e) => f.set({ video: e.target.checked })} /><CheckRow title={t('customRoles')} checked={f.draft.customRoles} onChange={(e) => f.set({ customRoles: e.target.checked })} />{!free && <CheckRow title={t('onSale')} body={t('onSaleBody')} checked={f.draft.isActive} onChange={(e) => f.set({ isActive: e.target.checked })} />}</div>
       {p.workspaces > 0 && <p className="text-sm text-muted">{t('affects', { count: format.number(p.workspaces) })}</p>}
       {f.mutation.error && <ErrorNote error={f.mutation.error} />}
       <Button type="submit" busy={f.mutation.isPending}>{common('save')}</Button>

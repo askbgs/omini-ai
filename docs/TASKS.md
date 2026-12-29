@@ -101,7 +101,16 @@
 - [ ] PayHere live approval; a company in a Stripe country before Stripe can go live; an accountant's look at the invoice for VAT
 - [ ] Yearly plans, proration, partial refunds
 
+## Phase 9: Administration and security ✅ (29 December 2026)
+
+- [x] Administration with its own menu: overview, users, workspaces, support, plans, payments, usage and cost, background work, activity, general, AI, payment services, email, Google, Microsoft
+- [x] Two-step login with recovery codes, message about logins from new devices, can be demanded from staff
+- [x] Support staff and administrators with separate rights, checked by the API
+- [x] Own roles in a workspace; activity log with filters and export for workspaces and platform
+- [x] Suspending people and workspaces; switches per module, closed registration, announcement
+- [x] Support questions with answers in the app and by email
+- [ ] Virus scan of uploads; starting failed jobs again from the administration
+
 ## Later
 
-- [ ] Phase 9 (next): admin panel, two-step login, custom roles, audit viewer
-- [ ] Phase 10: monitoring, load tests, acceptance against the definition of done
+- [ ] Phase 10 (next): monitoring, load tests, acceptance against the definition of done

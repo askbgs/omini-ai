@@ -9,7 +9,6 @@ import { Tag } from '@/features/billing/parts';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { AdminTabs } from './tabs';
 
 const FILTERS = ['all', 'waiting', 'problems'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -31,7 +30,6 @@ export function PaymentsAdmin() {
     <>
       <PageTitle>{t('adminPayments.title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       <div className="mb-5 flex flex-wrap gap-3">
         <div role="group" aria-label={t('adminPayments.show')} className="flex flex-wrap gap-1.5">{FILTERS.map((f) => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('min-h-10 rounded-xl px-4 text-sm font-medium', filter === f ? 'bg-fill text-on-fill' : 'bg-panel text-muted hover:text-ink')}>{t(`adminPayments.filter.${f}`)}</button>)}</div>
         <form role="search" className="min-w-60 flex-1 sm:max-w-sm" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }}><input type="search" aria-label={t('adminPayments.search')} placeholder={t('adminPayments.search')} value={typed} onChange={(e) => { setTyped(e.target.value); if (!e.target.value) setQ(''); }} className={controlStyles} /></form>

@@ -9,6 +9,7 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER, REDIS } from '../../common/infra.module.js';
+import { Switchboard } from '../platform/switchboard.js';
 import { TextService } from '../ai/text.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { WorkflowStarter } from '../workflows/starter.js';
@@ -47,7 +48,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
   private readonly storage: Storage | null;
 
   constructor(
-    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly knowledge: KnowledgeService, private readonly workflows: WorkflowStarter,
+    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly knowledge: KnowledgeService, private readonly workflows: WorkflowStarter, private readonly switches: Switchboard,
     @Inject(ENV) env: Env, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger,
   ) {
     this.queue = new Queue(QUEUES.whatsapp, { connection: redis, defaultJobOptions: { attempts: 6, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true, removeOnFail: true } });
@@ -230,7 +231,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
   async reply(job: Reply) {
     const { organizationId: orgId, conversationId } = job;
     const t = await this.db.tenant(orgId, (tx) => tx.whatsappConversation.findUnique({ where: { id: conversationId }, include: withThread }));
-    if (!t || t.isClosed || t.number.connection.status === 'DISCONNECTED') return;
+    if (!t || t.isClosed || t.number.connection.status === 'DISCONNECTED' || !(await this.switches.mayWork(orgId, 'whatsapp'))) return;
     // Only the newest message's job does anything. The others leave at once, so they never stand in its way.
     const newest = await this.db.tenant(orgId, (tx) => tx.whatsappMessage.findFirst({ where: { conversationId, direction: 'IN', kind: { notIn: SILENT } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } }));
     if (newest?.id !== job.messageId) return;

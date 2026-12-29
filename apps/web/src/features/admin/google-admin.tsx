@@ -8,7 +8,6 @@ import { Button, Card, ConfirmDialog, ErrorNote, Field, PageTitle, Skeleton } fr
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
-import { AdminTabs } from './tabs';
 
 const KEY = ['admin', 'google'];
 
@@ -19,7 +18,6 @@ export function GoogleAdmin() {
     <>
       <PageTitle>Google</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-80 rounded-3xl" />}
       {data && <div className="grid items-start gap-4 lg:grid-cols-2"><Steps redirect={data.redirectUrl} /><Keys data={data} /></div>}

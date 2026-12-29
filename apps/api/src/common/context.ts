@@ -1,9 +1,9 @@
 import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
-import type { Permission, RoleKey } from '@omniai/shared';
+import type { Feature, Permission, PlatformPermission, RoleKey } from '@omniai/shared';
 import type { Request } from 'express';
 import type { User } from '@omniai/database';
 
-export interface TenantContext { id: string; memberId: string; role: RoleKey; permissions: Permission[] }
+export interface TenantContext { id: string; memberId: string; role: RoleKey | 'CUSTOM'; permissions: Permission[] }
 
 /** Filled in by the middleware and AccessGuard; everything a service needs to know about the caller. */
 export interface RequestContext {
@@ -34,8 +34,11 @@ export const RATE_LIMIT = 'omniai:rate-limit';
 export const Public = () => SetMetadata(PUBLIC, true);
 /** Public, but `ctx.user` is filled in when the visitor happens to be signed in. */
 export const OptionalUser = () => SetMetadata(PUBLIC, 'optional');
-/** For staff who run the platform. Unrelated to workspace roles. */
-export const PlatformAdmin = () => SetMetadata(PLATFORM_ADMIN, true);
+/** For staff who run the platform. Unrelated to workspace roles. Name what the route needs; STAFF_CAN says who has it. On a method it replaces what the class says. */
+export const PlatformAdmin = (needs: PlatformPermission) => SetMetadata(PLATFORM_ADMIN, needs);
+export const FEATURE = 'omniai:feature';
+/** Part of a module that administrators can switch off. */
+export const OfFeature = (feature: Feature) => SetMetadata(FEATURE, feature);
 /** Requires the X-Organization-Id header, membership in that workspace, and this permission. */
 export const RequirePermission = (permission: Permission) => SetMetadata(PERMISSION, permission);
 

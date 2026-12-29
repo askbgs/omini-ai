@@ -1,10 +1,11 @@
 import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { sha256, type Env } from '@omniai/shared/server';
-import type { Permission, RoleKey } from '@omniai/shared';
+import { STAFF_CAN, type Feature, type Permission, type PlatformPermission, type RoleKey } from '@omniai/shared';
 import type { Request } from 'express';
 import { SessionService, SESSION_COOKIE } from '../modules/auth/session.service.js';
-import { PERMISSION, PLATFORM_ADMIN, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
+import { Switchboard } from '../modules/platform/switchboard.js';
+import { FEATURE, PERMISSION, PLATFORM_ADMIN, PUBLIC, RATE_LIMIT, type RateLimitRule } from './context.js';
 import { AppError } from './errors.js';
 import { Database, ENV } from './infra.module.js';
 import { RateLimiter } from './rate-limiter.js';
@@ -20,6 +21,7 @@ export class AccessGuard implements CanActivate {
     private readonly sessions: SessionService,
     private readonly limiter: RateLimiter,
     private readonly db: Database,
+    private readonly switches: Switchboard,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -57,7 +59,11 @@ export class AccessGuard implements CanActivate {
     req.ctx.shouldRefresh = session.shouldRefresh;
     await this.limiter.hit(`user:${session.user.id}`, { limit: 600, windowSec: 60 }, false);
 
-    if (read<boolean>(PLATFORM_ADMIN) && session.user.platformRole !== 'ADMIN') throw new AppError(403, 'FORBIDDEN');
+    const staff = read<PlatformPermission>(PLATFORM_ADMIN);
+    if (staff) {
+      if (!STAFF_CAN[session.user.platformRole].includes(staff)) throw new AppError(403, 'FORBIDDEN');
+      if (!session.user.totpEnabledAt && (await this.switches.settings()).staffTwoStep) throw new AppError(403, 'TWO_STEP_REQUIRED');
+    }
 
     const permission = read<Permission>(PERMISSION);
     if (permission) {
@@ -66,11 +72,14 @@ export class AccessGuard implements CanActivate {
       if (typeof orgId !== 'string' || !UUID.test(orgId)) throw new AppError(403, 'FORBIDDEN');
       const member = await this.db.system.organizationMember.findFirst({
         where: { organizationId: orgId, userId: session.user.id, organization: { deletedAt: null } },
-        include: { role: { include: { permissions: true } } },
+        include: { role: { include: { permissions: true } }, organization: { select: { suspendedAt: true } } },
       });
       const permissions = member?.role.permissions.map((p) => p.permissionKey as Permission) ?? [];
       if (!member || !permissions.includes(permission)) throw new AppError(403, 'FORBIDDEN');
-      req.ctx.org = { id: member.organizationId, memberId: member.id, role: member.role.key as RoleKey, permissions };
+      if (member.organization.suspendedAt) throw new AppError(403, 'WORKSPACE_SUSPENDED');
+      req.ctx.org = { id: member.organizationId, memberId: member.id, role: member.role.organizationId ? 'CUSTOM' : (member.role.key as RoleKey), permissions };
+      const feature = read<Feature>(FEATURE);
+      if (feature && !(await this.switches.open(orgId, feature))) throw new AppError(403, 'FEATURE_OFF');
     }
     return true;
   }

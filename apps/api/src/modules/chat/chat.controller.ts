@@ -6,7 +6,7 @@ import {
 } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
-import { Ctx, OptionalUser, RateLimit, RequirePermission, type OrgContext, type RequestContext } from '../../common/context.js';
+import { Ctx, OfFeature, OptionalUser, RateLimit, RequirePermission, type OrgContext, type RequestContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { stream } from '../../common/sse.js';
@@ -18,6 +18,7 @@ const Id = () => Param('id', ParseUUIDPipe);
 @ApiTags('chat')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('chat.use')
+@OfFeature('chat')
 @Controller('chat')
 export class ChatController {
   constructor(private readonly chat: ChatService, private readonly generation: GenerationService) {}

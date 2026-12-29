@@ -4,7 +4,7 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 
 | Area | Tables |
 |---|---|
-| Identity | users, sessions, verification_tokens |
+| Identity | users, sessions, verification_tokens, recovery_codes |
 | Workspaces | organizations, organization_members, roles, permissions, role_permissions, invitations |
 | Credits | plans, subscriptions, credit_wallets, credit_reservations, credit_transactions, credit_packs |
 | Billing | billing_profiles, invoices, payments, coupons, billing_events (messages of the gateways), gateway_cancellations, invoice_counters. The brief's SubscriptionItem is not needed: a subscription is one plan |
@@ -17,6 +17,7 @@ PostgreSQL 16 or newer with the `vector` extension (pgvector), which the third m
 | Workflows | workflows, workflow_versions, workflow_runs, workflow_steps (steps and lines are one JSON document per version, because they are only ever read and published together) |
 | Integrations | integration_connections |
 | Personal assistant | assistants, personal_tasks, reminders, personal_memories, personal_connections (the brief's CalendarConnection and EmailConnection, told apart by `purpose`), assistant_routines (ScheduledAssistantTask) |
+| Support | support_tickets, support_messages |
 | System | notifications, audit_logs, system_settings, storage_trash |
 
 Other tables from the product brief arrive with the phase that uses them, so none sits unused or untested.
@@ -34,6 +35,9 @@ author; a test checks every chat route. Connections run in UTC whatever the serv
 Documents attached to a chat are stored as extracted text only. Images attached to a chat are stored in the database, up to 8 MB each.
 Pictures and videos of the studios are in object storage; `media_assets` keeps only their keys. Deleting a row, in any way, puts its keys in
 `storage_trash`, and the worker then removes the files.
+
+A workspace's own roles are rows in `roles` with its `organization_id`. A trigger refuses to give a member or an invitation a role of another
+workspace. `audit_logs` rows can be added but not changed or deleted; triggers refuse it even for the platform connection.
 
 ## Knowledge
 

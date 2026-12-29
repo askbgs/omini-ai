@@ -9,6 +9,7 @@ import type { OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { Database, LOGGER, REDIS } from '../../common/infra.module.js';
 import { AgentRunner } from '../agents/agent-runner.js';
+import { Switchboard } from '../platform/switchboard.js';
 import { MailService } from '../mail/mail.service.js';
 import { AssistantService } from './assistant.service.js';
 
@@ -23,7 +24,7 @@ export class AssistantClock implements OnModuleInit, BeforeApplicationShutdown {
   private worker?: Worker<AssistantJob>;
   private workerRedis?: Redis;
 
-  constructor(private readonly db: Database, private readonly assistant: AssistantService, private readonly runner: AgentRunner, private readonly mail: MailService, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {
+  constructor(private readonly db: Database, private readonly assistant: AssistantService, private readonly runner: AgentRunner, private readonly mail: MailService, private readonly switches: Switchboard, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {
     this.queue = new Queue(QUEUES.assistant, { connection: redis, defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 20_000 }, removeOnComplete: true, removeOnFail: true } });
   }
   onModuleInit() {
@@ -75,9 +76,9 @@ export class AssistantClock implements OnModuleInit, BeforeApplicationShutdown {
 
   /** The person's own rights, looked up now: whoever lost them since does not run anything. */
   private async context(organizationId: string, userId: string): Promise<OrgContext | null> {
-    const m = await this.db.system.organizationMember.findFirst({ where: { organizationId, userId, organization: { deletedAt: null }, user: { suspendedAt: null } }, include: { user: true, role: { include: { permissions: true } } } });
+    const m = await this.db.system.organizationMember.findFirst({ where: { organizationId, userId, organization: { deletedAt: null, suspendedAt: null }, user: { suspendedAt: null } }, include: { user: true, role: { include: { permissions: true } } } });
     const permissions = m?.role.permissions.map((p) => p.permissionKey as Permission) ?? [];
-    if (!m || !permissions.includes('assistant.use')) return null;
+    if (!m || !permissions.includes('assistant.use') || !(await this.switches.open(organizationId, 'assistant'))) return null;
     return { requestId: `routine-${userId.slice(0, 8)}-${Date.now()}`, ip: 'assistant', userAgent: null, user: m.user, sessionId: '', org: { id: organizationId, memberId: m.id, role: m.role.key as RoleKey, permissions } };
   }
 

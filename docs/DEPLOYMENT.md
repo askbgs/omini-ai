@@ -130,7 +130,11 @@ To become the platform administrator, sign up on the live site, then run this SQ
 `UPDATE users SET platform_role = 'ADMIN' WHERE email = 'you@example.com';`
 Or use `pnpm admin:grant` from your computer. Railway databases are private by default, so that needs Public Access (service Settings,
 Networking), which creates `DATABASE_PUBLIC_URL`. Remove Public Access afterwards. Then add the OpenRouter key under
-**AI settings (platform)**. Set a spending limit on that key at OpenRouter as a last line of defence.
+**Administration, AI and models**. Set a spending limit on that key at OpenRouter as a last line of defence.
+
+Then secure the administration: turn on two-step login under Settings, Security, and keep the recovery codes away from your phone. After that,
+**Administration, General** can demand it from all staff. If phone and codes are both lost, run `pnpm admin:reset-two-step you@example.com`
+with the production `DATABASE_URL`. `AI_ENCRYPTION_KEY` also protects the two-step secrets, so losing or changing it locks out everyone who uses them.
 
 Checks:
 

@@ -33,7 +33,7 @@ export const trialSchema = z.object({ plan: z.enum(PLAN_KEYS).exclude(['FREE']) 
 export type CheckoutStep = { invoiceId: string } & ({ type: 'form'; url: string; fields: Record<string, string> } | { type: 'redirect'; url: string } | { type: 'bank' });
 
 export interface PlanItem {
-  key: PlanKey; priceLkrCents: number | null; priceUsdCents: number | null; monthlyCredits: number; maxMembers: number; maxAgents: number | null; maxWorkflows: number | null; maxWhatsapp: number | null; video: boolean; trialDays: number; trialCredits: number;
+  key: PlanKey; priceLkrCents: number | null; priceUsdCents: number | null; monthlyCredits: number; maxMembers: number; maxAgents: number | null; maxWorkflows: number | null; maxWhatsapp: number | null; video: boolean; customRoles: boolean; trialDays: number; trialCredits: number;
 }
 export interface PackItem { id: string; credits: number; priceLkrCents: number | null; priceUsdCents: number | null }
 export interface SubscriptionItem {
@@ -49,7 +49,7 @@ export interface InvoiceDetail extends InvoiceItem { taxPercent: number; taxCent
 
 // --- Administration ---
 export const planSchema = z.object({
-  priceLkrCents: cents, priceUsdCents: cents, monthlyCredits: count(10_000_000), maxMembers: count(10_000).min(1, 'invalid'), maxAgents: count(10_000).nullable(), maxWorkflows: count(10_000).nullable(), maxWhatsapp: count(1000).nullable(), video: z.boolean(),
+  priceLkrCents: cents, priceUsdCents: cents, monthlyCredits: count(10_000_000), maxMembers: count(10_000).min(1, 'invalid'), maxAgents: count(10_000).nullable(), maxWorkflows: count(10_000).nullable(), maxWhatsapp: count(1000).nullable(), video: z.boolean(), customRoles: z.boolean(),
   trialDays: count(90), trialCredits: count(1_000_000), isActive: z.boolean(),
 });
 export const packSchema = z.object({ credits: count(100_000_000).min(1, 'invalid'), priceLkrCents: cents, priceUsdCents: cents, isActive: z.boolean() });
@@ -78,7 +78,7 @@ export interface AdminBilling {
   paying: number; waiting: number; problems: number; creditsPerUsd: number; marginPercent: number; plans: AdminPlan[]; packs: AdminPack[]; coupons: AdminCoupon[];
 }
 export interface AdminPayment { id: string; /** An order that waits for a bank transfer has no payment yet. */ invoiceId: string | null; type: 'payment' | 'order'; workspace: string; number: string | null; reference: string; gateway: Gateway; status: PaymentState | 'WAITING'; currency: Currency; amountCents: number; what: string; note: string; at: string; canRefund: boolean }
-export interface AdminWorkspace { id: string; name: string; owner: string; plan: PlanKey; status: SubscriptionState; gateway: Gateway | null; periodEnd: string | null; credits: number; members: number }
+export interface AdminWorkspace { id: string; name: string; owner: string; plan: PlanKey; status: SubscriptionState; gateway: Gateway | null; periodEnd: string | null; credits: number; members: number; suspended: boolean }
 export interface AdminGateways {
   seller: z.output<typeof sellerSchema>['seller']; taxPercent: number; graceDays: number; bank: z.output<typeof bankSchema>; encryptionReady: boolean;
   payhere: { merchantId: string; appId: string; hint: string; sandbox: boolean; usd: boolean; notifyUrl: string } | null; stripe: { hint: string; test: boolean; webhook: boolean } | null;

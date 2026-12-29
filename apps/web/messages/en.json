@@ -52,7 +52,8 @@
     "light": "Light theme",
     "dark": "Dark theme",
     "logout": "Log out",
-    "platform": "AI settings (platform)"
+    "platform": "Administration",
+    "help": "Help"
   },
   "auth": {
     "login": {
@@ -96,7 +97,18 @@
     "newPassword": "New password",
     "passwordHint": "At least 10 characters. A short sentence works well.",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "code": {
+      "title": "Enter your code",
+      "body": "Open the authenticator app on your phone.",
+      "label": "Code",
+      "hint": "Phone not at hand? Enter one of your recovery codes.",
+      "back": "Use another account"
+    },
+    "closed": {
+      "title": "New accounts need an invitation",
+      "body": "OmniAI is not taking new sign-ups at the moment. If someone invited you, open the link they sent you."
+    }
   },
   "validation": {
     "required": "Fill this in.",
@@ -119,7 +131,10 @@
     "merchantId": "The merchant ID has digits only.",
     "stripeKey": "This starts with sk_live_, sk_test_, rk_live_ or rk_test_.",
     "coupon": "This code does not work.",
-    "taken": "This already exists."
+    "taken": "This already exists.",
+    "code": "Enter the six digits from your app, or a recovery code.",
+    "codeWrong": "This code does not work.",
+    "passwordWrong": "This password is wrong."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -237,7 +252,21 @@
     "PROFILE_MISSING": "Fill in who is paying first.",
     "PAYMENT_CLOSED": "This is already settled, or customers still pay this way.",
     "TRIAL_USED": "This workspace cannot start a trial any more.",
-    "PLAN_UNCHANGED": "You already have this plan."
+    "PLAN_UNCHANGED": "You already have this plan.",
+    "PLAN_ROLES": "Your plan has no own roles.",
+    "ROLE_IN_USE": "Someone still has this role, or an open invitation uses it. Give them another role first.",
+    "ROLE_LIMIT": "A workspace can have 20 own roles.",
+    "WORKSPACE_SUSPENDED": "This workspace is suspended. You can write to us under Help.",
+    "FEATURE_OFF": "This part of OmniAI is switched off at the moment.",
+    "REGISTRATION_CLOSED": "New accounts need an invitation at the moment.",
+    "TWO_STEP_REQUIRED": "Administrators need two-step login. Turn it on under Settings, Security.",
+    "TWO_STEP_CODE": "This code does not work. Use the newest one; each code works once.",
+    "TWO_STEP_EXPIRED": "That took too long. Log in again.",
+    "TWO_STEP_ON": "Two-step login is already on.",
+    "TWO_STEP_OFF": "Two-step login is not on.",
+    "TWO_STEP_FIRST": "Turn on two-step login for your own account first.",
+    "NOT_YOURSELF": "You cannot do this to your own account.",
+    "LAST_ADMIN": "OmniAI needs an administrator. Make someone else one first."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -262,7 +291,10 @@
   "activity": {
     "org": {
       "created": "{actor} created this workspace",
-      "updated": "{actor} renamed the workspace to {name}"
+      "updated": "{actor} renamed the workspace to {name}",
+      "suspended": "{actor} suspended the workspace",
+      "unsuspended": "{actor} opened the workspace again",
+      "activity_exported": "{actor} exported the activity log"
     },
     "member": {
       "invited": "{actor} invited {email}",
@@ -270,7 +302,10 @@
       "joined": "{name} joined",
       "role_changed": "{actor} changed the role of {name}",
       "removed": "{actor} removed {name}",
-      "left": "{name} left"
+      "left": "{name} left",
+      "role_created": "{actor} made the role {name}",
+      "role_updated": "{actor} changed the role {name}",
+      "role_removed": "{actor} deleted the role {name}"
     },
     "credits": {
       "granted": "{credits} starting credits added",
@@ -322,6 +357,51 @@
       "refunded": "{amount} was refunded",
       "chargeback": "{amount} was taken back by the bank",
       "given": "OmniAI set the plan to {plan}"
+    },
+    "user": {
+      "registered": "{actor} created an account",
+      "logged_in": "{actor} logged in",
+      "login_failed": "Login with a wrong password",
+      "email_verified": "{actor} confirmed the email address",
+      "password_reset": "{actor} reset the password",
+      "password_changed": "{actor} changed the password",
+      "session_revoked": "{actor} logged out a device",
+      "two_step_on": "{actor} turned on two-step login",
+      "two_step_off": "{actor} turned off two-step login",
+      "two_step_failed": "Login with a wrong code",
+      "recovery_code_used": "{actor} used a recovery code",
+      "recovery_codes_renewed": "{actor} made new recovery codes"
+    },
+    "admin": {
+      "role_granted": "{email} became an administrator",
+      "ai_key_saved": "{actor} saved the key for {provider}",
+      "ai_key_removed": "{actor} removed the key for {provider}",
+      "ai_settings_changed": "{actor} changed the AI settings",
+      "ai_model_changed": "{actor} changed the model {model}",
+      "embedding_changed": "{actor} chose {model} for searching documents",
+      "speech_changed": "{actor} changed the speech settings",
+      "email_saved": "{actor} set up email from {from}",
+      "email_removed": "{actor} switched off email",
+      "google_saved": "{actor} set up Google",
+      "google_removed": "{actor} removed Google",
+      "microsoft_saved": "{actor} set up Microsoft",
+      "microsoft_removed": "{actor} removed Microsoft",
+      "plan_changed": "{actor} changed the plan {plan}",
+      "billing_settings": "{actor} changed the payment settings ({part})",
+      "user_suspended": "{actor} suspended {email}",
+      "user_unsuspended": "{actor} let {email} in again",
+      "user_logged_out": "{actor} logged out {email} everywhere",
+      "user_confirmed": "{actor} confirmed the address {email}",
+      "two_step_reset": "{actor} turned off two-step login for {email}",
+      "staff_changed": "{role, select, ADMIN {{actor} made {email} an administrator} SUPPORT {{actor} made {email} support staff} other {{actor} removed {email} from the staff}}",
+      "platform_changed": "{actor} changed the general settings",
+      "activity_exported": "{actor} exported the activity log of the platform",
+      "failures_cleared": "{actor} cleared the failed jobs"
+    },
+    "support": {
+      "opened": "{actor} asked support: {subject}",
+      "answered": "{actor} answered {email}: {subject}",
+      "closed": "{actor} closed the question {subject}"
     }
   },
   "notifications": {
@@ -372,6 +452,22 @@
       "claimed": "{workspace} says that {reference} was transferred.",
       "problem": "A payment needs your attention.",
       "notCancelled": "An agreement of {workspace} could not be cancelled at the payment service. We keep trying."
+    },
+    "security": {
+      "codeUsed": "You logged in with a recovery code. {left} are left.",
+      "twoStepOff": "Two-step login is off for your account.",
+      "newLogin": "New login from {device} ({ip}). If this was not you, change your password."
+    },
+    "support": {
+      "new": "{name} asks: {subject}",
+      "answered": "We answered your question “{subject}”."
+    },
+    "staff": {
+      "changed": "{role, select, ADMIN {You are now an administrator of OmniAI.} SUPPORT {You now belong to the support staff of OmniAI.} other {You no longer belong to the staff of OmniAI.}}"
+    },
+    "org": {
+      "suspended": "The workspace {name} is suspended. Write to us under Help.",
+      "unsuspended": "The workspace {name} works again."
     }
   },
   "roles": {
@@ -494,7 +590,8 @@
       "whatsapp": "{count, plural, =0 {WhatsApp} one {# WhatsApp account} other {# WhatsApp accounts}}",
       "whatsappAll": "Any number of WhatsApp accounts",
       "video": "Video Studio",
-      "not": "No {what}"
+      "not": "No {what}",
+      "roles": "Own roles"
     },
     "take": "Get {plan}",
     "keep": "Keep {plan}",
@@ -596,7 +693,10 @@
     "removeTitle": "Remove {name}?",
     "removeBody": "They lose access to this workspace straight away. You can invite them again later.",
     "leaveTitle": "Leave {name}?",
-    "leaveBody": "You lose access straight away. Someone has to invite you to come back."
+    "leaveBody": "You lose access straight away. Someone has to invite you to come back.",
+    "roles": "Roles",
+    "activity": "Activity",
+    "events": "What happened with your account"
   },
   "time": {
     "now": "just now",
@@ -2350,7 +2450,8 @@
     "code": "Code",
     "percent": "Discount in percent",
     "maxUses": "How many times",
-    "endsOn": "Last day (optional)"
+    "endsOn": "Last day (optional)",
+    "customRoles": "Own roles"
   },
   "adminPayments": {
     "title": "Payments",
@@ -2399,7 +2500,7 @@
   },
   "adminWorkspaces": {
     "title": "Workspaces",
-    "intro": "Give a plan away, or correct credits.",
+    "intro": "Look after customers: usage, plans, credits and access.",
     "search": "Name of the workspace or email of a member",
     "find": "Find",
     "none": "No workspace matches.",
@@ -2418,7 +2519,25 @@
     "untilHint": "Empty: until you change it",
     "planHint": "The plan starts now with its monthly credits.",
     "planPaying": "This customer pays at the moment. Their agreement is cancelled, and the money already paid is not returned.",
-    "givePlan": "Set plan"
+    "givePlan": "Set plan",
+    "suspendedOn": "Suspended on {date}",
+    "fact": {
+      "created": "Created",
+      "used30": "Credits used in 30 days",
+      "requests30": "Requests in 30 days",
+      "agents": "Agents",
+      "workflows": "Active workflows",
+      "documents": "Documents",
+      "whatsapp": "WhatsApp accounts",
+      "files": "Images and videos"
+    },
+    "people": "People",
+    "suspend": "Suspend workspace",
+    "unsuspend": "Open workspace again",
+    "suspendBody": "Nobody can work here, and its workflows and WhatsApp answers stop at once. Nothing is deleted.",
+    "suspendPaying": "This customer pays for a plan, and the payments go on. To stop them, set the plan to Free below.",
+    "suspendReason": "Reason for suspending",
+    "suspendReasonHint": "Only the staff can read this."
   },
   "adminGateways": {
     "title": "Payment set-up",
@@ -2466,5 +2585,324 @@
     "grace": "Days of patience",
     "graceHint": "So long a plan stays when a payment is missing.",
     "replace": "{hint} is saved. Paste a new key to replace it."
+  },
+  "security": {
+    "title": "Two-step login",
+    "on": "On",
+    "off": "Off",
+    "body": "After your password, OmniAI asks for a code from an app on your phone. A stolen password alone then lets no one in.",
+    "required": "The administrators of OmniAI must use two-step login.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "since": "On since {date}.",
+    "codesLeft": "{count, plural, =0 {No recovery codes left.} one {# recovery code left.} other {# recovery codes left.}}",
+    "newCodes": "New recovery codes",
+    "needApp": "You need an authenticator app, such as Google Authenticator, Microsoft Authenticator or Aegis. Enter your password to begin.",
+    "next": "Next",
+    "scan": "Scan this picture with the app, then enter the six digits it shows.",
+    "qr": "QR code for your authenticator app",
+    "cannotScan": "I cannot scan it",
+    "code": "Code",
+    "codeHint": "Six digits from the app",
+    "anyCodeHint": "Six digits from the app, or a recovery code",
+    "isOn": "Two-step login is on. Other devices were logged out.",
+    "codesBody": "Keep these recovery codes somewhere safe. Each one lets you in once if you lose your phone. They are shown only now.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "download": "Download",
+    "saved": "I have kept them",
+    "offBody": "Afterwards your password alone is enough to log in.",
+    "newCodesBody": "The old recovery codes stop working.",
+    "wall": "First, two-step login"
+  },
+  "audit": {
+    "body": "Who did what in this workspace. No one can change or delete these entries.",
+    "platformTitle": "Activity",
+    "platformBody": "Everything that people and administrators did. No one can change or delete these entries.",
+    "search": "Name, email or workspace",
+    "person": "Person",
+    "everyone": "Everyone",
+    "area": "Area",
+    "everything": "Everything",
+    "areas": {
+      "org": "Workspace",
+      "member": "Members and roles",
+      "billing": "Plans and payments",
+      "credits": "Credits",
+      "chat": "Chat",
+      "knowledge": "Knowledge",
+      "agent": "Agents",
+      "whatsapp": "WhatsApp",
+      "workflow": "Workflows",
+      "integration": "Integrations",
+      "assistant": "Assistant",
+      "user": "Accounts and logins",
+      "admin": "Administration",
+      "support": "Support"
+    },
+    "from": "From",
+    "to": "To",
+    "export": "Download as CSV",
+    "none": "Nothing matches.",
+    "nobody": "OmniAI",
+    "more": "Show more"
+  },
+  "ownRoles": {
+    "title": "Roles",
+    "body": "A role says what someone may do here. Open one to see its rights.",
+    "add": "New role",
+    "edit": "Change role",
+    "notInPlan": "Your plan has the built-in roles. Larger plans let you make your own.",
+    "seePlans": "See plans",
+    "people": "{count, plural, =0 {No one} one {# person} other {# people}}",
+    "yes": "Allowed",
+    "no": "Not allowed",
+    "name": "Name of the role",
+    "nameHint": "For example, Sales team",
+    "atOnce": "{count, plural, one {The change counts at once for # person.} other {The change counts at once for # people.}}",
+    "remove": "Delete role",
+    "groups": {
+      "ai": "AI",
+      "agents": "Agents and knowledge",
+      "automate": "WhatsApp and automation",
+      "workspace": "Workspace"
+    },
+    "rights": {
+      "org_update": "Change the workspace name",
+      "members_invite": "Invite people",
+      "members_manage": "Remove people and change roles",
+      "billing_read": "See usage and invoices",
+      "billing_manage": "Buy plans and credits",
+      "audit_read": "See the activity log",
+      "chat_use": "Use AI Chat",
+      "knowledge_use": "Ask knowledge bases",
+      "knowledge_manage": "Add and delete documents",
+      "agents_use": "Use agents",
+      "agents_manage": "Build and change agents",
+      "media_use": "Make images and videos",
+      "whatsapp_use": "Answer WhatsApp conversations",
+      "whatsapp_manage": "Set up WhatsApp",
+      "workflows_use": "Run workflows",
+      "workflows_manage": "Build and change workflows",
+      "integrations_manage": "Connect other services",
+      "assistant_use": "Use the personal assistant"
+    }
+  },
+  "support": {
+    "title": "Help",
+    "body": "Ask us anything about OmniAI. The answer appears here and among your notifications.",
+    "staffTitle": "Support",
+    "staffBody": "Questions from customers. They see “OmniAI” as the sender, not your name.",
+    "ask": "Ask a question",
+    "show": "Show questions",
+    "status": {
+      "OPEN": "Waiting for us",
+      "ANSWERED": "Answered",
+      "CLOSED": "Closed"
+    },
+    "staffStatus": {
+      "OPEN": "To answer",
+      "ANSWERED": "Answered",
+      "CLOSED": "Closed"
+    },
+    "none": "No questions here.",
+    "more": "Show more",
+    "all": "All questions",
+    "choose": "Choose a question to read it.",
+    "subject": "Subject",
+    "question": "Your question",
+    "questionHint": "Please do not write passwords or keys here.",
+    "send": "Send",
+    "answer": "Your message",
+    "close": "Close question",
+    "solved": "This is solved",
+    "you": "You",
+    "isClosed": "This question is closed. A new message opens it again."
+  },
+  "gate": {
+    "help": "Write to us",
+    "suspendedTitle": "{name} is suspended",
+    "suspendedBody": "Nothing was deleted, but nobody can work here at the moment. Ask us, or switch to another workspace at the top.",
+    "offTitle": "This part is switched off at the moment",
+    "offBody": "What you made here is kept and comes back with it."
+  },
+  "adminNav": {
+    "title": "Administration",
+    "back": "Back to my workspace",
+    "people": "Customers",
+    "money": "Money",
+    "run": "Operation",
+    "set": "Set-up",
+    "home": "Overview",
+    "users": "Users",
+    "workspaces": "Workspaces",
+    "support": "Support",
+    "billing": "Plans and prices",
+    "payments": "Payments",
+    "usage": "AI usage and cost",
+    "jobs": "Background work",
+    "audit": "Activity",
+    "system": "General",
+    "ai": "AI and models",
+    "gateways": "Payment services",
+    "email": "Email",
+    "google": "Google",
+    "microsoft": "Microsoft"
+  },
+  "adminHome": {
+    "title": "Overview",
+    "todo": "To do",
+    "nothing": "Nothing is waiting for you.",
+    "todos": {
+      "tickets": "Questions to answer",
+      "transfers": "Bank transfers to check",
+      "payments": "Payments with a problem",
+      "quietQueues": "Kinds of background work that stand still",
+      "failed24": "Jobs failed in the last 24 hours"
+    },
+    "users": "Users",
+    "usersMore": "{active} active this week, {fresh} new in 30 days",
+    "workspaces": "Workspaces",
+    "workspacesMore": "{paying} pay for a plan",
+    "suspended": "Suspended: {users, plural, one {# user} other {# users}}, {workspaces, plural, one {# workspace} other {# workspaces}}",
+    "setup": "Still to set up",
+    "setups": {
+      "ai": "AI key",
+      "prices": "Prices of the plans",
+      "payments": "A way to pay",
+      "email": "Email",
+      "storage": "File storage",
+      "twoStep": "Two-step login for your account"
+    },
+    "setupsBody": {
+      "ai": "Without it, chat, agents and studios do not answer.",
+      "prices": "Customers can choose only plans that have a price.",
+      "payments": "PayHere, Stripe or bank transfer",
+      "email": "Password resets and invitations cannot be sent yet.",
+      "storage": "Set the storage variables on the server.",
+      "twoStep": "You can reach every customer’s account settings, so a password alone is too little."
+    },
+    "signups": "New users, last 30 days",
+    "newUsers": "New users"
+  },
+  "adminUsers": {
+    "title": "Users",
+    "show": "Show users",
+    "filter": {
+      "all": "Everyone",
+      "staff": "Staff",
+      "suspended": "Suspended",
+      "unconfirmed": "Address not confirmed"
+    },
+    "search": "Name or email",
+    "none": "No one matches.",
+    "seen": "Last here {when}",
+    "neverSeen": "Not logged in",
+    "more": "Show more",
+    "person": "User",
+    "isSuspended": "Suspended",
+    "unconfirmed": "Address not confirmed",
+    "twoStep": "Two-step login",
+    "role": {
+      "USER": "Customer",
+      "SUPPORT": "Support staff",
+      "ADMIN": "Administrator"
+    },
+    "roleBody": {
+      "USER": "No access to the administration",
+      "SUPPORT": "Can look things up and answer questions, but change nothing",
+      "ADMIN": "Can do everything here, including appointing staff"
+    },
+    "reasonWas": "Reason: {reason}",
+    "since": "Account since",
+    "devices": "Devices logged in",
+    "workspaces": "Workspaces",
+    "activity": "Latest activity",
+    "self": "This is you. Another administrator can change your account.",
+    "reason": "Reason",
+    "reasonHint": "Only the staff can read this.",
+    "suspend": "Suspend",
+    "unsuspend": "Let in again",
+    "logout": "Log out everywhere",
+    "logoutBody": "They have to log in again on every device.",
+    "confirm": "Confirm address",
+    "confirmBody": "Only do this if you know that the address belongs to this person.",
+    "resetTwoStep": "Turn off two-step login",
+    "resetBody": "For someone who lost the phone and the recovery codes. Make sure first that you are really talking to this person. They are told about it.",
+    "platformRole": "Role in the administration",
+    "changeRole": "Change role"
+  },
+  "adminUsage": {
+    "title": "AI usage and cost",
+    "cost": "Your cost",
+    "costBody": "What OpenRouter charged",
+    "charged": "Credits charged",
+    "chargedBody": "Worth {usd}",
+    "requests": "Requests",
+    "failed": "Failed",
+    "failedBody": "{count, plural, one {# request} other {# requests}}, not charged",
+    "costByDay": "Your cost by day",
+    "creditsByDay": "Credits charged by day",
+    "byWorkspace": "By workspace",
+    "workspace": "Workspace",
+    "byArea": "By part of OmniAI",
+    "area": "Part",
+    "byModel": "By model",
+    "model": "Model"
+  },
+  "adminJobs": {
+    "title": "Background work",
+    "queues": "What is running",
+    "queuesBody": "Videos, documents, emails and workflows are done here one after another. This page refreshes itself.",
+    "database": "Database",
+    "redis": "Redis",
+    "away": "does not answer",
+    "work": "Work",
+    "state": "State",
+    "waiting": "Waiting",
+    "active": "Running",
+    "delayed": "Planned",
+    "running": "Works",
+    "slow": "Oldest waits {minutes} minutes",
+    "nobody": "No worker is running",
+    "connections": "Connections of customers that stopped working",
+    "failures": "What failed in the last seven days",
+    "failuresBody": "You see what failed and why, but never the contents of a customer’s chats or files.",
+    "none": "Nothing failed.",
+    "queue": {
+      "email": "Emails",
+      "maintenance": "Cleaning up",
+      "knowledge": "Documents",
+      "media": "Images and videos",
+      "whatsapp": "WhatsApp",
+      "workflows": "Workflows",
+      "workflow": "Workflow",
+      "assistant": "Assistant",
+      "billing": "Payments",
+      "agent": "Agent",
+      "chat": "Chat"
+    }
+  },
+  "adminSystem": {
+    "title": "General",
+    "features": "Parts of OmniAI",
+    "featuresBody": "What you switch off disappears from the menu, and nothing of it runs in the background. Nothing is deleted.",
+    "mode": {
+      "ON": "For everyone",
+      "SOME": "For chosen workspaces",
+      "OFF": "Switched off"
+    },
+    "addWorkspace": "Add a workspace: name or email",
+    "takeOut": "Take out {name}",
+    "access": "Access",
+    "registration": "Anyone can create an account",
+    "registrationBody": "Switched off, only invited people can join.",
+    "staffTwoStep": "Staff must use two-step login",
+    "staffTwoStepBody": "Without it, they cannot open the administration.",
+    "staffTwoStepFirst": "Turn it on for your own account first.",
+    "toSecurity": "Go to Security",
+    "announcement": "Announcement",
+    "announcementBody": "A line at the top of every page, for example before maintenance. If a language is empty, those readers see another one.",
+    "announcementOn": "Show the announcement"
   }
 }

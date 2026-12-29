@@ -453,7 +453,7 @@ export const title = (key: string) => key.charAt(0) + key.slice(1).toLowerCase()
 const canTry = (s: Sub) => s.plan.key === 'FREE' && !s.trialUsedAt && !!s.currentPeriodEnd;
 const party = ({ name, email, phone, address, city, country, taxNumber }: Party): Party => ({ name, email, phone, address, city, country, taxNumber });
 export const planItem = (p: Plan): PlanItem => ({
-  key: p.key as PlanKey, priceLkrCents: p.priceLkrCents, priceUsdCents: p.priceUsdCents, monthlyCredits: credits(p.monthlyMillicredits), maxMembers: p.maxMembers, maxAgents: p.maxAgents, maxWorkflows: p.maxWorkflows, maxWhatsapp: p.maxWhatsapp, video: p.video, trialDays: p.trialDays, trialCredits: credits(p.trialMillicredits),
+  key: p.key as PlanKey, priceLkrCents: p.priceLkrCents, priceUsdCents: p.priceUsdCents, monthlyCredits: credits(p.monthlyMillicredits), maxMembers: p.maxMembers, maxAgents: p.maxAgents, maxWorkflows: p.maxWorkflows, maxWhatsapp: p.maxWhatsapp, video: p.video, customRoles: p.customRoles, trialDays: p.trialDays, trialCredits: credits(p.trialMillicredits),
 });
 const invoiceItem = (i: Invoice & { plan: Plan | null }): InvoiceItem => ({
   id: i.id, number: i.number, reference: reference(i.id), kind: i.kind, status: i.status, gateway: i.gateway, plan: (i.plan?.key as PlanKey | undefined) ?? null, credits: credits(i.millicredits), currency: i.currency as Currency, listCents: i.listCents, coupon: i.couponCode, totalCents: i.totalCents,

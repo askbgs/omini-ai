@@ -1,6 +1,7 @@
 import 'server-only';
-import type { MeResponse } from '@omniai/shared';
+import { STAFF_CAN, type MeResponse, type PlatformPermission } from '@omniai/shared';
 import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
 /** The signed-in user during server rendering, or null. Throws if the API is unreachable. */
@@ -12,3 +13,14 @@ export const getMe = cache(async (): Promise<MeResponse | null> => {
   if (!res.ok) throw new Error(`auth/me returned ${res.status}`);
   return (await res.json()) as MeResponse;
 });
+
+/** For pages of the administration. Everyone else finds no page here. */
+export async function staffOnly(needs: PlatformPermission): Promise<MeResponse> {
+  const me = await getMe();
+  if (!me || !STAFF_CAN[me.user.platformRole].includes(needs)) notFound();
+  return me;
+}
+export async function registrationOpen(): Promise<boolean> {
+  const res = await fetch(`${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/v1/platform`, { cache: 'no-store' }).catch(() => null);
+  return !res?.ok || ((await res.json()) as { registration: boolean }).registration;
+}

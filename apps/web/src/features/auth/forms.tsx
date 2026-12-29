@@ -1,6 +1,6 @@
 'use client';
 import {
-  forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema,
+  forgotPasswordSchema, loginCodeSchema, loginSchema, registerSchema, resetPasswordSchema,
   type ForgotPasswordInput, type InvitationPreview, type LoginInput, type MeResponse, type RegisterInput,
 } from '@omniai/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -39,12 +39,32 @@ export function PasswordField(props: Omit<ComponentProps<typeof Field>, 'trailin
   );
 }
 
+/** The second step: a code from the app, or a recovery code. */
+function LoginCode({ ticket, next, back }: { ticket: string; next: string; back: () => void }) {
+  const t = useTranslations('auth');
+  const form = useApiForm<{ ticket: string; code: string }>({ schema: loginCodeSchema as never, defaultValues: { ticket, code: '' }, submit: (body) => api('/auth/login/code', { method: 'POST', body }).then(() => enter(next)) });
+  return (
+    <>
+      <Title>{t('code.title')}</Title>
+      <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
+        <p className="text-muted">{t('code.body')}</p>
+        {form.mutation.error && <ErrorNote error={form.mutation.error} />}
+        <Field label={t('code.label')} hint={t('code.hint')} autoFocus autoComplete="one-time-code" maxLength={20} className="[&_input]:text-xl [&_input]:font-semibold [&_input]:tracking-widest" {...form.field('code')} />
+        <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('login.submit')}</Button>
+      </form>
+      <p className="mt-5 text-sm"><button type="button" onClick={back} className="font-medium text-accent underline-offset-4 hover:underline">{t('code.back')}</button></p>
+    </>
+  );
+}
+
 export function LoginForm({ next }: { next: string }) {
   const t = useTranslations('auth');
+  const [ticket, setTicket] = useState<string | null>(null);
   const form = useApiForm<LoginInput>({
     schema: loginSchema, defaultValues: { email: '', password: '' },
-    submit: (body) => api('/auth/login', { method: 'POST', body }).then(() => enter(next)),
+    submit: async (body) => { const r = await api<{ ticket: string } | undefined>('/auth/login', { method: 'POST', body }); if (r) setTicket(r.ticket); else await enter(next); },
   });
+  if (ticket) return <LoginCode ticket={ticket} next={next} back={() => { setTicket(null); form.reset(); form.mutation.reset(); }} />;
   return (
     <>
       <Title>{t('login.title')}</Title>
@@ -58,6 +78,12 @@ export function LoginForm({ next }: { next: string }) {
       <p className="mt-3 text-sm text-muted">{t('login.other')} <TextLink href={withNext('/register', next)}>{t('register.submit')}</TextLink></p>
     </>
   );
+}
+
+/** Shown when the administrators have closed the door. */
+export function Closed({ next }: { next: string }) {
+  const t = useTranslations('auth');
+  return <><Title>{t('closed.title')}</Title><p className="mb-6 text-muted">{t('closed.body')}</p><Button asChild className="w-full"><Link href={withNext('/login', next)}>{t('login.submit')}</Link></Button></>;
 }
 
 export function RegisterForm({ next, email = '' }: { next: string; email?: string }) {
@@ -157,11 +183,11 @@ export function Invite({ token, signedInAs }: { token: string; signedInAs: strin
 
   if (preview.isPending) return <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-20" /></div>;
   if (preview.error) return <><Title>{t('auth.verify.continue')}</Title><ErrorNote error={preview.error} /></>;
-  const { organizationName, email, role } = preview.data;
+  const { organizationName, email, role, roleName } = preview.data;
   return (
     <>
       <Title>{t('auth.invite.title', { organization: organizationName })}</Title>
-      <p className="mb-5 text-muted [overflow-wrap:anywhere]">{t('auth.invite.body', { role: t(`roles.${role}`), email })}</p>
+      <p className="mb-5 text-muted [overflow-wrap:anywhere]">{t('auth.invite.body', { role: roleName ?? t(`roles.${role as 'MEMBER'}`), email })}</p>
       {accept.error && <div className="mb-4"><ErrorNote error={accept.error} /></div>}
       {!signedInAs ? (
         <div className="grid gap-2">

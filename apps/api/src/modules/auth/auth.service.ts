@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { Prisma, type TokenPurpose, type Tx, type User } from '@omniai/database';
-import type { Locale, MeResponse, Permission, RoleKey } from '@omniai/shared';
+import { announcementFor, deviceName, type Locale, type MeResponse, type Permission, type RoleKey } from '@omniai/shared';
 import { randomToken, sha256, type Env } from '@omniai/shared/server';
 import type { AuthedContext, RequestContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
@@ -9,11 +9,16 @@ import { Database, ENV } from '../../common/infra.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { OrganizationsService } from '../organizations/organizations.service.js';
+import { Switchboard } from '../platform/switchboard.js';
 import { SessionService } from './session.service.js';
+import { TwoStepService } from './two-step.service.js';
 
 // OWASP's Argon2id baseline. The library's default algorithm is Argon2id.
 const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
 const LIFETIMES: Record<TokenPurpose, number> = { EMAIL_VERIFICATION: 86_400_000, PASSWORD_RESET: 3_600_000 };
+
+/** The same browser after an update is not a new device. */
+const kind = (ua: string | null) => (ua ?? '').replace(/[\d._]+/g, '');
 
 @Injectable()
 export class AuthService {
@@ -25,10 +30,14 @@ export class AuthService {
     private readonly orgs: OrganizationsService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
+    private readonly twoStep: TwoStepService,
+    private readonly switches: Switchboard,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
   async register(ctx: RequestContext, input: { name: string; email: string; password: string; locale: Locale }): Promise<string> {
+    // Closed: the owner of a workspace can still bring somebody in.
+    if (!(await this.switches.settings()).registration && !(await this.db.system.invitation.count({ where: { email: input.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } }))) throw new AppError(403, 'REGISTRATION_CLOSED');
     const [passwordHash, emailEnabled] = await Promise.all([hash(input.password, ARGON), this.mail.enabled()]);
     try {
       const { user, session, verification } = await this.db.system.$transaction(async (tx) => {
@@ -48,7 +57,7 @@ export class AuthService {
     }
   }
 
-  async login(ctx: RequestContext, email: string, password: string): Promise<string> {
+  async login(ctx: RequestContext, email: string, password: string): Promise<{ session: string } | { ticket: string }> {
     const user = await this.db.system.user.findUnique({ where: { email } });
     // Always verify something, so timing does not reveal which addresses exist.
     const valid = await verify(user?.passwordHash ?? (await this.dummyHash), password);
@@ -57,11 +66,23 @@ export class AuthService {
       throw new AppError(401, 'INVALID_CREDENTIALS');
     }
     if (user.suspendedAt) throw new AppError(403, 'ACCOUNT_SUSPENDED');
-    return this.db.system.$transaction(async (tx) => {
-      await this.audit.record(tx, { ...ctx, user }, 'user.logged_in', null);
-      return this.sessions.create(tx, user.id, ctx);
-    });
+    if (user.totpEnabledAt) return { ticket: await this.twoStep.ticket(user.id) };
+    return { session: await this.enter(ctx, user) };
   }
+
+  /** Everything was checked. A device not seen in the last 90 days is reported to the person. */
+  async enter(ctx: RequestContext, user: User): Promise<string> {
+    const { session, fresh } = await this.db.system.$transaction(async (tx) => {
+      const before = await tx.session.findMany({ where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 90 * 86_400_000) } }, select: { userAgent: true }, distinct: ['userAgent'], take: 200 });
+      const fresh = before.length > 0 && !before.some((s) => kind(s.userAgent) === kind(ctx.userAgent)), device = deviceName(ctx.userAgent) ?? '';
+      await this.audit.record(tx, { ...ctx, user }, 'user.logged_in', null, { device });
+      if (fresh) await tx.notification.create({ data: { userId: user.id, type: 'security.newLogin', params: { device: device || '?', ip: ctx.ip, href: '/settings/security' } } });
+      return { session: await this.sessions.create(tx, user.id, ctx), fresh };
+    });
+    if (fresh) await this.mail.send({ to: user.email, locale: user.locale, template: 'newLogin', vars: { name: user.name, device: deviceName(ctx.userAgent) ?? '?', ip: ctx.ip, url: `${this.env.APP_URL}/settings/security` } }, `login-${sha256(session).slice(0, 20)}`, ctx.requestId);
+    return session;
+  }
+  async assertPassword(ctx: AuthedContext, password: string) { if (!(await verify(ctx.user.passwordHash, password))) throw new AppError(400, 'WRONG_PASSWORD', [{ field: 'password', message: 'passwordWrong' }]); }
 
   async me(ctx: AuthedContext): Promise<MeResponse> {
     const memberships = await this.db.system.organizationMember.findMany({
@@ -69,14 +90,15 @@ export class AuthService {
       orderBy: { createdAt: 'asc' },
       include: { organization: true, role: { include: { permissions: true } } },
     });
-    const { id, email, name, locale, platformRole, emailVerifiedAt, chatInstructions } = ctx.user;
+    const { id, email, name, locale, platformRole, emailVerifiedAt, chatInstructions, totpEnabledAt } = ctx.user, settings = await this.switches.settings();
     return {
-      user: { id, email, name, locale, platformRole, emailVerified: emailVerifiedAt !== null, chatInstructions },
+      user: { id, email, name, locale, platformRole, emailVerified: emailVerifiedAt !== null, twoStep: totpEnabledAt !== null, chatInstructions },
       session: { id: ctx.sessionId, shouldRefresh: ctx.shouldRefresh ?? false },
-      organizations: memberships.map((m) => ({
-        id: m.organization.id, name: m.organization.name, role: m.role.key as RoleKey,
-        permissions: m.role.permissions.map((p) => p.permissionKey as Permission),
-      })),
+      organizations: await Promise.all(memberships.map(async (m) => ({
+        id: m.organization.id, name: m.organization.name, role: m.role.organizationId ? ('CUSTOM' as const) : (m.role.key as RoleKey), roleName: m.role.name, suspended: m.organization.suspendedAt !== null,
+        permissions: m.role.permissions.map((p) => p.permissionKey as Permission), features: await this.switches.features(m.organization.id),
+      }))),
+      announcement: announcementFor(settings.announcement, locale), twoStepMissing: platformRole !== 'USER' && settings.staffTwoStep && !totpEnabledAt,
       emailEnabled: await this.mail.enabled(),
     };
   }

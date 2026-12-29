@@ -90,6 +90,13 @@ model User {
   locale                 Locale       @default(en)
   platformRole           PlatformRole @default(USER) @map("platform_role")
   suspendedAt            DateTime?    @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason        String?      @map("suspended_reason")
+  /// Two-step login, encrypted. `totpPending` is a secret whose first code has not been typed yet.
+  totpSecret             String?      @map("totp_secret")
+  totpPending            String?      @map("totp_pending")
+  totpEnabledAt          DateTime?    @map("totp_enabled_at") @db.Timestamptz(3)
+  /// The time step of the last accepted code, so that none works twice.
+  totpLastStep           Int          @default(0) @map("totp_last_step")
   /// Default system instructions copied into each new chat.
   chatInstructions       String?      @map("chat_instructions")
   signupCreditsGrantedAt DateTime?    @map("signup_credits_granted_at") @db.Timestamptz(3)
@@ -97,6 +104,9 @@ model User {
   updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions            Session[]
+  recoveryCodes       RecoveryCode[]
+  tickets             SupportTicket[]
+  ticketMessages      SupportMessage[]
   tokens              VerificationToken[]
   memberships         OrganizationMember[]
   invitationsSent     Invitation[]
@@ -149,10 +159,66 @@ model VerificationToken {
   @@map("verification_tokens")
 }
 
+model RecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("recovery_codes")
+}
+
+enum TicketStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+/// A question to the people who run the platform. Only its author and the staff see it.
+model SupportTicket {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  subject        String
+  status         TicketStatus @default(OPEN)
+  lastMessageAt  DateTime     @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     SupportMessage[]
+
+  @@index([userId, lastMessageAt(sort: Desc)])
+  @@index([status, lastMessageAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId  String   @map("ticket_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  fromStaff Boolean  @map("from_staff")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
 model Organization {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  suspendedAt     DateTime? @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason String?   @map("suspended_reason")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -164,6 +230,7 @@ model Organization {
   conversations Conversation[]
   attachments   ConversationAttachment[]
 
+  tickets  SupportTicket[]
   invoices Invoice[]
   payments Payment[]
   knowledgeBases KnowledgeBase[]
@@ -172,11 +239,12 @@ model Organization {
   @@map("organizations")
 }
 
-/// System roles have organizationId = null. Custom roles per workspace come with the Business plan.
+/// Built-in roles have no organization and no name. Workspaces make their own if their plan allows it.
 model Role {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   organizationId String?  @map("organization_id") @db.Uuid
   key            String
+  name           String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   permissions RolePermission[]
@@ -255,6 +323,7 @@ model Plan {
   maxWorkflows Int? @map("max_workflows")
   maxWhatsapp Int? @map("max_whatsapp")
   video Boolean @default(true)
+  customRoles Boolean @default(false) @map("custom_roles")
   trialDays Int @default(0) @map("trial_days")
   trialMillicredits BigInt @default(0) @map("trial_millicredits")
   isActive            Boolean  @default(true) @map("is_active")
@@ -383,6 +452,7 @@ model AuditLog {
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([actorId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
   @@map("audit_logs")
 }
 

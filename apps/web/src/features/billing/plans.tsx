@@ -51,7 +51,7 @@ export function Plans() {
           const lines: [string, boolean][] = [
             [t('billing.monthly', { credits: format.number(p.monthlyCredits) }), true], [t('billing.seats', { count: p.maxMembers }), true],
             [p.maxAgents === null ? t('billing.has.agentsAll') : t('billing.has.agents', { count: p.maxAgents }), p.maxAgents !== 0], [p.maxWorkflows === null ? t('billing.has.workflowsAll') : t('billing.has.workflows', { count: p.maxWorkflows }), p.maxWorkflows !== 0],
-            [p.maxWhatsapp === null ? t('billing.has.whatsappAll') : t('billing.has.whatsapp', { count: p.maxWhatsapp }), p.maxWhatsapp !== 0], [t('billing.has.video'), p.video],
+            [p.maxWhatsapp === null ? t('billing.has.whatsappAll') : t('billing.has.whatsapp', { count: p.maxWhatsapp }), p.maxWhatsapp !== 0], [t('billing.has.video'), p.video], [t('billing.has.roles'), p.customRoles],
           ];
           return (
             <li key={p.key} className={cn('flex flex-col rounded-3xl bg-panel p-6', current && 'outline-2 -outline-offset-2 outline-fill')}>

@@ -8,7 +8,6 @@ import { Button, Card, ConfirmDialog, ErrorNote, Field, PageTitle, Skeleton } fr
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
-import { AdminTabs } from './tabs';
 
 const KEY = ['admin', 'microsoft'];
 
@@ -21,7 +20,6 @@ export function MicrosoftAdmin() {
     <>
       <PageTitle>Microsoft</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-80 rounded-3xl" />}
       {data && (

@@ -13,7 +13,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { MailService } from './mail.service.js';
 
 @ApiTags('admin')
-@PlatformAdmin()
+@PlatformAdmin('settings')
 @Controller('admin/email')
 export class AdminEmailController {
   constructor(

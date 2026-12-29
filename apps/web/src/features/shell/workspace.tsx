@@ -12,8 +12,11 @@ export interface Workspace {
 
 const Context = createContext<Workspace | null>(null);
 
+/** The right counts only while the module is switched on. */
+const MODULE: Partial<Record<string, MeResponse['organizations'][number]['features'][number]>> = { chat: 'chat', agents: 'agents', knowledge: 'knowledge', whatsapp: 'whatsapp', workflows: 'workflows', assistant: 'assistant' };
+
 export function WorkspaceProvider({ me, org, children }: { me: MeResponse; org: Workspace['org']; children: ReactNode }) {
-  return <Context value={{ me, org, can: (p) => org.permissions.includes(p) }}>{children}</Context>;
+  return <Context value={{ me, org, can: (p) => { const m = MODULE[p.split('.')[0]!]; return org.permissions.includes(p) && (!m || org.features.includes(m)); } }}>{children}</Context>;
 }
 
 export function useWorkspace(): Workspace {

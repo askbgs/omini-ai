@@ -8,7 +8,6 @@ import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { toNumber, useDraft } from '@/lib/use-draft';
 import { cn } from '@/lib/utils';
-import { AdminTabs } from './tabs';
 
 const KEY = ['admin', 'gateways'];
 function useSaved() {
@@ -24,7 +23,6 @@ export function GatewaysAdmin() {
     <>
       <PageTitle>{t('adminGateways.title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-96 rounded-3xl" />}
       {data && <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2"><Payhere data={data} /><StripeCard data={data} /><Bank data={data} /><Seller data={data} /></div>}

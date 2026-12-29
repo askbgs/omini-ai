@@ -9,7 +9,6 @@ import { useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
 import { cn } from '@/lib/utils';
-import { AdminTabs } from './tabs';
 
 const KEY = ['admin', 'email'];
 type Input = { apiKey: string; fromName: string; fromAddress: string };
@@ -78,7 +77,6 @@ export function EmailAdmin() {
     <>
       <PageTitle>{t('adminEmail.title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-60" />}
       {data && (

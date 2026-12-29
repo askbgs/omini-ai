@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AccessGuard } from './common/access.guard.js';
 import { ErrorFilter } from './common/http.js';
@@ -11,6 +11,14 @@ import { AdminAiController } from './modules/ai/admin-ai.controller.js';
 import { AiController } from './modules/ai/ai.controller.js';
 import { AiService } from './modules/ai/ai.service.js';
 import { TextService } from './modules/ai/text.service.js';
+import { AdminAuditController, AuditController } from './modules/audit/audit.controller.js';
+import { AuditReader } from './modules/audit/audit-reader.service.js';
+import { TwoStepService } from './modules/auth/two-step.service.js';
+import { PlatformAdminController, PlatformController } from './modules/platform/platform.controller.js';
+import { PlatformService } from './modules/platform/platform.service.js';
+import { Switchboard } from './modules/platform/switchboard.js';
+import { AdminSupportController, SupportController } from './modules/support/support.controller.js';
+import { SupportService } from './modules/support/support.service.js';
 import { AuditService } from './modules/audit/audit.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -55,15 +63,20 @@ import { PublicWorkflowsController, WorkflowRunsController, WorkflowsController 
 import { WorkflowsService } from './modules/workflows/workflows.service.js';
 import { UsersController } from './modules/users/users.controller.js';
 
+/** Asked everywhere, also by the modules below the core. */
+@Global()
+@Module({ providers: [Switchboard], exports: [Switchboard] })
+export class SwitchModule {}
+
 /** Identity and tenancy: the core every later module depends on. */
 @Module({
-  controllers: [AuthController, UsersController, OrganizationsController, DashboardController, NotificationsController, HealthController, AdminEmailController],
+  controllers: [AuthController, UsersController, OrganizationsController, DashboardController, NotificationsController, HealthController, AdminEmailController, AuditController, AdminAuditController, SupportController, AdminSupportController],
   providers: [
-    AuditService, AuthService, CreditsService, MailService, OrganizationsService, PlansService, RateLimiter, SessionService,
+    AuditService, AuthService, CreditsService, MailService, OrganizationsService, PlansService, RateLimiter, SessionService, TwoStepService, AuditReader, SupportService,
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
-  exports: [AuditService, CreditsService, MailService, PlansService],
+  exports: [AuditService, CreditsService, MailService, PlansService, SessionService, TwoStepService, OrganizationsService],
 })
 export class CoreModule {}
 
@@ -101,5 +114,8 @@ export class AssistantModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock] })
 export class BillingModule {}
 
-@Module({ imports: [InfraModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule] })
+@Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController], providers: [PlatformService] })
+export class PlatformModule {}
+
+@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, PlatformModule] })
 export class AppModule {}

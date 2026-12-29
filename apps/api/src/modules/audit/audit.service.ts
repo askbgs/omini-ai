@@ -11,6 +11,8 @@ export type AuditAction =
   | 'workflow.created' | 'workflow.published' | 'workflow.activated' | 'workflow.deactivated' | 'workflow.removed' | 'integration.connected' | 'integration.removed' | 'admin.google_saved' | 'admin.google_removed'
   | 'assistant.account_connected' | 'assistant.account_removed' | 'assistant.email_sent' | 'assistant.event_changed' | 'admin.microsoft_saved' | 'admin.microsoft_removed' | 'admin.speech_changed'
   | 'billing.started' | 'billing.trial' | 'billing.cancelled' | 'billing.refunded' | 'billing.chargeback' | 'billing.given' | 'credits.adjusted' | 'admin.plan_changed' | 'admin.billing_settings'
+  | 'user.two_step_on' | 'user.two_step_off' | 'user.two_step_failed' | 'user.recovery_code_used' | 'user.recovery_codes_renewed' | 'member.role_created' | 'member.role_updated' | 'member.role_removed' | 'org.suspended' | 'org.unsuspended' | 'org.activity_exported'
+  | 'admin.user_suspended' | 'admin.user_unsuspended' | 'admin.user_logged_out' | 'admin.user_confirmed' | 'admin.two_step_reset' | 'admin.staff_changed' | 'admin.platform_changed' | 'admin.activity_exported' | 'admin.failures_cleared' | 'support.opened' | 'support.answered' | 'support.closed'
   | 'admin.embedding_changed' | 'chat.shared' | 'chat.unshared';
 
 @Injectable()

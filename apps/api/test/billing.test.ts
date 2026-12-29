@@ -80,7 +80,7 @@ describe('setting up', () => {
     expect(await get('/billing/ways')).toEqual({ LKR: [], USD: [], test: false });
     expect(await get('/billing/packs')).toEqual([]);
     for (const path of ['/admin/billing', '/admin/billing/settings', '/admin/billing/payments', '/admin/billing/workspaces']) await t.api('get', path, me()).expect(403);
-    const plan = { priceLkrCents: 990_000, priceUsdCents: 3500, monthlyCredits: 20_000, maxMembers: 10, maxAgents: 50, maxWorkflows: 25, maxWhatsapp: 1, video: true, trialDays: 7, trialCredits: 1000, isActive: true };
+    const plan = { priceLkrCents: 990_000, priceUsdCents: 3500, monthlyCredits: 20_000, maxMembers: 10, maxAgents: 50, maxWorkflows: 25, maxWhatsapp: 1, video: true, customRoles: false, trialDays: 7, trialCredits: 1000, isActive: true };
     await t.api('put', '/admin/billing/plans/PRO', { ...me(), body: plan }).expect(403);
     await t.api('put', '/admin/billing/plans/PRO', { ...root(), body: plan }).expect(204);
     await t.api('put', '/admin/billing/plans/STARTER', { ...root(), body: { ...plan, priceLkrCents: 290_000, priceUsdCents: 1000, monthlyCredits: 5000, trialDays: 0, video: false } }).expect(204);

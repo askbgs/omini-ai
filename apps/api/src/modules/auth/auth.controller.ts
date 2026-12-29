@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
-  changePasswordSchema, forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, tokenSchema, type SessionItem,
+  changePasswordSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, twoStepConfirmSchema, twoStepEnableSchema, twoStepSetupSchema, type AuditItem, registerSchema, resetPasswordSchema, tokenSchema, type SessionItem,
 } from '@omniai/shared';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
@@ -11,6 +11,7 @@ import { DocBody, ZodPipe } from '../../common/http.js';
 import { Database } from '../../common/infra.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AuthService } from './auth.service.js';
+import { TwoStepService } from './two-step.service.js';
 import { SESSION_COOKIE, SessionService } from './session.service.js';
 
 @ApiTags('auth')
@@ -21,6 +22,7 @@ export class AuthController {
     private readonly sessions: SessionService,
     private readonly db: Database,
     private readonly audit: AuditService,
+    private readonly twoStep: TwoStepService,
   ) {}
 
   @Post('register')
@@ -32,13 +34,45 @@ export class AuthController {
     this.sessions.setCookie(res, await this.auth.register(ctx, body));
   }
 
+  /** 204 when logged in. With two-step login: 200 and a ticket, which goes to `login/code` together with a code. */
   @Post('login')
-  @HttpCode(204)
   @Public()
   @RateLimit(8, 900)
   @DocBody(loginSchema)
   async login(@Ctx() ctx: RequestContext, @Body(new ZodPipe(loginSchema)) body: z.output<typeof loginSchema>, @Res({ passthrough: true }) res: Response) {
-    this.sessions.setCookie(res, await this.auth.login(ctx, body.email, body.password));
+    const result = await this.auth.login(ctx, body.email, body.password);
+    if ('ticket' in result) { res.status(200); return result; }
+    this.sessions.setCookie(res, result.session);
+    res.status(204);
+  }
+
+  @Post('login/code')
+  @HttpCode(204)
+  @Public()
+  @RateLimit(10, 900)
+  @DocBody(loginCodeSchema)
+  async loginCode(@Ctx() ctx: RequestContext, @Body(new ZodPipe(loginCodeSchema)) body: z.output<typeof loginCodeSchema>, @Res({ passthrough: true }) res: Response) {
+    this.sessions.setCookie(res, await this.auth.enter(ctx, await this.twoStep.finish(ctx, body.ticket, body.code)));
+  }
+
+  // --- Two-step login ---
+
+  @Get('two-step') twoStepState(@Ctx() ctx: AuthedContext) { return this.twoStep.state(ctx); }
+  @Post('two-step/setup') @HttpCode(200) @RateLimit(10, 900) @DocBody(twoStepSetupSchema)
+  async twoStepSetup(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(twoStepSetupSchema)) { password }: z.output<typeof twoStepSetupSchema>) { await this.auth.assertPassword(ctx, password); return this.twoStep.begin(ctx); }
+  /** Answers with ten recovery codes, shown this once. */
+  @Post('two-step/enable') @HttpCode(200) @DocBody(twoStepEnableSchema)
+  twoStepEnable(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(twoStepEnableSchema)) { code }: z.output<typeof twoStepEnableSchema>) { return this.twoStep.enable(ctx, code); }
+  @Post('two-step/codes') @HttpCode(200) @RateLimit(10, 900) @DocBody(twoStepConfirmSchema)
+  async twoStepCodes(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(twoStepConfirmSchema)) b: z.output<typeof twoStepConfirmSchema>) { await this.auth.assertPassword(ctx, b.password); return this.twoStep.renewCodes(ctx, b.code); }
+  @Post('two-step/disable') @HttpCode(204) @RateLimit(10, 900) @DocBody(twoStepConfirmSchema)
+  async twoStepDisable(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(twoStepConfirmSchema)) b: z.output<typeof twoStepConfirmSchema>) { await this.auth.assertPassword(ctx, b.password); await this.twoStep.disable(ctx, b.code); }
+
+  /** The person's own security events: logins, failed tries, changes. */
+  @Get('activity')
+  async activity(@Ctx() ctx: AuthedContext): Promise<AuditItem[]> {
+    const rows = await this.db.system.auditLog.findMany({ where: { actorId: ctx.user.id, action: { startsWith: 'user.' } }, orderBy: { createdAt: 'desc' }, take: 20 });
+    return rows.map((r) => ({ id: r.id, action: r.action, actorName: r.actorName, metadata: r.metadata as Record<string, string>, ip: r.ipAddress, at: r.createdAt.toISOString(), workspace: null }));
   }
 
   @Post('logout')

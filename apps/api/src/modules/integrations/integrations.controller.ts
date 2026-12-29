@@ -71,7 +71,7 @@ export class IntegrationsController {
 }
 
 @ApiTags('admin')
-@PlatformAdmin()
+@PlatformAdmin('settings')
 @Controller('admin/google')
 export class AdminGoogleController {
   constructor(private readonly integrations: IntegrationsService) {}
@@ -87,7 +87,7 @@ export class AdminGoogleController {
 }
 
 @ApiTags('admin')
-@PlatformAdmin()
+@PlatformAdmin('settings')
 @Controller('admin/microsoft')
 export class AdminMicrosoftController {
   constructor(private readonly accounts: AccountsService) {}

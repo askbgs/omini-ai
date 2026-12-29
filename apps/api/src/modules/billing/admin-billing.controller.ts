@@ -21,7 +21,7 @@ const milli = (c: number) => BigInt(Math.round(c * MILLICREDITS));
 const settleSchema = z.object({ note: z.string().trim().min(1, 'required').max(200, 'tooLong') });
 
 @ApiTags('admin')
-@PlatformAdmin()
+@PlatformAdmin('billing')
 @Controller('admin/billing')
 export class AdminBillingController {
   constructor(private readonly db: Database, private readonly billing: BillingService, private readonly settings: BillingSettings, private readonly credits: CreditsService, private readonly audit: AuditService, private readonly ai: AiService) {}
@@ -117,13 +117,13 @@ export class AdminBillingController {
 
   // --- Workspaces ---
 
-  @Get('workspaces')
+  @Get('workspaces') @PlatformAdmin('view')
   async workspaces(@Query(new ZodPipe(workspaceSearchSchema)) { q }: Out<typeof workspaceSearchSchema>): Promise<AdminWorkspace[]> {
     const rows = await this.db.system.organization.findMany({
       where: { deletedAt: null, ...(q && { OR: [{ name: { contains: q, mode: 'insensitive' } }, { members: { some: { user: { email: { contains: q, mode: 'insensitive' } } } } }] }) }, orderBy: { createdAt: 'desc' }, take: 50,
       include: { subscription: { include: { plan: true } }, wallet: true, members: { where: { role: { key: 'OWNER' } }, include: { user: true }, take: 1, orderBy: { createdAt: 'asc' } }, _count: { select: { members: true } } },
     });
-    return rows.map((o) => ({ id: o.id, name: o.name, owner: o.members[0]?.user.email ?? '', plan: o.subscription!.plan.key as PlanKey, status: o.subscription!.status, gateway: o.subscription!.gateway, periodEnd: o.subscription!.currentPeriodEnd?.toISOString() ?? null, credits: credits(o.wallet!.balance - o.wallet!.reserved), members: o._count.members }));
+    return rows.map((o) => ({ id: o.id, name: o.name, owner: o.members[0]?.user.email ?? '', plan: o.subscription!.plan.key as PlanKey, status: o.subscription!.status, gateway: o.subscription!.gateway, periodEnd: o.subscription!.currentPeriodEnd?.toISOString() ?? null, credits: credits(o.wallet!.balance - o.wallet!.reserved), members: o._count.members, suspended: o.suspendedAt !== null }));
   }
   @Post('workspaces/:id/plan') @HttpCode(204) @DocBody(giftSchema)
   gift(@Ctx() ctx: AuthedContext, @Id() id: string, @Body(new ZodPipe(giftSchema)) { plan, until }: Out<typeof giftSchema>) { return this.billing.gift(ctx, id, plan, until ? new Date(`${until}T23:59:59+05:30`) : null); }

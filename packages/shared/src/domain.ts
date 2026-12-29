@@ -27,17 +27,20 @@ export const ERROR_CODES = [
   'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
   'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
   'WF_NOT_READY', 'WF_CHANGED', 'WF_INACTIVE', 'WF_TOO_MANY_RUNS', 'WF_STEP', 'WF_INTERRUPTED', 'WF_TOO_LARGE', 'WF_TOO_LONG', 'WF_DAY_LIMIT', 'WF_AI_FORMAT', 'WF_NOT_A_LIST', 'WF_AGENT', 'WF_NO_ADDRESS', 'WF_NOT_A_COLLEAGUE', 'WF_NO_CONVERSATION',
-  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'MICROSOFT_NOT_READY', 'CALENDAR_UNREADABLE', 'ACCOUNT_EXISTS', 'EVENT_GONE', 'PLAN_LIMIT', 'PLAN_VIDEO', 'NOT_FOR_SALE', 'COUPON_INVALID', 'GATEWAY_NOT_READY', 'GATEWAY_KEY', 'GATEWAY_REFUSED', 'GATEWAY_UNREACHABLE', 'PROFILE_MISSING', 'PAYMENT_CLOSED', 'TRIAL_USED', 'PLAN_UNCHANGED', 'SPEECH_EMPTY', 'SPEECH_UNAVAILABLE', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
+  'CONNECTION_MISSING', 'CONNECTION_KEY', 'CONNECTION_PERMISSION', 'CONNECTION_REFUSED', 'CONNECTION_UNREACHABLE', 'CONNECTION_PRIVATE', 'GOOGLE_NOT_READY', 'MICROSOFT_NOT_READY', 'CALENDAR_UNREADABLE', 'ACCOUNT_EXISTS', 'EVENT_GONE', 'PLAN_LIMIT', 'PLAN_VIDEO', 'PLAN_ROLES', 'ROLE_IN_USE', 'ROLE_LIMIT', 'WORKSPACE_SUSPENDED', 'FEATURE_OFF', 'REGISTRATION_CLOSED', 'TWO_STEP_REQUIRED', 'TWO_STEP_CODE', 'TWO_STEP_EXPIRED', 'TWO_STEP_ON', 'TWO_STEP_OFF', 'TWO_STEP_FIRST', 'NOT_YOURSELF', 'LAST_ADMIN', 'NOT_FOR_SALE', 'COUPON_INVALID', 'GATEWAY_NOT_READY', 'GATEWAY_KEY', 'GATEWAY_REFUSED', 'GATEWAY_UNREACHABLE', 'PROFILE_MISSING', 'PAYMENT_CLOSED', 'TRIAL_USED', 'PLAN_UNCHANGED', 'SPEECH_EMPTY', 'SPEECH_UNAVAILABLE', 'SHEET_NOT_FOUND', 'SHEET_COLUMN', 'SHEET_NO_ROW',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const MILLICREDITS = 1000;
 
 export interface MeResponse {
-  user: { id: string; email: string; name: string; emailVerified: boolean; locale: Locale; platformRole: 'USER' | 'SUPPORT' | 'ADMIN'; chatInstructions: string | null };
+  user: { id: string; email: string; name: string; emailVerified: boolean; locale: Locale; platformRole: 'USER' | 'SUPPORT' | 'ADMIN'; twoStep: boolean; chatInstructions: string | null };
   session: { id: string; shouldRefresh: boolean };
-  organizations: { id: string; name: string; role: RoleKey; permissions: Permission[] }[];
+  organizations: { id: string; name: string; role: RoleKey | 'CUSTOM'; roleName: string | null; permissions: Permission[]; suspended: boolean; /** Modules that the platform has switched on for it. */ features: ('chat' | 'agents' | 'images' | 'videos' | 'whatsapp' | 'workflows' | 'assistant' | 'knowledge')[] }[];
   emailEnabled: boolean;
+  announcement: string | null;
+  /** Staff who have to set up two-step login before they may go on. */
+  twoStepMissing: boolean;
 }
 
 export interface CreditBalance { balance: number; reserved: number; available: number; /** Of the balance: ends with the month of the plan. */ plan: number }
@@ -51,13 +54,13 @@ export interface DashboardResponse {
 }
 
 export interface ActivityItem { id: string; action: string; actorName: string | null; metadata: Record<string, string>; createdAt: string }
-export interface MemberItem { id: string; userId: string; name: string; email: string; role: RoleKey; joinedAt: string }
-export interface InvitationItem { id: string; email: string; role: RoleKey; expiresAt: string }
+export interface MemberItem { id: string; userId: string; name: string; email: string; /** Key of a built-in role, or the id of one of the workspace. */ role: string; roleName: string | null; joinedAt: string }
+export interface InvitationItem { id: string; email: string; role: string; roleName: string | null; expiresAt: string }
 export interface SessionItem { id: string; userAgent: string | null; ipAddress: string | null; lastSeenAt: string; current: boolean }
 export interface NotificationItem { id: string; type: string; params: Record<string, string>; readAt: string | null; createdAt: string }
 export interface CreditTransactionItem { id: string; type: string; amount: number; balanceAfter: number; module: string | null; createdAt: string }
 export interface Page<T> { items: T[]; nextCursor: string | null }
-export interface InvitationPreview { organizationName: string; email: string; role: RoleKey }
+export interface InvitationPreview { organizationName: string; email: string; role: string; roleName: string | null }
 
 // --- Chat ---
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;

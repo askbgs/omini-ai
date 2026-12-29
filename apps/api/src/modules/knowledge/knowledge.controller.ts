@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiHeader, ApiTags } from '@nestjs/swagger';
 import { documentUpdateSchema, knowledgeBaseSchema, knowledgeSearchSchema, MAX_FILE_BYTES, uploadOptionsSchema, websiteSchema } from '@omniai/shared';
 import type { z } from 'zod';
-import { Ctx, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { KnowledgeService } from './knowledge.service.js';
@@ -14,6 +14,7 @@ const DocumentId = () => Param('documentId', ParseUUIDPipe);
 @ApiTags('knowledge')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('knowledge.use')
+@OfFeature('knowledge')
 @Controller('knowledge-bases')
 export class KnowledgeController {
   constructor(private readonly knowledge: KnowledgeService) {}

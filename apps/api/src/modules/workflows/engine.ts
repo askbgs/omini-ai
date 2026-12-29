@@ -8,6 +8,7 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { AppError } from '../../common/errors.js';
 import { Database, LOGGER, REDIS } from '../../common/infra.module.js';
+import { Switchboard } from '../platform/switchboard.js';
 import { AiService } from '../ai/ai.service.js';
 import { IntegrationError } from '../integrations/clients.js';
 import { WorkflowStarter } from './starter.js';
@@ -33,7 +34,7 @@ export class WorkflowEngine implements OnModuleInit, BeforeApplicationShutdown {
   private workerRedis?: Redis;
   private stopping = false;
 
-  constructor(private readonly db: Database, private readonly steps: StepsService, private readonly starter: WorkflowStarter, private readonly ai: AiService, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {}
+  constructor(private readonly db: Database, private readonly steps: StepsService, private readonly starter: WorkflowStarter, private readonly ai: AiService, private readonly switches: Switchboard, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {}
 
   onModuleInit() {
     this.workerRedis = this.redis.duplicate({ maxRetriesPerRequest: null }).on('error', () => undefined);
@@ -52,6 +53,8 @@ export class WorkflowEngine implements OnModuleInit, BeforeApplicationShutdown {
   // --- One run ---
 
   async advance(orgId: string, runId: string) {
+    // A run of a suspended workspace stays where it is. The sweep comes back to it.
+    if (!(await this.switches.mayWork(orgId, 'workflows'))) return;
     const lease = () => new Date(Date.now() + LEASE_MS);
     const { count } = await this.db.system.workflowRun.updateMany({ where: { id: runId, organizationId: orgId, status: 'RUNNING', OR: [{ busyUntil: null }, { busyUntil: { lt: new Date() } }] }, data: { busyUntil: lease() } });
     if (!count) return;

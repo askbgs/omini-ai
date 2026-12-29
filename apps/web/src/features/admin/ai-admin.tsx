@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { useDeferredValue, useState } from 'react';
 import { Button, Card, ConfirmDialog, controlStyles, ErrorNote, Field, PageTitle, SelectField, Skeleton, useErrorText } from '@/components/ui';
 import { MediaModels } from './media-models';
-import { AdminTabs } from './tabs';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
@@ -210,7 +209,6 @@ export function AiAdmin() {
     <>
       <PageTitle>{t('title')}</PageTitle>
       <p className="-mt-4 mb-6 text-muted">{t('scope')}</p>
-      <AdminTabs />
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-60" />}
       {data && (

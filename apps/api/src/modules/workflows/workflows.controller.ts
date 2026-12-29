@@ -3,7 +3,7 @@ import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { formSubmitSchema, workflowActiveSchema, workflowCreateSchema, workflowDecisionSchema, workflowExecuteSchema, workflowRunListSchema, workflowUpdateSchema } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
-import { Ctx, Public, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, Public, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { WorkflowsService } from './workflows.service.js';
 
@@ -41,6 +41,7 @@ export class PublicWorkflowsController {
 @ApiTags('workflows')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('workflows.use')
+@OfFeature('workflows')
 @Controller('workflow-runs')
 export class WorkflowRunsController {
   constructor(private readonly workflows: WorkflowsService) {}
@@ -69,6 +70,7 @@ export class WorkflowRunsController {
 @ApiTags('workflows')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('workflows.use')
+@OfFeature('workflows')
 @Controller('workflows')
 export class WorkflowsController {
   constructor(private readonly workflows: WorkflowsService) {}

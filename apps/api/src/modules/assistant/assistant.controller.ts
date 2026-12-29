@@ -7,7 +7,7 @@ import {
 } from '@omniai/shared';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { Ctx, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { stream } from '../../common/sse.js';
@@ -26,6 +26,7 @@ const connectionQuery = z.object({ connectionId: z.uuid() });
 @ApiTags('assistant')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('assistant.use')
+@OfFeature('assistant')
 @Controller('assistant')
 export class AssistantController {
   constructor(private readonly assistant: AssistantService, private readonly runner: AgentRunner, private readonly agents: AgentsService, private readonly accounts: AccountsService, private readonly clock: AssistantClock) {}

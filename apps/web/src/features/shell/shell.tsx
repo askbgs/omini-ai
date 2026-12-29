@@ -1,7 +1,7 @@
 'use client';
-import { LOCALES, organizationSchema, type CreditBalance, type NotificationItem, type OrganizationInput } from '@omniai/shared';
+import { FEATURES, LOCALES, organizationSchema, STAFF_CAN, type CreditBalance, type Feature, type NotificationItem, type OrganizationInput } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, ChevronsUpDown, CircleUserRound, Languages, LogOut, Menu, Moon, Plus, Search, Sparkles, Sun, X } from 'lucide-react';
+import { Bell, Check, ChevronsUpDown, CircleUserRound, Languages, ArrowLeft, LifeBuoy, LogOut, Megaphone, Menu, Moon, Plus, Search, ShieldCheck, Sun, X, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -9,26 +9,39 @@ import { Dialog as DialogPrimitive, DropdownMenu as Menu_ } from 'radix-ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LANGUAGE_NAMES, useSwitchLanguage } from '@/components/language';
 import { Logo } from '@/components/logo';
-import { Button, controlStyles, Dialog, ErrorNote, Field } from '@/components/ui';
+import { Button, controlStyles, Dialog, EmptyState, ErrorNote, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
-import { NAV } from '@/lib/nav';
+import { ADMIN_NAV, NAV } from '@/lib/nav';
 import { menuBox, MenuItem } from '@/components/ui/menu';
 import { useApiForm } from '@/lib/use-api-form';
 import { cn, setCookie } from '@/lib/utils';
 import { useOrgQuery, useWorkspace } from './workspace';
 
+/** The pages of the part one is in: the workspace, or the administration of the platform. */
+function usePages() {
+  const t = useTranslations();
+  const { me, org } = useWorkspace();
+  const admin = usePathname().startsWith('/admin');
+  const on = (key: string) => !(FEATURES as readonly string[]).includes(key) || org.features.includes(key as Feature);
+  const groups: { title: string | null; items: { key: string; name: string; href: string; icon: LucideIcon }[] }[] = admin
+    ? ADMIN_NAV.map((g) => ({ title: g.group && t(`adminNav.${g.group}`), items: g.items.filter((i) => STAFF_CAN[me.user.platformRole].includes(i.needs)).map((i) => ({ ...i, name: t(`adminNav.${i.key}`) })) }))
+    : NAV.map((g) => ({ title: g.group && t(`nav.${g.group}`), items: g.items.filter((i) => on(i.key)).map((i) => ({ ...i, name: t(`nav.${i.key}`) })) }));
+  return { admin, groups: groups.filter((g) => g.items.length) };
+}
+
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations();
   const path = usePathname();
+  const { groups } = usePages();
   return (
     <nav aria-label={t('nav.label')} className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-      {NAV.map(({ group, items }, i) => (
+      {groups.map(({ title, items }, i) => (
         <div key={i}>
-          {group && <p className="mb-1 px-3 text-xs font-medium text-muted">{t(`nav.${group}`)}</p>}
+          {title && <p className="mb-1 px-3 text-xs font-medium text-muted">{title}</p>}
           <ul className="space-y-0.5">
-            {items.map(({ key, href, icon: Icon }) => {
-              const active = href === '/' ? path === '/' : path.startsWith(href);
+            {items.map(({ key, name, href, icon: Icon }) => {
+              const active = href === '/' || href === '/admin' ? path === href : path.startsWith(href);
               return (
                 <li key={key}>
                   <Link
@@ -36,7 +49,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     className={cn('flex min-h-10 items-center gap-3 rounded-xl px-3 py-1.5 text-sm font-medium', active ? 'bg-fill font-semibold text-on-fill' : 'text-muted hover:bg-raised hover:text-ink')}
                   >
                     <Icon className="size-[18px] shrink-0" />
-                    <span className="min-w-0 flex-1">{t(`nav.${key}`)}</span>
+                    <span className="min-w-0 flex-1">{name}</span>
                   </Link>
                 </li>
               );
@@ -102,7 +115,8 @@ function PageSearch() {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
-  const pages = NAV.flatMap((g) => g.items).filter((i) => t(`nav.${i.key}`).toLowerCase().includes(query.trim().toLowerCase()));
+  const { groups } = usePages();
+  const pages = groups.flatMap((g) => g.items).filter((i) => i.name.toLowerCase().includes(query.trim().toLowerCase()));
   const go = (href: string) => { setOpen(false); setQuery(''); router.push(href as never); };
   return (
     <>
@@ -112,8 +126,8 @@ function PageSearch() {
           <input autoFocus aria-label={t('header.search')} className={controlStyles} value={query} onChange={(e) => setQuery(e.target.value)} />
         </form>
         <ul className="mt-3 space-y-0.5">
-          {pages.map(({ key, href, icon: Icon }) => (
-            <li key={key}><button type="button" onClick={() => go(href)} className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-raised"><Icon className="size-4 text-muted" />{t(`nav.${key}`)}</button></li>
+          {pages.map(({ key, name, href, icon: Icon }) => (
+            <li key={key}><button type="button" onClick={() => go(href)} className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-raised"><Icon className="size-4 text-muted" />{name}</button></li>
           ))}
         </ul>
         {!pages.length && <p className="px-3 text-sm text-muted">{t('header.noResults', { query })}</p>}
@@ -185,7 +199,8 @@ function AccountMenu() {
             </MenuItem>
           ))}
           <Menu_.Separator className="my-1.5 border-t" />
-          {me.user.platformRole === 'ADMIN' && <MenuItem onSelect={() => router.push('/admin/ai')}><Sparkles className="text-muted" />{t('platform')}</MenuItem>}
+          {me.user.platformRole !== 'USER' && <MenuItem onSelect={() => router.push('/admin')}><ShieldCheck className="text-muted" />{t('platform')}</MenuItem>}
+          <MenuItem onSelect={() => router.push('/help')}><LifeBuoy className="text-muted" />{t('help')}</MenuItem>
           <MenuItem onSelect={toggleTheme}>{theme === 'light' ? <Moon className="text-muted" /> : <Sun className="text-muted" />}{t(theme === 'light' ? 'dark' : 'light')}</MenuItem>
           <MenuItem onSelect={() => logout.mutate()}><LogOut className="text-muted" />{t('logout')}</MenuItem>
         </Menu_.Content>
@@ -206,9 +221,36 @@ function CreditPill() {
   );
 }
 
+const BackToWorkspace = ({ onNavigate }: { onNavigate?: () => void }) => {
+  const t = useTranslations('adminNav');
+  return <Link href="/" onClick={onNavigate} className="mx-3 mb-1 flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-accent hover:bg-raised"><ArrowLeft className="size-[18px]" />{t('back')}</Link>;
+};
+
+/** A line from the people who run the platform. Closed once, it stays closed on this device until the text changes. */
+function Announcement({ text }: { text: string }) {
+  const t = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  useEffect(() => { let read: string | null = null; try { read = localStorage.getItem('announcement'); } catch { /* private window */ } setOpen(read !== text); }, [text]);
+  if (!open) return null;
+  return <div role="status" className="flex items-start gap-3 bg-fill px-4 py-2.5 text-sm font-medium text-on-fill sm:px-8 print:hidden"><Megaphone aria-hidden className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text}</span><button type="button" aria-label={t('close')} className="-m-1.5 rounded-lg p-1.5 outline-on-fill hover:bg-on-fill/10" onClick={() => { setOpen(false); try { localStorage.setItem('announcement', text); } catch { /* private window */ } }}><X className="size-4" /></button></div>;
+}
+
+/** Stands in front of pages that cannot work: a suspended workspace, or a module that is switched off. The API refuses them as well. */
+function Gate({ children }: { children: ReactNode }) {
+  const t = useTranslations('gate');
+  const { org } = useWorkspace();
+  const path = usePathname();
+  if (['/admin', '/help', '/settings/security'].some((p) => path.startsWith(p)) || path === '/settings') return children;
+  const help = <Button asChild><Link href="/help">{t('help')}</Link></Button>;
+  if (org.suspended) return <EmptyState title={t('suspendedTitle', { name: org.name })} body={t('suspendedBody')} action={help} />;
+  const off = NAV.flatMap((g) => g.items).find((i) => i.href !== '/' && path.startsWith(i.href) && (FEATURES as readonly string[]).includes(i.key) && !org.features.includes(i.key as Feature));
+  return off ? <EmptyState title={t('offTitle')} body={t('offBody')} action={help} /> : children;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTranslations();
-  const { me, can } = useWorkspace();
+  const { me, org, can } = useWorkspace();
+  const { admin } = usePages();
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   // Conversations scroll inside the page, with the text box always in view.
@@ -223,7 +265,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-bg lg:flex print:hidden">
-        <Link href="/" className="flex h-16 items-center px-6"><Logo /></Link>
+        <Link href={admin ? '/admin' : '/'} className="flex h-16 items-center px-6"><Logo /></Link>
+        {admin && <BackToWorkspace />}
         <NavLinks />
       </aside>
       <header className="sticky top-0 z-40 flex h-16 items-center gap-1 border-b bg-bg px-3 sm:gap-2 sm:px-6 print:hidden">
@@ -236,18 +279,20 @@ export function Shell({ children }: { children: ReactNode }) {
               <div className="flex h-16 items-center justify-between pl-6 pr-3"><Logo />
                 <DialogPrimitive.Close asChild><Button variant="ghost" size="icon" aria-label={t('common.close')}><X /></Button></DialogPrimitive.Close>
               </div>
+              {admin && <BackToWorkspace onNavigate={() => setMenuOpen(false)} />}
               <NavLinks onNavigate={() => setMenuOpen(false)} />
             </DialogPrimitive.Content>
           </DialogPrimitive.Portal>
         </DialogPrimitive.Root>
-        <WorkspaceMenu />
+        {admin ? <span className="truncate px-1 text-sm font-semibold">{t('adminNav.title')}</span> : <WorkspaceMenu />}
         <div className="flex-1" />
-        {can('billing.read') && <CreditPill />}
+        {!admin && !org.suspended && can('billing.read') && <CreditPill />}
         <PageSearch />
         <Notifications />
         <AccountMenu />
       </header>
-      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12 print:p-0'}>{children}</main>
+      {me.announcement && <Announcement key={me.announcement} text={me.announcement} />}
+      <main className={fullHeight ? 'h-[calc(100dvh-4rem)]' : 'mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12 print:p-0'}><Gate>{children}</Gate></main>
     </div>
   );
 }

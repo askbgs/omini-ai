@@ -25,7 +25,7 @@ it('migrations match schema.prisma', async () => {
 
 it('seeded roles and permissions match the code', async () => {
   expect((await t.prisma.permission.findMany()).map((p) => p.key).sort()).toEqual([...PERMISSIONS].sort());
-  expect((await t.prisma.role.findMany()).map((r) => r.key).sort()).toEqual([...ROLE_KEYS].sort());
+  expect((await t.prisma.role.findMany({ where: { organizationId: null } })).map((r) => r.key).sort()).toEqual([...ROLE_KEYS].sort());
 });
 
 it('health reports its dependencies and unknown routes return a clean 404', async () => {

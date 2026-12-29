@@ -10,6 +10,7 @@
   "scripts": {
     "build:packages": "pnpm --filter @omniai/shared --filter @omniai/database --filter @omniai/ai build",
     "admin:grant": "pnpm --filter @omniai/database admin:grant",
+    "admin:reset-two-step": "pnpm --filter @omniai/database admin:reset-two-step",
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "tsc -p .railway && pnpm -r --workspace-concurrency=1 typecheck",
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./apps/*\" dev",

@@ -228,6 +228,24 @@ gateway -> signed message -> billing_events -> one transaction: payment, invoice
 
 Not built: yearly plans, proration, partial refunds, several plans at once, wallets of other gateways.
 
+## Administration
+
+A separate part of the app under `/admin` with its own menu. `users.platform_role` is USER, SUPPORT or ADMIN; `STAFF_CAN` says what each may do
+(`view, support, users, billing, settings, staff`). Every route names the right it needs with `@PlatformAdmin('…')`, and the guard checks it on
+each call. The web app hides what a person may not do, but nothing relies on that. Others get "no page here".
+
+| Part | What it does |
+|---|---|
+| Two-step login | Authenticator app (RFC 6238). Each code works once, ten tries in a quarter of an hour per person, ten recovery codes stored as hashes. After the password the browser holds only a ticket for five minutes, not a session. General settings can demand it from staff |
+| Own roles | Per workspace, with plans that have `custom_roles`. Nobody can give, build, change or remove a role with more rights than their own |
+| Suspending | A person loses all sessions. A workspace answers nothing but help, and its schedules, WhatsApp replies and waiting runs stop. Payments are separate and go on |
+| Switches | Each module is on for everyone, for chosen workspaces, or off. Read again every five seconds. Off means menu, API (`@OfFeature`) and background work (`mayWork`) |
+| Activity | One log, seen per workspace or for the whole platform, with export. In a workspace the staff appears as "OmniAI" |
+| Support | Questions belong to the person who asked; colleagues do not see them. Staff names are not shown to customers |
+
+Staff see figures, names, errors and support questions, never the contents of chats, documents or WhatsApp conversations. There is no "log in as".
+Failed jobs can be looked at, not started again, because repeating a paid AI call or a sent message by hand could charge or send twice.
+
 ## Security in place
 
 Argon2id; `__Host-` httpOnly cookies; token rotation that ends the session when an old token is reused; `Origin` check on
@@ -241,7 +259,7 @@ instructions; this lowers the risk of prompt injection but cannot remove it, so 
 Replies cannot run HTML or load remote images. Providers receive a hashed user id, never a name or email. By default only
 providers that do not keep or train on messages are used.
 
-Known gaps, planned for phase 9: two-step login, custom roles, admin panel. Registration reveals whether an address is
+Known gaps: uploads are checked by content but not scanned for viruses. Registration reveals whether an address is
 taken (it is rate limited). Queued email jobs hold their link in Redis until sent, so Redis must stay private.
 
 ## Risks that change later phases

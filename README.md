@@ -2,8 +2,8 @@
 
 One platform. Every AI. A multi-tenant AI workspace in English, Tamil and Sinhala.
 
-**Status: phase 8 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows, integrations, the personal assistant, and billing with PayHere, Stripe and bank transfer work.
-The other modules are not built yet, and the app says so on their pages. See [docs/TASKS.md](docs/TASKS.md).
+**Status: phase 9 of 10.** Accounts, workspaces, credits, AI chat, knowledge bases, agents, the image and video studios, WhatsApp, workflows, integrations, the personal assistant, billing with PayHere, Stripe and bank transfer, and the administration work.
+Monitoring, load tests and the final acceptance are phase 10. See [docs/TASKS.md](docs/TASKS.md).
 
 ## Run it locally
 
@@ -24,7 +24,7 @@ Open http://localhost:3000. Emails are written to `.outbox/` instead of being se
 
 1. Put a value in `AI_ENCRYPTION_KEY` in `.env` (`openssl rand -base64 32`), and restart `pnpm dev`.
 2. Sign up in the app and confirm your email, then make yourself the platform administrator: `pnpm admin:grant you@example.com`
-3. Create a key at https://openrouter.ai/keys. In the app, open the account menu, choose **AI settings (platform)** and paste it.
+3. Create a key at https://openrouter.ai/keys. In the app, open the account menu, choose **Administration**, then **AI and models**, and paste it.
    The key is tested, encrypted and saved, and models and prices load.
 4. Review which models are switched on, the default model, and the margin.
 

@@ -5,7 +5,7 @@ import {
   assetListSchema, assetUpdateSchema, characterSchema, enhanceSchema, estimateSchema, imageSchema, MAX_FILE_BYTES, organizationSchema, pageSchema, storyboardCreateSchema, storyboardSchema, videoSchema,
 } from '@omniai/shared';
 import type { z } from 'zod';
-import { Ctx, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { MediaService } from './media.service.js';
@@ -17,6 +17,7 @@ type In<S extends z.ZodType> = z.output<S>;
 @ApiTags('images')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('media.use')
+@OfFeature('images')
 @Controller('images')
 export class ImagesController {
   constructor(private readonly media: MediaService) {}
@@ -45,6 +46,7 @@ export class ImagesController {
 @ApiTags('videos')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('media.use')
+@OfFeature('videos')
 @Controller('videos')
 export class VideosController {
   constructor(private readonly media: MediaService) {}

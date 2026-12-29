@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
-import { inviteSchema, memberRoleSchema, organizationSchema, tokenSchema } from '@omniai/shared';
+import { inviteSchema, memberRoleSchema, organizationSchema, roleSchema, tokenSchema } from '@omniai/shared';
 import type { z } from 'zod';
 import { Ctx, Public, RateLimit, RequirePermission, type AuthedContext, type OrgContext } from '../../common/context.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
@@ -54,6 +54,14 @@ export class OrganizationsController {
   remove(@Ctx() ctx: OrgContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.orgs.removeMember(ctx, id);
   }
+
+  @Get('current/roles') @OrgHeader() @RequirePermission('members.read') roles(@Ctx() ctx: OrgContext) { return this.orgs.roles(ctx); }
+  @Post('current/roles') @OrgHeader() @RequirePermission('members.manage') @DocBody(roleSchema)
+  addRole(@Ctx() ctx: OrgContext, @Body(new ZodPipe(roleSchema)) body: z.output<typeof roleSchema>) { return this.orgs.saveRole(ctx, null, body); }
+  @Put('current/roles/:id') @HttpCode(200) @OrgHeader() @RequirePermission('members.manage') @DocBody(roleSchema)
+  changeRights(@Ctx() ctx: OrgContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(roleSchema)) body: z.output<typeof roleSchema>) { return this.orgs.saveRole(ctx, id, body); }
+  @Delete('current/roles/:id') @HttpCode(204) @OrgHeader() @RequirePermission('members.manage')
+  removeRole(@Ctx() ctx: OrgContext, @Param('id', ParseUUIDPipe) id: string) { return this.orgs.removeRole(ctx, id); }
 
   @Get('current/invitations')
   @OrgHeader()

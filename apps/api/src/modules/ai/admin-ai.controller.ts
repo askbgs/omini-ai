@@ -13,7 +13,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AiService } from './ai.service.js';
 
 @ApiTags('admin')
-@PlatformAdmin()
+@PlatformAdmin('settings')
 @Controller('admin/ai')
 export class AdminAiController {
   constructor(

@@ -7,6 +7,7 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { AppError } from '../../common/errors.js';
 import { Database, LOGGER, REDIS } from '../../common/infra.module.js';
+import { Switchboard } from '../platform/switchboard.js';
 
 const RUNS_PER_HOUR = 300;
 const MAX_INPUT = 200_000;
@@ -16,7 +17,7 @@ export interface WhatsappEvent { text: string; name: string; phone: string; cont
 @Injectable()
 export class WorkflowStarter implements OnApplicationShutdown {
   readonly queue: Queue<WorkflowJob>;
-  constructor(private readonly db: Database, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {
+  constructor(private readonly db: Database, private readonly switches: Switchboard, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger) {
     this.queue = new Queue(QUEUES.workflows, { connection: redis, defaultJobOptions: { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true, removeOnFail: true } });
   }
   async onApplicationShutdown() { await this.queue.close().catch(() => undefined); }
@@ -24,6 +25,7 @@ export class WorkflowStarter implements OnApplicationShutdown {
   async start(w: Pick<Workflow, 'id' | 'organizationId' | 'version' | 'name'>, o: { trigger: TriggerType; input: unknown; userId?: string; draft?: WorkflowDefinition; dedupeKey?: string }): Promise<string | null> {
     const input = JSON.stringify(o.input).replaceAll('\\u0000', '');
     if (input.length > MAX_INPUT) throw new AppError(413, 'WF_TOO_LARGE');
+    if (!(await this.switches.mayWork(w.organizationId, 'workflows'))) throw new AppError(403, 'WF_INACTIVE');
     await this.limit(w);
     const [run] = await this.db.tenant(w.organizationId, (tx) => tx.workflowRun.createManyAndReturn({
       data: [{ organizationId: w.organizationId, workflowId: w.id, startedById: o.userId, version: o.draft ? null : w.version, definition: o.draft as Prisma.InputJsonValue | undefined, trigger: o.trigger, input: JSON.parse(input) as Prisma.InputJsonValue, dedupeKey: o.dedupeKey }],

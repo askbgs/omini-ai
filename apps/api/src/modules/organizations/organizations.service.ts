@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type Tx } from '@omniai/database';
-import { addMonth, type InvitationItem, InvitationPreview, Locale, MemberItem, RoleKey } from '@omniai/shared';
+import { Prisma, type Role, type Tx } from '@omniai/database';
+import { addMonth, MAX_ROLES, PERMISSIONS, ROLE_KEYS, type InvitationItem, type InvitationPreview, type Locale, type MemberItem, type Permission, type RoleItem, type RoleKey, type RoleList } from '@omniai/shared';
+import { randomUUID } from 'node:crypto';
 import { randomToken, sha256, type Env } from '@omniai/shared/server';
 import { Inject } from '@nestjs/common';
 import type { AuthedContext, OrgContext, RequestContext } from '../../common/context.js';
@@ -9,6 +10,13 @@ import { Database, ENV } from '../../common/infra.module.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CreditsService } from '@omniai/database';
 import { MailService } from '../mail/mail.service.js';
+
+type WithRights = Role & { permissions: { permissionKey: string }[] };
+const isOwner = (r: Role) => !r.organizationId && r.key === 'OWNER';
+/** What the outside calls a role: the key of a built-in one, or the id of one of the workspace. */
+export const ref = (r: Role) => (r.organizationId ? r.id : r.key);
+/** Only an owner may create, change or remove an owner. Anyone else only roles that can do no more than they can themselves. */
+const mayTouch = (ctx: OrgContext, r: WithRights) => ctx.org.role === 'OWNER' || (!isOwner(r) && r.permissions.every((p) => ctx.org.permissions.includes(p.permissionKey as Permission)));
 
 const INVITE_LIFETIME = 7 * 86_400_000;
 
@@ -48,7 +56,7 @@ export class OrganizationsService {
     const { count } = await tx.user.updateMany({ where: { id: userId, signupCreditsGrantedAt: null }, data: { signupCreditsGrantedAt: new Date() } });
     if (!count) return;
     const first = await tx.organizationMember.findFirst({
-      where: { userId, role: { key: 'OWNER' } },
+      where: { userId, role: { key: 'OWNER', organizationId: null } },
       orderBy: { createdAt: 'asc' },
       include: { organization: { include: { subscription: { include: { plan: true } } } } },
     });
@@ -75,10 +83,10 @@ export class OrganizationsService {
     return this.db.tenant(ctx.org.id, async (tx) => {
       const rows = await tx.organizationMember.findMany({
         orderBy: { createdAt: 'asc' },
-        select: { id: true, createdAt: true, role: { select: { key: true } }, user: { select: { id: true, name: true, email: true } } },
+        select: { id: true, createdAt: true, role: true, user: { select: { id: true, name: true, email: true } } },
       });
       return rows.map((m) => ({
-        id: m.id, userId: m.user.id, name: m.user.name, email: m.user.email, role: m.role.key as RoleKey, joinedAt: m.createdAt.toISOString(),
+        id: m.id, userId: m.user.id, name: m.user.name, email: m.user.email, role: ref(m.role), roleName: m.role.name, joinedAt: m.createdAt.toISOString(),
       }));
     });
   }
@@ -88,16 +96,16 @@ export class OrganizationsService {
       const rows = await tx.invitation.findMany({
         where: { acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, email: true, expiresAt: true, role: { select: { key: true } } },
+        select: { id: true, email: true, expiresAt: true, role: true },
       });
-      return rows.map((i) => ({ id: i.id, email: i.email, role: i.role.key as RoleKey, expiresAt: i.expiresAt.toISOString() }));
+      return rows.map((i) => ({ id: i.id, email: i.email, role: ref(i.role), roleName: i.role.name, expiresAt: i.expiresAt.toISOString() }));
     });
   }
 
-  async invite(ctx: OrgContext, email: string, role: RoleKey) {
-    this.assertCanAssign(ctx, role);
+  async invite(ctx: OrgContext, email: string, role: string) {
     const token = randomToken();
     const { invitation, organization } = await this.db.tenant(ctx.org.id, async (tx) => {
+      const given = await this.give(tx, ctx, role);
       const organization = await this.lockOrg(tx, ctx.org.id);
       if (await tx.organizationMember.findFirst({ where: { user: { email } }, select: { id: true } })) throw new AppError(409, 'ALREADY_MEMBER');
       const open = await tx.invitation.findFirst({ where: { email, acceptedAt: null, revokedAt: null } });
@@ -106,7 +114,7 @@ export class OrganizationsService {
       await this.assertSeatFree(tx, ctx.org.id, true);
       const invitation = await tx.invitation.create({
         data: {
-          organizationId: ctx.org.id, email, roleId: (await this.role(tx, role)).id, invitedById: ctx.user.id,
+          organizationId: ctx.org.id, email, roleId: given.id, invitedById: ctx.user.id,
           tokenHash: sha256(token), expiresAt: new Date(Date.now() + INVITE_LIFETIME),
         },
         select: { id: true },
@@ -136,7 +144,7 @@ export class OrganizationsService {
 
   async previewInvitation(token: string): Promise<InvitationPreview> {
     const invitation = await this.openInvitation(this.db.system, token);
-    return { organizationName: invitation.organization.name, email: invitation.email, role: invitation.role.key as RoleKey };
+    return { organizationName: invitation.organization.name, email: invitation.email, role: ref(invitation.role), roleName: invitation.role.name };
   }
 
   /** Runs as the system: the caller is not a member yet, so no tenant scope applies to them. */
@@ -159,15 +167,14 @@ export class OrganizationsService {
     });
   }
 
-  async changeRole(ctx: OrgContext, memberId: string, role: RoleKey) {
-    this.assertCanAssign(ctx, role);
+  async changeRole(ctx: OrgContext, memberId: string, role: string) {
     await this.db.tenant(ctx.org.id, async (tx) => {
       await this.lockOrg(tx, ctx.org.id);
-      const member = await this.member(tx, memberId);
-      this.assertCanAssign(ctx, member.role.key as RoleKey);
-      if (member.role.key === 'OWNER' && role !== 'OWNER') await this.assertNotLastOwner(tx);
-      await tx.organizationMember.update({ where: { id: memberId }, data: { roleId: (await this.role(tx, role)).id } });
-      await this.audit.record(tx, ctx, 'member.role_changed', ctx.org.id, { name: member.user.name, role });
+      const member = await this.member(tx, memberId), given = await this.give(tx, ctx, role);
+      this.assertMayTouch(ctx, member.role);
+      if (isOwner(member.role) && !isOwner(given)) await this.assertNotLastOwner(tx);
+      await tx.organizationMember.update({ where: { id: memberId }, data: { roleId: given.id } });
+      await this.audit.record(tx, ctx, 'member.role_changed', ctx.org.id, { name: member.user.name, role: given.name ?? given.key });
     });
   }
 
@@ -177,20 +184,72 @@ export class OrganizationsService {
     await this.db.tenant(ctx.org.id, async (tx) => {
       await this.lockOrg(tx, ctx.org.id);
       const member = await this.member(tx, memberId);
-      if (!self) this.assertCanAssign(ctx, member.role.key as RoleKey);
-      if (member.role.key === 'OWNER') await this.assertNotLastOwner(tx);
+      if (!self) this.assertMayTouch(ctx, member.role);
+      if (isOwner(member.role)) await this.assertNotLastOwner(tx);
       await tx.organizationMember.delete({ where: { id: memberId } });
       await this.audit.record(tx, ctx, self ? 'member.left' : 'member.removed', ctx.org.id, { name: member.user.name });
     });
   }
 
-  /** Only an owner may create, change or remove an owner. */
-  private assertCanAssign(ctx: OrgContext, role: RoleKey) {
-    if (role === 'OWNER' && ctx.org.role !== 'OWNER') throw new AppError(403, 'FORBIDDEN');
+  // --- Roles ---
+
+  roles(ctx: OrgContext): Promise<RoleList> {
+    return this.db.tenant(ctx.org.id, async (tx) => {
+      const rows = await tx.role.findMany({ include: { permissions: true, _count: { select: { members: { where: { organizationId: ctx.org.id } } } } }, orderBy: { createdAt: 'asc' } });
+      const place = (r: Role) => (r.organizationId ? ROLE_KEYS.length : ROLE_KEYS.indexOf(r.key as RoleKey));
+      return {
+        allowed: await this.ownRoles(tx, ctx),
+        roles: rows.sort((a, b) => place(a) - place(b)).map((r): RoleItem => ({ id: ref(r), name: r.name, builtIn: !r.organizationId, permissions: PERMISSIONS.filter((p) => r.permissions.some((x) => x.permissionKey === p)), members: r._count.members, canGive: mayTouch(ctx, r) })),
+      };
+    });
+  }
+  private async ownRoles(tx: Tx, ctx: OrgContext) { return ctx.user.platformRole === 'ADMIN' || (await tx.subscription.findUniqueOrThrow({ where: { organizationId: ctx.org.id }, include: { plan: true } })).plan.customRoles; }
+
+  /** The tenant's database role can only read roles, so these three name the workspace themselves. */
+  async saveRole(ctx: OrgContext, id: string | null, input: { name: string; permissions: Permission[] }): Promise<{ id: string }> {
+    return this.db.system.$transaction(async (tx) => {
+      await this.lockOrg(tx, ctx.org.id);
+      if (!(await this.ownRoles(tx, ctx))) throw new AppError(409, 'PLAN_ROLES');
+      // Nobody can hand out, or put into a role, what they do not have.
+      if (input.permissions.some((p) => !ctx.org.permissions.includes(p))) throw new AppError(403, 'FORBIDDEN');
+      const own = await tx.role.findMany({ where: { organizationId: ctx.org.id }, include: { permissions: true } }), old = id ? own.find((r) => r.id === id) : null;
+      if (id && !old) throw new AppError(404, 'NOT_FOUND');
+      if (old) this.assertMayTouch(ctx, old);
+      if (own.some((r) => r.id !== id && r.name!.toLowerCase() === input.name.toLowerCase())) throw new AppError(409, 'VALIDATION_FAILED', [{ field: 'name', message: 'taken' }]);
+      if (!old && own.length >= MAX_ROLES) throw new AppError(409, 'ROLE_LIMIT');
+      const role = old ? await tx.role.update({ where: { id: old.id }, data: { name: input.name } }) : await tx.role.create({ data: { organizationId: ctx.org.id, key: `own-${randomUUID()}`, name: input.name } });
+      await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
+      await tx.rolePermission.createMany({ data: input.permissions.map((permissionKey) => ({ roleId: role.id, permissionKey })) });
+      await this.audit.record(tx, ctx, old ? 'member.role_updated' : 'member.role_created', ctx.org.id, { name: input.name, permissions: input.permissions.join(', ') });
+      return { id: role.id };
+    });
+  }
+  async removeRole(ctx: OrgContext, id: string) {
+    await this.db.system.$transaction(async (tx) => {
+      await this.lockOrg(tx, ctx.org.id);
+      const role = await tx.role.findFirst({ where: { id, organizationId: ctx.org.id }, include: { permissions: true } });
+      if (!role) throw new AppError(404, 'NOT_FOUND');
+      this.assertMayTouch(ctx, role);
+      const open = { acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } };
+      if ((await tx.organizationMember.count({ where: { roleId: id } })) || (await tx.invitation.count({ where: { roleId: id, ...open } }))) throw new AppError(409, 'ROLE_IN_USE');
+      await tx.invitation.deleteMany({ where: { roleId: id } }); // only old ones are left
+      await tx.role.delete({ where: { id } });
+      await this.audit.record(tx, ctx, 'member.role_removed', ctx.org.id, { name: role.name! });
+    });
   }
 
+  /** Finds the role that somebody is about to get, and checks that the caller may give it. */
+  private async give(tx: Tx, ctx: OrgContext, wanted: string) {
+    const builtIn = (ROLE_KEYS as readonly string[]).includes(wanted);
+    const role = await tx.role.findFirst({ where: builtIn ? { key: wanted, organizationId: null } : { id: wanted, organizationId: ctx.org.id }, include: { permissions: true } });
+    if (!role) throw new AppError(404, 'NOT_FOUND');
+    this.assertMayTouch(ctx, role);
+    return role;
+  }
+  private assertMayTouch(ctx: OrgContext, role: WithRights) { if (!mayTouch(ctx, role)) throw new AppError(403, 'FORBIDDEN'); }
+
   private async assertNotLastOwner(tx: Tx) {
-    if ((await tx.organizationMember.count({ where: { role: { key: 'OWNER' } } })) <= 1) throw new AppError(409, 'LAST_OWNER');
+    if ((await tx.organizationMember.count({ where: { role: { key: 'OWNER', organizationId: null } } })) <= 1) throw new AppError(409, 'LAST_OWNER');
   }
 
   private async assertSeatFree(tx: Tx, organizationId: string, countInvitations: boolean) {
@@ -210,7 +269,7 @@ export class OrganizationsService {
   }
 
   private async member(tx: Tx, id: string) {
-    const member = await tx.organizationMember.findUnique({ where: { id }, select: { role: { select: { key: true } }, user: { select: { name: true } } } });
+    const member = await tx.organizationMember.findUnique({ where: { id }, include: { role: { include: { permissions: true } }, user: { select: { name: true } } } });
     if (!member) throw new AppError(404, 'NOT_FOUND');
     return member;
   }

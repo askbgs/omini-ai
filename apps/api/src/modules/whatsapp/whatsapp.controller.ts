@@ -6,7 +6,7 @@ import {
 } from '@omniai/shared';
 import type { Request } from 'express';
 import type { z } from 'zod';
-import { Ctx, Public, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, Public, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { ConnectionsService } from './connections.service.js';
@@ -38,6 +38,7 @@ export class WhatsappWebhookController {
 @ApiTags('whatsapp')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('whatsapp.use')
+@OfFeature('whatsapp')
 @Controller('whatsapp')
 export class WhatsappController {
   constructor(private readonly setup: ConnectionsService, private readonly inbox: InboxService) {}

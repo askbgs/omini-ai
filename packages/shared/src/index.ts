@@ -3,3 +3,4 @@ export * from './schemas.js';
 export * from './workflows.js';
 export * from './assistant.js';
 export * from './billing.js';
+export * from './platform.js';

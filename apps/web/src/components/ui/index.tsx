@@ -131,7 +131,7 @@ export function useErrorText() {
   return (error: unknown) => t(error instanceof ApiError ? error.code : 'INTERNAL');
 }
 
-const PLAN_ERRORS = ['PLAN_LIMIT', 'PLAN_VIDEO', 'INSUFFICIENT_CREDITS', 'MEMBER_LIMIT_REACHED'];
+const PLAN_ERRORS = ['PLAN_LIMIT', 'PLAN_VIDEO', 'PLAN_ROLES', 'INSUFFICIENT_CREDITS', 'MEMBER_LIMIT_REACHED'];
 /** The words of a payment gateway, for administrators who set it up. */
 const said = (e: unknown) => (e instanceof ApiError && e.code.startsWith('GATEWAY_') && Array.isArray(e.details) ? (e.details as { field: string; message: string }[]).find((d) => d.field === 'said')?.message : null);
 

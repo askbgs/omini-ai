@@ -6,10 +6,10 @@ import { cn } from '@/lib/utils';
 export interface Point { key: string; name: string; value: number }
 
 /** One bar for each point, on one scale. Every bar can be hovered or focused, and the same figures are in a table. */
-export function Bars({ label, points, show, height = 'h-48' }: { label: string; points: Point[]; show: (n: number) => string; height?: string }) {
+export function Bars({ label, points, show, height = 'h-48', whole = false }: { label: string; points: Point[]; show: (n: number) => string; height?: string; /** Counts of things: no half of one on the scale. */ whole?: boolean }) {
   const t = useTranslations('billing');
   const [at, setAt] = useState<number | null>(null);
-  const max = Math.max(1, ...points.map((p) => p.value)), power = 10 ** Math.floor(Math.log10(max / 3)), step = [1, 2, 5, 10].map((m) => m * power).find((s) => max / s <= 4)!, lines = Math.ceil(max / step), top = lines * step;
+  const max = Math.max(whole ? 1 : 0.001, ...points.map((p) => p.value)), power = 10 ** Math.floor(Math.log10(max / 3)), step = [1, 2, 5, 10].map((m) => m * power).find((s) => max / s <= 4 && (!whole || s >= 1)) ?? 1, lines = Math.ceil(max / step), top = lines * step;
   const every = Math.ceil(points.length / 7), shown = at === null ? null : points[at], total = points.reduce((n, p) => n + p.value, 0);
   return (
     <figure>

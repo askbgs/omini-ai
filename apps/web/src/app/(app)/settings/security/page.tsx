@@ -1,21 +1,15 @@
 'use client';
-import { changePasswordSchema, type ChangePasswordInput, type SessionItem } from '@omniai/shared';
+import { changePasswordSchema, deviceName, type AuditItem, type ChangePasswordInput, type SessionItem } from '@omniai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Button, Card, ErrorNote, Skeleton, useErrorText } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { PasswordField } from '@/features/auth/forms';
+import { useAuditText } from '@/features/security/audit-log';
+import { TwoStepCard } from '@/features/security/two-step';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useApiForm } from '@/lib/use-api-form';
-
-/** "Chrome, Windows" from a user-agent string; null when it is not recognized. */
-function deviceName(ua: string | null) {
-  const browser = /(Edg|OPR|Firefox|Chrome|Safari)\//.exec(ua ?? '')?.[1];
-  const system = /(Windows|Android|iPhone|iPad|Mac OS|Linux)/.exec(ua ?? '')?.[1];
-  const name = [browser && ({ Edg: 'Edge', OPR: 'Opera' }[browser] ?? browser), system && ({ 'Mac OS': 'macOS' }[system] ?? system)].filter(Boolean).join(', ');
-  return name || null;
-}
 
 export default function SecurityPage() {
   const t = useTranslations();
@@ -31,8 +25,11 @@ export default function SecurityPage() {
     submit: (body) => api('/auth/change-password', { method: 'POST', body }),
     onSuccess: () => { form.reset(); toast(t('settings.passwordChanged')); void reload(); },
   });
+  const text = useAuditText();
+  const events = useQuery({ queryKey: ['security-events'], queryFn: () => api<AuditItem[]>('/auth/activity') });
   return (
     <>
+      <TwoStepCard />
       <Card title={t('settings.changePassword')}>
         <form onSubmit={form.onSubmit} noValidate className="space-y-4">
           {form.mutation.error && <ErrorNote error={form.mutation.error} />}
@@ -55,6 +52,11 @@ export default function SecurityPage() {
             </li>
           ))}
         </ul>
+      </Card>
+      <Card title={t('settings.events')}>
+        {events.error && <ErrorNote error={events.error} onRetry={() => void events.refetch()} />}
+        {events.isPending && <Skeleton className="h-16" />}
+        <ul className="space-y-2.5 text-sm">{events.data?.map((e) => <li key={e.id} className="flex items-baseline justify-between gap-4"><span className="min-w-0 [overflow-wrap:anywhere]">{text(e)}<span className="block text-muted">{[e.metadata.device, e.ip].filter(Boolean).join(', ')}</span></span><time className="shrink-0 text-muted">{format.date(e.at)}</time></li>)}</ul>
       </Card>
     </>
   );

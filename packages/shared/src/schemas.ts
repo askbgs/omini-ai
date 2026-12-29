@@ -15,8 +15,10 @@ export const tokenSchema = z.object({ token });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1, 'required').max(128, 'tooLong'), newPassword: password });
 export const updateProfileSchema = z.object({ name: name.optional(), locale: z.enum(LOCALES).optional(), chatInstructions: z.string().trim().max(4000, 'tooLong').nullable().optional() });
 export const organizationSchema = z.object({ name });
-export const inviteSchema = z.object({ email, role: z.enum(ROLE_KEYS) });
-export const memberRoleSchema = z.object({ role: z.enum(ROLE_KEYS) });
+/** A built-in role by its key, or one of the workspace by its id. */
+const roleRef = z.union([z.enum(ROLE_KEYS), z.uuid()]);
+export const inviteSchema = z.object({ email, role: roleRef });
+export const memberRoleSchema = z.object({ role: roleRef });
 export const pageSchema = z.object({
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),

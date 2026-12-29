@@ -3,7 +3,7 @@ import { ApiHeader, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { agentSchema, agentUpdateSchema, decideSchema, executeAgentSchema, executionListSchema } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
-import { Ctx, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
+import { Ctx, OfFeature, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { stream } from '../../common/sse.js';
 import { AgentRunner } from './agent-runner.js';
@@ -14,6 +14,7 @@ const Id = () => Param('id', ParseUUIDPipe);
 @ApiTags('agents')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('agents.use')
+@OfFeature('agents')
 @Controller('agents')
 export class AgentsController {
   constructor(private readonly agents: AgentsService, private readonly runner: AgentRunner) {}
@@ -92,6 +93,7 @@ export class AgentsController {
 @ApiTags('agents')
 @ApiHeader({ name: 'X-Organization-Id', required: true })
 @RequirePermission('agents.use')
+@OfFeature('agents')
 @Controller('agent-executions')
 export class AgentExecutionsController {
   constructor(private readonly runner: AgentRunner) {}
