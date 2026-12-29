@@ -43,6 +43,7 @@ test('nobody gets in without the code from the email', async ({ page }) => {
   await expect(page).toHaveURL(/verify-email\?next=%2Fchat/);
   await expect(page.getByRole('button', { name: /New code in \d+ s/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(title).toBeVisible(); // also after logging in again
