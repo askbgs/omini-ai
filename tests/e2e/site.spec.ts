@@ -53,6 +53,7 @@ test('search engines and link previews get what they need, and nothing private',
   expect(await meta(page, 'robots')).toBe('noindex');
   expect(await meta(page, 'og:image')).toContain('/_next/static/media/en.');
   expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: http://localhost:3000/sitemap.xml');
+  expect(await (await request.get('/google0c44968263478c4a.html')).text()).toBe('google-site-verification: google0c44968263478c4a.html');
   const map = await (await request.get('/sitemap.xml')).text();
   for (const p of ['/', '/ta', '/si/pricing', '/privacy']) expect(map).toContain(`<loc>http://localhost:3000${p}</loc>`);
   // Nobody outside can choose the language or the page through our own header.
