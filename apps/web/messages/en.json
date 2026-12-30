@@ -146,7 +146,8 @@
     "codeWrong": "This code does not work.",
     "passwordWrong": "This password is wrong.",
     "paddleKey": "This starts with pdl_live_apikey_ or pdl_sdbx_apikey_.",
-    "emailCode": "Enter the six digits from the email."
+    "emailCode": "Enter the six digits from the email.",
+    "contact": "Enter a phone number or an email address."
   },
   "errors": {
     "VALIDATION_FAILED": "Some details need fixing.",
@@ -287,7 +288,8 @@
     "GOOGLE_LOGIN": "Signing in with Google did not work. Please try again.",
     "GOOGLE_PASSWORD": "There is already an account with this address. Please log in with your password.",
     "PASSWORD_MISSING": "Your account has no password yet. Set one first, under Settings, Security.",
-    "LOGIN_AGAIN": "For your safety: log out, log in again, and set the password within 15 minutes."
+    "LOGIN_AGAIN": "For your safety: log out, log in again, and set the password within 15 minutes.",
+    "VISITOR_LIMIT": "You have written a lot here. Please try again in an hour."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -343,7 +345,10 @@
       "updated": "{actor} changed the agent {name}",
       "removed": "{actor} deleted the agent {name}",
       "email_sent": "{actor} approved an agent’s email to {to}",
-      "api_called": "{actor} approved an agent’s {method} call to {host}"
+      "api_called": "{actor} approved an agent’s {method} call to {host}",
+      "shared": "{actor} opened the agent {name} to customers",
+      "unshared": "{actor} closed the agent {name} to customers",
+      "visitor_removed": "{actor} deleted a conversation with a visitor"
     },
     "whatsapp": {
       "connected": "{actor} connected the WhatsApp account {name}",
@@ -500,6 +505,12 @@
     "health": {
       "open": "{what, select, queues {Background work stands still.} api {Many requests fail.} ai {The AI service fails.} ledger {A credit balance does not add up.} backup {The last backup is too old.} other {The database is almost full of connections.}}",
       "closed": "{what, select, queues {Background work runs again.} api {Requests work again.} ai {The AI service works again.} ledger {All credit balances add up again.} backup {There is a fresh backup again.} other {The database has room again.}}"
+    },
+    "agents": {
+      "visitorContact": "{name} left a phone number or email with {agent} and is waiting for you.",
+      "visitorLimit": "{agent} has reached its credits for today and does not answer visitors until tomorrow.",
+      "visitorCredits": "{agent} cannot answer visitors: there are not enough credits.",
+      "visitorFailed": "{agent} could not answer a visitor. Try the agent yourself and check its model."
     }
   },
   "roles": {
@@ -592,7 +603,8 @@
       "video": "Videos",
       "whatsapp": "WhatsApp",
       "workflow": "Workflows",
-      "assistant": "Assistant"
+      "assistant": "Assistant",
+      "visitor": "Shared agents"
     },
     "invoices": "Invoices",
     "noInvoices": "Your invoices will be listed here.",
@@ -3123,7 +3135,7 @@
       "title": "Eight tools, one account",
       "body": "They work together. A document you upload once can answer in a chat, on WhatsApp and in a workflow.",
       "chat": "Ask, write, translate, and read documents and photos.",
-      "agents": "Helpers with a task of their own, for you or the whole team.",
+      "agents": "Helpers with a task of their own, for your team or as a chat on your website.",
       "images": "Make pictures, and change your own photos.",
       "videos": "Short videos from a text or a picture.",
       "whatsapp": "One inbox for the team, with AI answers.",
@@ -3198,5 +3210,89 @@
       "how": "What is a credit?",
       "trouble": "The prices could not be loaded. Please reload the page."
     }
+  },
+  "visitor": {
+    "gone": "This chat is not available",
+    "goneBody": "It was closed, or the link is not complete. Please contact the business in another way.",
+    "hello": "Hello! How can I help you?",
+    "messages": "Conversation",
+    "write": "Write a message",
+    "send": "Send",
+    "typing": "{name} is writing",
+    "away": "I cannot answer right now.",
+    "you": "You",
+    "leave": "Ask for a call back",
+    "leaveBody": "Leave your name and number, and {business} will get in touch.",
+    "name": "Name",
+    "contact": "Phone or email",
+    "note": "What is it about? (optional)",
+    "sendContact": "Send my number",
+    "thanks": "Thank you. {business} has your number and will get in touch.",
+    "notice": "An AI answers here and can be wrong. {business} can read this chat. <privacy>Privacy</privacy>",
+    "made": "Made with OmniAI",
+    "close": "Close the chat"
+  },
+  "share": {
+    "title": "Share with customers",
+    "body": "Let anybody talk to {name}: by a link, by a QR code or in a chat on your own website. Visitors need no account.",
+    "rules": {
+      "pay": "Each answer uses credits of your workspace, up to the daily limit you set.",
+      "tools": "For visitors all tools are off. The agent answers from its instructions and from knowledge bases that the whole workspace sees.",
+      "secret": "Do not put anything secret into its instructions or documents. A clever visitor may get it to repeat them.",
+      "private": "Your colleagues will see this agent too."
+    },
+    "start": "Open to customers",
+    "stop": "Stop sharing",
+    "on": "Open to customers",
+    "off": "Closed. Link and website chat do not work now.",
+    "listed": "Customers can talk to it",
+    "setup": "Set up",
+    "chats": "Conversations",
+    "link": "Link",
+    "linkBody": "Put it into your Facebook page, Instagram bio, Google Business Profile or a WhatsApp message.",
+    "open": "Try it",
+    "whatsapp": "Send by WhatsApp",
+    "qr": "Save QR code",
+    "qrAlt": "QR code that opens the chat",
+    "website": "Your website",
+    "websiteBody": "Paste this line into your website, just before the end of the body. A round button then appears at the bottom right of every page.",
+    "copyCode": "Copy code",
+    "codeCopied": "Code copied",
+    "where": "Where do I paste it?",
+    "guide": {
+      "wordpress": "Install the free plugin WPCode, open Code Snippets, Header & Footer, and paste it under Footer.",
+      "shopify": "Open Online Store, Themes, Edit code, and paste it into theme.liquid just before </body>.",
+      "wix": "Open Settings, Custom Code, and add it to all pages, in Body - end. Wix needs a paid plan with your own domain for this.",
+      "blogger": "Open Layout, Add a Gadget, HTML/JavaScript, and paste it there.",
+      "other": "Does your builder refuse scripts? Then use this code, which shows the chat inside the page:"
+    },
+    "otherName": "Other",
+    "look": "Look and limits",
+    "greeting": "First message",
+    "greetingHint": "Empty: a short hello in the language of the visitor.",
+    "suggestions": "Questions to tap",
+    "suggestionsHint": "One per line, at most four.",
+    "color": "Colour",
+    "daily": "Credits a day, at most",
+    "dailyHint": "{used} used today. After the limit, visitors can still leave their number.",
+    "domains": "Websites that may show the chat",
+    "domainsHint": "One per line, like shop.lk. Empty: every website. The link always works.",
+    "ask": "Let visitors ask for a call back",
+    "askHint": "They leave a name and number, and you get a notification.",
+    "preview": "This is what visitors see",
+    "previewHint": "You can write here. Your trial uses credits as well.",
+    "figures": "{chats} conversations and {credits} credits in 30 days",
+    "all": "All",
+    "waiting": "Waiting for you",
+    "noChats": "No conversations yet. Send the link to somebody, or put the chat on your website.",
+    "noWaiting": "Nobody is waiting.",
+    "visitor": "Visitor",
+    "fromLink": "Link",
+    "fromPreview": "Your own trial",
+    "done": "Mark as done",
+    "delete": "Delete conversation",
+    "deleteBody": "The messages and contact details are deleted. This cannot be undone.",
+    "kept": "Conversations are deleted by themselves after {days} days.",
+    "needRight": "Only people who may manage agents can share them. Ask an owner of the workspace."
   }
 }

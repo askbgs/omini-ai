@@ -296,6 +296,16 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | users | `POST` | `/api/v1/users/me/delete` |
 | auth | `GET` | `/api/v1/auth/google/start` |
 | auth | `GET` | `/api/v1/auth/google/callback` |
+| agents | `GET` | `/api/v1/agents/{id}/share` |
+| agents | `PUT` | `/api/v1/agents/{id}/share` |
+| agents | `GET` | `/api/v1/agents/{id}/share/chats` |
+| agents | `GET` | `/api/v1/agents/{id}/share/chats/{chatId}` |
+| agents | `DELETE` | `/api/v1/agents/{id}/share/chats/{chatId}` |
+| agents | `POST` | `/api/v1/agents/{id}/share/chats/{chatId}/done` |
+| public agents | `GET` | `/api/v1/public/agents/{key}` |
+| public agents | `GET` | `/api/v1/public/agents/{key}/messages` |
+| public agents | `POST` | `/api/v1/public/agents/{key}/messages` |
+| public agents | `POST` | `/api/v1/public/agents/{key}/contact` |
 | platform | `GET` | `/api/v1/platform` |
 | admin | `GET` | `/api/v1/admin/overview` |
 | admin | `GET` | `/api/v1/admin/jobs` |

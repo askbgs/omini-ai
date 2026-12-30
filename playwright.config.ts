@@ -10,6 +10,7 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
     locale: 'en-US',
     trace: 'retain-on-failure',
-    launchOptions: { executablePath: process.env.CHROME_PATH },
+    // In visitors.spec.ts a made-up website loads our chat from localhost, which Chrome forbids for real ones.
+    launchOptions: { executablePath: process.env.CHROME_PATH, args: ['--disable-features=LocalNetworkAccessChecks'] },
   },
 });

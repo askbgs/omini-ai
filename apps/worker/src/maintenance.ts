@@ -1,4 +1,5 @@
 import { CreditsService, Prisma, withTenant, type PrismaClient } from '@omniai/database';
+import { VISITOR_DAYS } from '@omniai/shared';
 import type { KnowledgeJob } from '@omniai/shared/server';
 import type { Queue } from 'bullmq';
 
@@ -31,6 +32,9 @@ export async function runMaintenance(prisma: PrismaClient, knowledge?: Pick<Queu
     where: { status: { in: ['QUEUED', 'PROCESSING'] }, updatedAt: { lt: new Date(now.getTime() - 30 * 60_000) } }, take: 200, select: { id: true, organizationId: true, revision: true },
   });
   for (const d of lost) await knowledge?.add('index', { documentId: d.id, organizationId: d.organizationId, revision: d.revision, requestId: 'maintenance' }, { jobId: `${d.id}-${d.revision}` });
+
+  // What strangers wrote to a shared agent is not kept for ever. The privacy page names the same time.
+  await prisma.visitorChat.deleteMany({ where: { lastMessageAt: { lt: new Date(now.getTime() - VISITOR_DAYS * DAY) } } });
 
   // Solved errors after a month, forgotten ones after three. Finished incidents after half a year.
   const past = (days: number) => ({ lt: new Date(now.getTime() - days * DAY) });

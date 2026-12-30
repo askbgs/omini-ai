@@ -1,5 +1,5 @@
 import 'server-only';
-import { STAFF_CAN, type MeResponse, type PlatformPermission, type PlatformPublic, type PublicPrices } from '@omniai/shared';
+import { STAFF_CAN, type MeResponse, type PlatformPermission, type PlatformPublic, type PublicAgent, type PublicPrices } from '@omniai/shared';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -24,6 +24,11 @@ export async function platform(): Promise<PlatformPublic | null> {
   const res = await fetch(`${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/v1/platform`, { cache: 'no-store' }).catch(() => null);
   return res?.ok ? ((await res.json()) as PlatformPublic) : null;
 }
+export const publicAgent = cache(async (key: string): Promise<PublicAgent | null> => {
+  const res = await fetch(`${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/v1/public/agents/${encodeURIComponent(key)}`, { cache: 'no-store' });
+  if (!res.ok && res.status !== 404) throw new Error(`shared agent: ${res.status}`);
+  return res.ok ? ((await res.json()) as PublicAgent) : null;
+});
 export async function publicPrices(): Promise<PublicPrices | null> {
   const res = await fetch(`${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/v1/billing/prices`, { cache: 'no-store' }).catch(() => null);
   return res?.ok ? ((await res.json()) as PublicPrices) : null;

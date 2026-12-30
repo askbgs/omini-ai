@@ -68,6 +68,8 @@ import { WorkflowStarter } from './modules/workflows/starter.js';
 import { StepsService } from './modules/workflows/steps.js';
 import { PublicWorkflowsController, WorkflowRunsController, WorkflowsController } from './modules/workflows/workflows.controller.js';
 import { WorkflowsService } from './modules/workflows/workflows.service.js';
+import { AgentShareController, PublicAgentsController } from './modules/visitors/visitors.controller.js';
+import { VisitorsService } from './modules/visitors/visitors.service.js';
 import { UsersController } from './modules/users/users.controller.js';
 
 /** Asked everywhere, also by the modules below the core. */
@@ -98,6 +100,9 @@ export class KnowledgeModule {}
 
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentsController, AgentExecutionsController], providers: [AgentsService, AgentRunner], exports: [AgentRunner, AgentsService] })
 export class AgentsModule {}
+
+@Module({ imports: [CoreModule, AiModule, KnowledgeModule], controllers: [AgentShareController, PublicAgentsController], providers: [VisitorsService] })
+export class VisitorsModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ImagesController, VideosController, MediaController], providers: [MediaService, StoryboardsService] })
 export class MediaModule {}
@@ -131,5 +136,5 @@ export class AccountModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController, StatusController, MonitoringController], providers: [PlatformService, MonitoringService, Watch] })
 export class PlatformModule {}
 
-@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, AccountModule, GoogleLoginModule, PlatformModule] })
+@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, AccountModule, GoogleLoginModule, VisitorsModule, PlatformModule] })
 export class AppModule {}

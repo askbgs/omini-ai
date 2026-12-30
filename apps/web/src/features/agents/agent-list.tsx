@@ -1,6 +1,6 @@
 'use client';
 import type { AgentItem } from '@omniai/shared';
-import { Lock, Plus } from 'lucide-react';
+import { Globe, Lock, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Button, ErrorNote, PageTitle, Skeleton } from '@/components/ui';
@@ -27,7 +27,7 @@ export function AgentList() {
               <Link href={`/agents/${a.id}`} className="flex h-full items-start gap-4 rounded-3xl bg-panel p-5 hover:bg-raised">
                 <Avatar name={a.avatar} />
                 <span className="min-w-0">
-                  <span className="block text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{a.name}{a.visibility === 'PRIVATE' && <Lock className="ml-1.5 inline size-3.5 text-muted" aria-label={t('agents.private')} />}</span>
+                  <span className="block text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{a.name}{a.visibility === 'PRIVATE' && <Lock className="ml-1.5 inline size-3.5 text-muted" aria-label={t('agents.private')} />}{a.shared && <Globe className="ml-1.5 inline size-4 text-accent" aria-label={t('share.listed')} />}</span>
                   {a.description && <span className="mt-1 line-clamp-2 text-sm text-muted">{a.description}</span>}
                   {!a.mine && a.creator && <span className="mt-1 block text-sm text-muted">{t('agents.by', { name: a.creator })}</span>}
                 </span>

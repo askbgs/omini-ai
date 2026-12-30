@@ -22,7 +22,7 @@ export const ERROR_CODES = [
   'FILE_TOO_LARGE', 'FILE_UNSUPPORTED', 'FILE_UNREADABLE', 'ENCRYPTION_NOT_CONFIGURED',
   'EMAIL_KEY_INVALID', 'EMAIL_DOMAIN_UNVERIFIED', 'EMAIL_TEST_ONLY', 'EMAIL_REJECTED', 'EMAIL_UNREACHABLE',
   'PAGE_BLOCKED', 'PAGE_UNREACHABLE', 'PAGE_UNSUPPORTED', 'PAGE_TOO_LARGE', 'LIMIT_REACHED',
-  'MODEL_NO_TOOLS', 'AGENT_BUSY', 'AGENT_COST_LIMIT', 'AGENT_TIMEOUT', 'APPROVAL_CLOSED',
+  'MODEL_NO_TOOLS', 'AGENT_BUSY', 'AGENT_COST_LIMIT', 'AGENT_TIMEOUT', 'APPROVAL_CLOSED', 'VISITOR_LIMIT',
   'STORAGE_NOT_CONFIGURED', 'STORAGE_FULL', 'PICTURE_UNSUPPORTED', 'MEDIA_BUSY', 'MEDIA_NO_REFERENCES', 'MEDIA_LOST', 'PRICE_UNKNOWN',
   'WA_TOKEN_INVALID', 'WA_SECRET_INVALID', 'WA_PERMISSIONS', 'WA_ACCOUNT_UNKNOWN', 'WA_ACCOUNT_IN_USE', 'WA_WEBHOOK_TAKEN', 'WA_WEBHOOK_FAILED', 'WA_REJECTED', 'WA_UNREACHABLE',
   'WA_WINDOW_CLOSED', 'WA_NOT_CONNECTED', 'WA_NO_OPT_IN', 'WA_OPTED_OUT', 'WA_TEMPLATE_NOT_READY', 'CONTACT_EXISTS',
@@ -139,7 +139,7 @@ export interface AgentConfig {
   knowledgeBaseIds: string[]; tools: AgentTool[]; apiHosts: string[]; delegateIds: string[];
   approveAll: boolean; maxSteps: number; timeoutSec: number; maxCredits: number;
 }
-export interface AgentItem { id: string; name: string; description: string; avatar: AgentAvatar; visibility: Visibility; version: number; mine: boolean; canManage: boolean; creator: string | null; updatedAt: string }
+export interface AgentItem { id: string; name: string; description: string; avatar: AgentAvatar; visibility: Visibility; version: number; mine: boolean; canManage: boolean; creator: string | null; /** Customers can talk to it. */ shared: boolean; updatedAt: string }
 export interface AgentDetail extends AgentItem { config: AgentConfig; /** Set when the chosen model can no longer be used. */ modelProblem: 'MODEL_UNAVAILABLE' | 'MODEL_NO_TOOLS' | null }
 export interface AgentVersionItem { number: number; createdBy: string; createdAt: string; config: AgentConfig }
 export interface RunSource { n: number; title: string; url: string | null; documentId: string | null; location: string | null; similarity: number | null; excerpt: string }

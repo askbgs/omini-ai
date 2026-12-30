@@ -146,6 +146,7 @@
 - [x] Home page and prices for visitors in three languages, with an address for each
 - [x] Sitemap, robots, language links, preview pictures for WhatsApp and Facebook
 - [x] Sign in with Google (tested against a stand-in)
+- [x] Agents for customers: link, QR code and website chat, with conversations and call-back requests
 
 ## Acceptance
 

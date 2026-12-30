@@ -792,6 +792,7 @@ model Agent {
   executions   AgentExecution[]
   memories     AgentMemory[]
   waNumbers    WhatsappPhoneNumber[]
+  share        AgentShare?
 
   @@unique([id, organizationId])
   @@unique([organizationId, ownerId])
@@ -1718,4 +1719,61 @@ model Incident {
 
   @@index([openedAt(sort: Desc)])
   @@map("incidents")
+}
+
+/// An agent that strangers may talk to, by link or on the website of the business.
+model AgentShare {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  agentId        String   @unique @map("agent_id") @db.Uuid
+  createdById    String?  @map("created_by_id") @db.Uuid
+  key            String   @unique
+  isOn           Boolean  @default(true) @map("is_on")
+  settings       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agent Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  chats VisitorChat[]
+
+  @@unique([id, organizationId])
+  @@map("agent_shares")
+}
+
+model VisitorChat {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  shareId        String   @map("share_id") @db.Uuid
+  tokenHash      String   @unique @map("token_hash")
+  source         String   @default("")
+  name           String?
+  contact        String?
+  note           String?
+  needsPerson    Boolean  @default(false) @map("needs_person")
+  preview        String   @default("")
+  lastMessageAt  DateTime @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  share    AgentShare       @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  messages VisitorMessage[]
+
+  @@unique([id, organizationId])
+  @@index([shareId, lastMessageAt(sort: Desc)])
+  @@index([lastMessageAt])
+  @@map("visitor_chats")
+}
+
+model VisitorMessage {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  chatId         String   @map("chat_id") @db.Uuid
+  fromVisitor    Boolean  @map("from_visitor")
+  text           String
+  millicredits   BigInt   @default(0)
+  createdAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  chat VisitorChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
+  @@map("visitor_messages")
 }

@@ -307,3 +307,15 @@ one. Prices come from `GET /billing/prices`, which is public. They are shown as 
 
 Only these two pages and the legal ones ask to be listed; everything else says `noindex`. `robots.txt` and `sitemap.xml` take the address from `APP_URL` at run
 time. The preview pictures (`src/assets/previews`) and the screens (`src/assets/screens`) are files made from the app itself with example data.
+
+## Agents that customers talk to
+
+An agent can be opened to the world under `/agents/<id>/share` (right `agents.manage`): by link and QR code (`/a/<key>`) and as a chat on any website
+(`<script src="APP_URL/w/<key>.js" async>`). The script draws a button in a shadow root and loads the chat in a frame only when somebody opens it.
+
+- **Strangers get talk only.** No tools, no memory, only knowledge bases of the whole workspace, and the same rules as on WhatsApp (`agents/customer-prompt.ts`).
+- **The workspace pays, so there is an end to it:** credits a day for each agent, 30 messages an hour and 200 in all for each chat, and limits for each address. A few answers that run at the same moment can go a little over the daily limit.
+- **Framing.** Every page of OmniAI refuses to be framed, except `/a/...`: there the proxy sets `frame-ancestors` to the websites that the owner named, or to all. Nothing on that page needs a login.
+- **A visitor is known by a random token** in the storage of the browser; the database only has its hash. Chats are deleted after 180 days (`VISITOR_DAYS`, also named on the privacy page).
+- Making the agent private, switching it off or suspending the workspace closes link and website chat at once; the script itself is kept by browsers for five minutes.
+

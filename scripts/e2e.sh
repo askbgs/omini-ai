@@ -19,7 +19,7 @@ trap 'stop || true' EXIT
 rm -rf apps/web/.next/standalone/apps/web/.next/static && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
 failed=0
 rounds=("$@")
-[ $# -gt 0 ] || rounds=("chat email foundation" "knowledge media whatsapp" "workflows" "assistant billing" "admin" "site" "production")
+[ $# -gt 0 ] || rounds=("chat email foundation" "knowledge media whatsapp" "visitors workflows" "assistant billing" "admin" "site" "production")
 for round in "${rounds[@]}"; do
   stop || true
   psql "$admin/postgres" -qc 'DROP DATABASE IF EXISTS omniai_e2e WITH (FORCE)' -c 'CREATE DATABASE omniai_e2e'

@@ -23,7 +23,7 @@ export class AgentsService {
 
   list(ctx: OrgContext): Promise<AgentItem[]> {
     return this.db.tenant(ctx.org.id, async (tx) => {
-      const agents = await tx.agent.findMany({ where: { ownerId: null, ...visibleTo(ctx.user.id) }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }] });
+      const agents = await tx.agent.findMany({ where: { ownerId: null, ...visibleTo(ctx.user.id) }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], include: { share: true } });
       const names = await this.names(tx, agents);
       return agents.map((a) => this.item(ctx, a, names));
     });
@@ -134,7 +134,7 @@ export class AgentsService {
 
   /** A personal assistant only counts where conversations are read, and only for its owner. */
   private async agent(tx: Tx, ctx: OrgContext, id: string, orAssistant = false) {
-    const agent = await tx.agent.findFirst({ where: { id, ...(orAssistant ? { AND: [{ OR: [{ ownerId: null }, { ownerId: ctx.user.id }] }] } : { ownerId: null }), ...visibleTo(ctx.user.id) } });
+    const agent = await tx.agent.findFirst({ where: { id, ...(orAssistant ? { AND: [{ OR: [{ ownerId: null }, { ownerId: ctx.user.id }] }] } : { ownerId: null }), ...visibleTo(ctx.user.id) }, include: { share: true } });
     if (!agent) throw new AppError(404, 'NOT_FOUND');
     return agent;
   }
@@ -167,10 +167,10 @@ export class AgentsService {
     return new Map(users.map((u) => [u.id, u.name]));
   }
 
-  private item(ctx: OrgContext, a: Agent, names: Map<string, string>): AgentItem {
+  private item(ctx: OrgContext, a: Agent & { share?: { isOn: boolean } | null }, names: Map<string, string>): AgentItem {
     return {
       id: a.id, name: a.name, description: a.description, avatar: a.avatar as AgentAvatar, visibility: a.visibility, version: a.version, mine: a.createdById === ctx.user.id, canManage: this.canManage(ctx, a),
-      creator: (a.createdById && names.get(a.createdById)) || null, updatedAt: a.updatedAt.toISOString(),
+      creator: (a.createdById && names.get(a.createdById)) || null, shared: a.visibility === 'WORKSPACE' && !!a.share?.isOn, updatedAt: a.updatedAt.toISOString(),
     };
   }
 }

@@ -6,7 +6,7 @@ export type AuditAction =
   | 'user.deleted' | 'user.registered' | 'user.logged_in' | 'user.login_failed' | 'user.email_verified' | 'user.password_reset' | 'user.password_changed' | 'user.session_revoked'
   | 'org.created' | 'org.updated' | 'member.invited' | 'member.invite_revoked' | 'member.joined' | 'member.role_changed' | 'member.removed' | 'member.left'
   | 'credits.granted' | 'admin.ai_key_saved' | 'admin.ai_key_removed' | 'admin.ai_settings_changed' | 'admin.ai_model_changed' | 'admin.email_saved' | 'admin.email_removed'
-  | 'knowledge.created' | 'knowledge.removed' | 'knowledge.document_removed' | 'agent.created' | 'agent.updated' | 'agent.removed' | 'agent.email_sent' | 'agent.api_called'
+  | 'knowledge.created' | 'knowledge.removed' | 'knowledge.document_removed' | 'agent.created' | 'agent.updated' | 'agent.removed' | 'agent.shared' | 'agent.unshared' | 'agent.visitor_removed' | 'agent.email_sent' | 'agent.api_called'
   | 'whatsapp.connected' | 'whatsapp.disconnected' | 'whatsapp.number_changed' | 'whatsapp.contact_removed'
   | 'workflow.created' | 'workflow.published' | 'workflow.activated' | 'workflow.deactivated' | 'workflow.removed' | 'integration.connected' | 'integration.removed' | 'admin.google_saved' | 'admin.google_login_on' | 'admin.google_login_off' | 'user.google_linked' | 'user.password_set' | 'admin.google_removed'
   | 'assistant.account_connected' | 'assistant.account_removed' | 'assistant.email_sent' | 'assistant.event_changed' | 'admin.microsoft_saved' | 'admin.microsoft_removed' | 'admin.speech_changed'

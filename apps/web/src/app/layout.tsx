@@ -10,7 +10,7 @@ import { preview } from '@/features/site/preview';
 import { siteUrl } from '@/lib/site';
 import './globals.css';
 
-const SITE_TEXTS = ['site', 'common', 'errors', 'plans', 'billing', 'legal'];
+const TEXTS = { site: ['site', 'common', 'errors', 'plans', 'billing', 'legal'], agent: ['visitor', 'common', 'errors', 'validation'] };
 
 // A function, because the address is only known where the app runs. Most pages belong to people who are signed in, so only the public ones open themselves to search engines.
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,9 +24,10 @@ export const viewport: Viewport = { themeColor: '#000000' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
-  const theme = (await cookies()).get('theme')?.value === 'light' ? 'light' : 'dark';
+  // Set by the proxy on pages for visitors. A shared agent stands on other people's websites, which are mostly light.
+  const kind = (await headers()).get('x-site'), theme = kind === 'agent' || (await cookies()).get('theme')?.value === 'light' ? 'light' : 'dark';
   // All texts weigh as much as a picture. Visitors, often on a phone, only get those of the page they see.
-  const all = (await headers()).get('x-site') ? await getMessages() : null, messages = all && Object.fromEntries(SITE_TEXTS.map((k) => [k, all[k as keyof typeof all]]));
+  const all = kind ? await getMessages() : null, messages = all && Object.fromEntries(TEXTS[kind === 'agent' ? 'agent' : 'site'].map((k) => [k, all[k as keyof typeof all]]));
   return (
     <html lang={locale} data-theme={theme}>
       <body>

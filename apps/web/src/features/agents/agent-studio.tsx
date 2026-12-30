@@ -1,7 +1,7 @@
 'use client';
 import type { AgentDetail, AgentVersionItem, MemoryItem, ThreadItem } from '@omniai/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUp, Ellipsis, History, Pencil, Plus, Square, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Ellipsis, Globe, History, Pencil, Plus, Share2, Square, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -90,7 +90,7 @@ export function AgentStudio({ id }: { id: string }) {
   const toast = useToast();
   const errorText = useErrorText();
   const client = useQueryClient();
-  const { org } = useWorkspace();
+  const { org, can } = useWorkspace();
   const { data: agent, error, refetch } = useOrgQuery<AgentDetail>(`/agents/${id}`);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'threads' | 'versions' | 'memory' | 'delete' | null>(null);
@@ -132,6 +132,7 @@ export function AgentStudio({ id }: { id: string }) {
         {(threadId || runs.length > 0) && <Button variant="ghost" size="icon" aria-label={t('agents.newConversation')} title={t('agents.newConversation')} disabled={!!live} onClick={() => open(null)}><Plus className="size-[18px]!" /></Button>}
         <Button variant="ghost" size="icon" aria-label={t('agents.history')} title={t('agents.history')} onClick={() => setDialog('threads')}><History className="size-[18px]!" /></Button>
         {agent?.canManage && <Button asChild variant="ghost" size="icon"><Link href={`/agents/${id}/edit`} aria-label={t('agents.edit')} title={t('agents.edit')}><Pencil className="size-[17px]!" /></Link></Button>}
+        {can('agents.manage') && <Button asChild variant={agent?.shared ? 'ghost' : 'secondary'} size="sm"><Link href={`/agents/${id}/share`}>{agent?.shared ? <Globe className="text-accent" /> : <Share2 />}<span className="max-sm:sr-only">{t('share.title')}</span></Link></Button>}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild><Button variant="ghost" size="icon" aria-label={t('agents.options')} disabled={!agent}><Ellipsis /></Button></DropdownMenu.Trigger>
           <DropdownMenu.Portal><DropdownMenu.Content align="end" className={menuBox}>
