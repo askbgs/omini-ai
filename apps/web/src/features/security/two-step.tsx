@@ -9,6 +9,8 @@ import { renderSVG } from 'uqr';
 import { Button, Card, Dialog, ErrorNote, Field, Skeleton } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { PasswordField } from '@/features/auth/forms';
+import { useWorkspace } from '@/features/shell/workspace';
+import { SetPassword } from './set-password';
 import { api } from '@/lib/api';
 import { save } from '@/lib/download';
 import { useFormat } from '@/lib/format';
@@ -17,6 +19,7 @@ import { useApiForm } from '@/lib/use-api-form';
 type Step = { at: 'password' } | { at: 'scan'; secret: string; uri: string } | { at: 'codes'; codes: string[] };
 
 export function TwoStepCard() {
+  const { me } = useWorkspace();
   const t = useTranslations('security');
   const format = useFormat();
   const router = useRouter();
@@ -36,7 +39,7 @@ export function TwoStepCard() {
           <div className="mt-5 flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setOpen('codes')}>{t('newCodes')}</Button>{!s.required && <Button variant="danger" onClick={() => setOpen('off')}>{t('turnOff')}</Button>}</div>
         </>
       )}
-      <Dialog open={open === 'on'} onOpenChange={(o) => !o && done()} title={t('title')}>{open === 'on' && <SetUp done={done} />}</Dialog>
+      <Dialog open={open === 'on'} onOpenChange={(o) => !o && done()} title={t('title')}>{open === 'on' && (me.user.hasPassword ? <SetUp done={done} /> : <SetPassword />)}</Dialog>
       <Dialog open={open === 'off' || open === 'codes'} onOpenChange={(o) => !o && done()} title={t(open === 'off' ? 'turnOff' : 'newCodes')}>{(open === 'off' || open === 'codes') && <Confirm what={open} done={done} />}</Dialog>
     </Card>
   );

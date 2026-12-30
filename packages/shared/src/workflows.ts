@@ -152,7 +152,8 @@ export const googleStartSchema = z.object({ services: z.array(z.enum(SHARED_GOOG
 export const googleAppSchema = z.object({ clientId: z.string().trim().regex(/^[\w-]+\.apps\.googleusercontent\.com$/, 'googleClientId'), clientSecret: z.string().trim().min(10, 'required').max(200) });
 export interface ConnectionItem { id: string; kind: ConnectionKind; name: string; account: string; status: 'CONNECTED' | 'ERROR'; errorCode: string | null; services: SharedGoogle[]; lastUsedAt: string | null; createdAt: string; usedBy: string[] }
 export interface IntegrationsOverview { connections: ConnectionItem[]; googleReady: boolean; encryptionReady: boolean; whatsapp: number }
-export interface AdminGoogleOverview { clientId: string | null; hint: string | null; redirectUrl: string; encryptionReady: boolean }
+export const googleLoginSchema = z.object({ on: z.boolean() });
+export interface AdminGoogleOverview { /** People can sign in with Google. */ login: boolean; loginRedirectUrl: string; clientId: string | null; hint: string | null; redirectUrl: string; encryptionReady: boolean }
 export interface N8nWorkflow { path: string; name: string }
 export interface TelegramChat { id: string; name: string }
 

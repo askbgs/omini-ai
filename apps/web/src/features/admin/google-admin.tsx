@@ -20,23 +20,45 @@ export function GoogleAdmin() {
       <p className="-mt-4 mb-6 text-muted">{t('admin.scope')}</p>
       {error && <ErrorNote error={error} onRetry={() => void refetch()} />}
       {!data && !error && <Skeleton className="h-80 rounded-3xl" />}
-      {data && <div className="grid items-start gap-4 lg:grid-cols-2"><Steps redirect={data.redirectUrl} /><Keys data={data} /></div>}
+      {data && <div className="grid items-start gap-4 lg:grid-cols-2"><Steps redirect={data.redirectUrl} /><Keys data={data} /><Login data={data} /></div>}
     </>
   );
 }
 
+const link = (href: string) => (chunks: React.ReactNode) => <a href={href} target="_blank" rel="noreferrer" className="font-medium text-accent underline underline-offset-4">{chunks}</a>;
+const b = (chunks: React.ReactNode) => <strong>{chunks}</strong>;
+function Address({ url }: { url: string }) {
+  const t = useTranslations('wf'), toast = useToast();
+  return <span className="mt-2 flex flex-wrap items-center gap-2"><code className="select-all break-all rounded-lg bg-raised px-2 py-1 text-xs">{url}</code><Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(url).then(() => toast(t('copied')))}><Copy />{t('copy')}</Button></span>;
+}
+
+/** A switch of its own, because Google has to know the second address first. */
+function Login({ data }: { data: AdminGoogleOverview }) {
+  const t = useTranslations('adminGoogle'), client = useQueryClient();
+  const change = useMutation({ mutationFn: (on: boolean) => api('/admin/google/login', { method: 'PUT', body: { on } }), onSettled: () => client.invalidateQueries({ queryKey: KEY }) });
+  return (
+    <Card title={t('loginTitle')} className="lg:col-span-2" action={<span className="flex items-center gap-2 text-sm font-medium"><span aria-hidden className={`size-2.5 rounded-full ${data.login ? 'bg-good' : 'bg-muted'}`} />{t(data.login ? 'loginOn' : 'loginOff')}</span>}>
+      <p className="max-w-prose text-sm text-muted">{t('loginBody')}</p>
+      <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm marker:text-muted">
+        <li>{t.rich('loginStep1', { a: link('https://console.cloud.google.com/auth/clients') })}<Address url={data.loginRedirectUrl} /></li>
+        <li>{t.rich('loginStep2', { a: link('https://console.cloud.google.com/auth/audience'), b })}</li>
+        <li>{t('loginStep3')}</li>
+      </ol>
+      {change.error && <div className="mt-4"><ErrorNote error={change.error} /></div>}
+      <div className="mt-5">{data.clientId ? <Button variant={data.login ? 'secondary' : 'primary'} busy={change.isPending} onClick={() => change.mutate(!data.login)}>{t(data.login ? 'turnOff' : 'turnOn')}</Button> : <p className="text-sm font-medium">{t('loginKeys')}</p>}</div>
+    </Card>
+  );
+}
+
 function Steps({ redirect }: { redirect: string }) {
-  const t = useTranslations('adminGoogle'), wf = useTranslations('wf');
-  const toast = useToast();
-  const link = (href: string) => (chunks: React.ReactNode) => <a href={href} target="_blank" rel="noreferrer" className="font-medium text-accent underline underline-offset-4">{chunks}</a>;
-  const b = (chunks: React.ReactNode) => <strong>{chunks}</strong>;
+  const t = useTranslations('adminGoogle');
   return (
     <Card title={t('how')}>
       <ol className="list-decimal space-y-3 pl-5 text-sm marker:text-muted">
         <li>{t.rich('step1', { a: link('https://console.cloud.google.com/projectcreate') })}</li>
         <li>{t.rich('step2', { a: link('https://console.cloud.google.com/apis/library'), b })}</li>
         <li>{t.rich('step3', { a: link('https://console.cloud.google.com/auth/overview'), b })}</li>
-        <li>{t.rich('step4', { a: link('https://console.cloud.google.com/auth/clients'), b })}<span className="mt-2 flex flex-wrap items-center gap-2"><code className="select-all break-all rounded-lg bg-raised px-2 py-1 text-xs">{redirect}</code><Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(redirect).then(() => toast(wf('copied')))}><Copy />{wf('copy')}</Button></span></li>
+        <li>{t.rich('step4', { a: link('https://console.cloud.google.com/auth/clients'), b })}<Address url={redirect} /></li>
         <li>{t('step5')}</li>
       </ol>
       <p className="mt-4 border-t pt-4 text-sm text-muted">{t('review')}</p>

@@ -15,7 +15,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 /** Every error the API can return. The web app has a translation for each one. */
 export const ERROR_CODES = [
   'VALIDATION_FAILED', 'UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND', 'RATE_LIMITED', 'INTERNAL', 'BAD_ORIGIN',
-  'EMAIL_TAKEN', 'INVALID_CREDENTIALS', 'ACCOUNT_SUSPENDED', 'TOKEN_INVALID', 'EMAIL_DISABLED', 'EMAIL_NOT_CONFIRMED', 'EMAIL_CODE', 'EMAIL_CODE_EXPIRED', 'WRONG_PASSWORD',
+  'EMAIL_TAKEN', 'INVALID_CREDENTIALS', 'ACCOUNT_SUSPENDED', 'TOKEN_INVALID', 'EMAIL_DISABLED', 'EMAIL_NOT_CONFIRMED', 'EMAIL_CODE', 'EMAIL_CODE_EXPIRED', 'GOOGLE_LOGIN', 'GOOGLE_PASSWORD', 'PASSWORD_MISSING', 'LOGIN_AGAIN', 'WRONG_PASSWORD',
   'ALREADY_MEMBER', 'ALREADY_INVITED', 'INVITATION_EMAIL_MISMATCH', 'MEMBER_LIMIT_REACHED', 'LAST_OWNER', 'INSUFFICIENT_CREDITS',
   'SERVICE_UNAVAILABLE',
   'AI_NOT_CONFIGURED', 'AI_UNAVAILABLE', 'AI_BALANCE_LOW', 'AI_BUSY', 'AI_REJECTED', 'MODEL_UNAVAILABLE', 'MODEL_NO_IMAGES', 'CONTEXT_TOO_LONG', 'GENERATION_RUNNING',
@@ -34,7 +34,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export const MILLICREDITS = 1000;
 
 export interface MeResponse {
-  user: { id: string; email: string; name: string; emailVerified: boolean; locale: Locale; platformRole: 'USER' | 'SUPPORT' | 'ADMIN'; twoStep: boolean; chatInstructions: string | null };
+  user: { id: string; email: string; name: string; emailVerified: boolean; locale: Locale; platformRole: 'USER' | 'SUPPORT' | 'ADMIN'; twoStep: boolean; /** False for people who only sign in with Google. */ hasPassword: boolean; chatInstructions: string | null };
   session: { id: string; shouldRefresh: boolean };
   organizations: { id: string; name: string; role: RoleKey | 'CUSTOM'; roleName: string | null; permissions: Permission[]; suspended: boolean; /** Modules that the platform has switched on for it. */ features: ('chat' | 'agents' | 'images' | 'videos' | 'whatsapp' | 'workflows' | 'assistant' | 'knowledge')[] }[];
   emailEnabled: boolean;
@@ -49,7 +49,7 @@ export interface DeleteAccountPreview { workspaces: { id: string; name: string; 
 /** Seconds until another code can be asked for. */
 export interface CodeSent { wait: number }
 /** What everybody may see: the pages for visitors need it. */
-export interface PlatformPublic { registration: boolean; seller: { name: string; email: string; city: string; country: string } }
+export interface PlatformPublic { registration: boolean; /** Signing in with Google is switched on. */ google: boolean; seller: { name: string; email: string; city: string; country: string } }
 
 export interface CreditBalance { balance: number; reserved: number; available: number; /** Of the balance: ends with the month of the plan. */ plan: number }
 

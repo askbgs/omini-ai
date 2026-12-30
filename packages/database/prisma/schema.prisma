@@ -85,7 +85,10 @@ model User {
   id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email                  String       @unique
   name                   String
-  passwordHash           String       @map("password_hash")
+  /// Null for people who only sign in with Google.
+  passwordHash           String?      @map("password_hash")
+  /// The lasting number of the account at Google. The address there can change.
+  googleId               String?      @unique @map("google_id")
   emailVerifiedAt        DateTime?    @map("email_verified_at") @db.Timestamptz(3)
   locale                 Locale       @default(en)
   platformRole           PlatformRole @default(USER) @map("platform_role")

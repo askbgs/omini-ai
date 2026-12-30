@@ -24,6 +24,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | auth | `GET` | `/api/v1/auth/me` |
 | auth | `POST` | `/api/v1/auth/forgot-password` |
 | auth | `POST` | `/api/v1/auth/reset-password` |
+| auth | `POST` | `/api/v1/auth/set-password` |
 | auth | `POST` | `/api/v1/auth/change-password` |
 | auth | `POST` | `/api/v1/auth/verify-email` |
 | auth | `POST` | `/api/v1/auth/send-code` |
@@ -191,6 +192,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | admin | `GET` | `/api/v1/admin/google` |
 | admin | `PUT` | `/api/v1/admin/google` |
 | admin | `DELETE` | `/api/v1/admin/google` |
+| admin | `PUT` | `/api/v1/admin/google/login` |
 | admin | `GET` | `/api/v1/admin/microsoft` |
 | admin | `PUT` | `/api/v1/admin/microsoft` |
 | admin | `DELETE` | `/api/v1/admin/microsoft` |
@@ -249,6 +251,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | billing | `POST` | `/api/v1/billing/webhooks/stripe` |
 | billing | `POST` | `/api/v1/billing/webhooks/paddle` |
 | billing | `GET` | `/api/v1/billing/paddle` |
+| billing | `GET` | `/api/v1/billing/prices` |
 | billing | `GET` | `/api/v1/billing/plans` |
 | billing | `GET` | `/api/v1/billing/packs` |
 | billing | `GET` | `/api/v1/billing/ways` |
@@ -291,6 +294,8 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | admin | `DELETE` | `/api/v1/admin/billing/settings/{gateway}` |
 | users | `GET` | `/api/v1/users/me/delete` |
 | users | `POST` | `/api/v1/users/me/delete` |
+| auth | `GET` | `/api/v1/auth/google/start` |
+| auth | `GET` | `/api/v1/auth/google/callback` |
 | platform | `GET` | `/api/v1/platform` |
 | admin | `GET` | `/api/v1/admin/overview` |
 | admin | `GET` | `/api/v1/admin/jobs` |

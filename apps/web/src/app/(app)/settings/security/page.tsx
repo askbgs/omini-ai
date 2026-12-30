@@ -7,13 +7,16 @@ import { useToast } from '@/components/ui/toast';
 import { PasswordField } from '@/features/auth/forms';
 import { useAuditText } from '@/features/security/audit-log';
 import { DeleteAccountCard } from '@/features/security/delete-account';
+import { SetPassword } from '@/features/security/set-password';
 import { TwoStepCard } from '@/features/security/two-step';
+import { useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useApiForm } from '@/lib/use-api-form';
 
 export default function SecurityPage() {
   const t = useTranslations();
+  const { me } = useWorkspace();
   const toast = useToast();
   const format = useFormat();
   const errorText = useErrorText();
@@ -31,13 +34,13 @@ export default function SecurityPage() {
   return (
     <>
       <TwoStepCard />
-      <Card title={t('settings.changePassword')}>
-        <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+      <Card title={t(me.user.hasPassword ? 'settings.changePassword' : 'security.setPassword')}>
+        {!me.user.hasPassword ? <SetPassword /> : <form onSubmit={form.onSubmit} noValidate className="space-y-4">
           {form.mutation.error && <ErrorNote error={form.mutation.error} />}
           <PasswordField label={t('settings.currentPassword')} autoComplete="current-password" {...form.field('currentPassword')} />
           <PasswordField label={t('auth.newPassword')} autoComplete="new-password" hint={t('auth.passwordHint')} {...form.field('newPassword')} />
           <Button type="submit" busy={form.mutation.isPending}>{t('settings.changePassword')}</Button>
-        </form>
+        </form>}
       </Card>
       <Card title={t('settings.sessions')}>
         {sessions.error && <ErrorNote error={sessions.error} onRetry={() => void sessions.refetch()} />}

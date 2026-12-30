@@ -7,6 +7,7 @@ test('sign up, confirm email, receive credits, log out and back in', async ({ pa
   page.on('pageerror', (e) => problems.push(e.message));
 
   await page.goto('/');
+  await page.getByRole('link', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/login/);
   const email = newEmail('nila');
   await register(page, 'Nila', email);
@@ -184,7 +185,7 @@ for (const [name, width] of [['phone', 360], ['tablet', 820], ['laptop', 1280]] 
     await register(page, 'Wide', newEmail(`w${width}`));
     for (const locale of ['en', 'ta', 'si']) {
       await page.context().addCookies([{ name: 'locale', value: locale, url: page.url() }]);
-      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/assistant', '/assistant/plan', '/assistant/settings', '/terms', '/nope']) {
+      for (const path of ['/', '/billing', '/settings/members', '/settings/security', '/assistant', '/assistant/plan', '/assistant/settings', '/terms', '/home', '/pricing', '/admin/google', '/nope']) {
         await page.goto(path);
         await page.waitForLoadState('networkidle');
         const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

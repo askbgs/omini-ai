@@ -36,6 +36,8 @@ export interface PlanItem {
   key: PlanKey; priceLkrCents: number | null; priceUsdCents: number | null; monthlyCredits: number; maxMembers: number; maxAgents: number | null; maxWorkflows: number | null; maxWhatsapp: number | null; video: boolean; customRoles: boolean; trialDays: number; trialCredits: number;
 }
 export interface PackItem { id: string; credits: number; priceLkrCents: number | null; priceUsdCents: number | null }
+/** `payable`: a visitor could really pay in this currency today. */
+export interface PublicPrices { plans: PlanItem[]; packs: PackItem[]; payable: Record<Currency, boolean> }
 export interface SubscriptionItem {
   plan: PlanKey; status: SubscriptionState; currentPeriodStart: string; /** Null: the free credits of this workspace are not renewed. */ currentPeriodEnd: string | null; gateway: Gateway | null; currency: Currency | null; priceCents: number | null; coupon: string | null; canTry: boolean;
   usage: { members: number; agents: number; workflows: number; whatsapp: number };

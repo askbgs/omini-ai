@@ -64,6 +64,6 @@ for (const theme of ['dark', 'light']) test(`every page can be used with a scree
   for (const path of PAGES) await check(page, path);
   const stranger = await (await browser.newContext()).newPage();
   await stranger.context().addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3000' }]);
-  for (const path of ['/login', '/register', '/forgot-password']) await check(stranger, path);
+  for (const path of ['/', '/ta', '/si', '/pricing', '/login', '/register', '/forgot-password']) await check(stranger, path);
   expect(found).toEqual([]);
 });

@@ -27,6 +27,8 @@ export async function json(url: string, { signal, ...call }: Call, refuse: (stat
 // --- Google ---
 
 export interface GoogleApp { clientId: string; clientSecret: string }
+/** `owns`: Google itself runs the mailbox, so the address surely belongs to this person today, not only when the Google account was made. */
+export interface GooglePerson { id: string; email: string; name: string; owns: boolean }
 export const googleRefusal = (status: number, body: Record<string, unknown>) => {
   const e = body.error as { message?: string; status?: string } | string | undefined;
   const said = typeof e === 'string' ? String(body.error_description ?? e) : (e?.message ?? '');
@@ -48,6 +50,22 @@ export class Google {
     const url = new URL(this.at.account);
     url.search = new URLSearchParams({ client_id: app.clientId, redirect_uri: o.redirect, response_type: 'code', scope: ['openid', 'email', ...o.services.map((s) => GOOGLE_SERVICES[s])].join(' '), access_type: 'offline', prompt: 'consent select_account', state: o.state, code_challenge: o.challenge, code_challenge_method: 'S256' }).toString();
     return url.href;
+  }
+  // Signing in only asks who somebody is, and keeps nothing.
+  loginUrl(app: GoogleApp, o: { redirect: string; state: string; challenge: string; nonce: string }) {
+    const url = new URL(this.at.account);
+    url.search = new URLSearchParams({ client_id: app.clientId, redirect_uri: o.redirect, response_type: 'code', scope: 'openid email profile', prompt: 'select_account', state: o.state, nonce: o.nonce, code_challenge: o.challenge, code_challenge_method: 'S256' }).toString();
+    return url.href;
+  }
+  /** The answer comes straight from Google over TLS, so its signature needs no check of its own. What it is about does. */
+  async login(app: GoogleApp, code: string, redirect: string, verifier: string, nonce: string): Promise<GooglePerson> {
+    const t = await this.token(app, { grant_type: 'authorization_code', code, redirect_uri: redirect, code_verifier: verifier });
+    let c: Record<string, unknown> = {};
+    try { c = JSON.parse(Buffer.from(String(t.id_token).split('.')[1] ?? '', 'base64url').toString()) as Record<string, unknown>; } catch { /* refused below */ }
+    const email = String(c.email ?? '').trim().toLowerCase();
+    if (!['https://accounts.google.com', 'accounts.google.com'].includes(String(c.iss)) || c.aud !== app.clientId || c.nonce !== nonce || !(Number(c.exp) * 1000 > Date.now()) || typeof c.sub !== 'string' || !c.sub || !email) throw new IntegrationError('CONNECTION_REFUSED', 'the answer of Google does not fit');
+    if (c.email_verified !== true && c.email_verified !== 'true') throw new IntegrationError('CONNECTION_REFUSED', 'the address is not confirmed at Google');
+    return { id: c.sub, email, name: String(c.name ?? '').replace(/[<>\r\n]/g, '').trim().slice(0, 80) || email.split('@')[0]!, owns: email.endsWith('@gmail.com') || (typeof c.hd === 'string' && !!c.hd) };
   }
   private token(app: GoogleApp, values: Record<string, string>) {
     return json(this.at.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...values }).toString() }, googleRefusal);

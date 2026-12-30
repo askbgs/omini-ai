@@ -65,7 +65,7 @@ export class AccountService {
       await tx.$queryRaw`SELECT 1 FROM organizations WHERE id IN (SELECT organization_id FROM organization_members WHERE user_id = ${user.id}::uuid) ORDER BY id FOR UPDATE`;
       const all = await this.fates(tx, user.id), blocked = all.filter((f) => f.fate === 'blocked');
       if (blocked.length) throw new AppError(409, 'ACCOUNT_OWNER', blocked.map((b) => ({ field: 'workspace', message: b.name })));
-      const { count } = await tx.user.updateMany({ where: { id: user.id, deletedAt: null }, data: { deletedAt: new Date(), suspendedAt: new Date(), email: `${user.id}@deleted.invalid`, name: '–', chatInstructions: null, platformRole: 'USER' } });
+      const { count } = await tx.user.updateMany({ where: { id: user.id, deletedAt: null }, data: { deletedAt: new Date(), suspendedAt: new Date(), email: `${user.id}@deleted.invalid`, name: '–', googleId: null, chatInstructions: null, platformRole: 'USER' } });
       if (!count) return;
       if (user.signupCreditsGrantedAt) await tx.formerAccount.upsert({ where: { emailHash: fingerprint(user.email) }, create: { emailHash: fingerprint(user.email) }, update: { deletedAt: new Date() } });
       await this.sessions.revokeAll(tx, user.id);

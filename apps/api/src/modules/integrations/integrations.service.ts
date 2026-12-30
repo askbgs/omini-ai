@@ -15,7 +15,7 @@ import { Google, IntegrationError, N8n, postgres, Telegram, type GoogleApp, type
 
 const GOOGLE_SETTING = 'google';
 const GOOGLE_CONTEXT = 'google:client';
-const savedApp = z.object({ clientId: z.string(), ciphertext: z.string(), hint: z.string() });
+const savedApp = z.object({ clientId: z.string(), ciphertext: z.string(), hint: z.string(), login: z.boolean().default(false) });
 const stateSchema = z.object({ orgId: z.uuid(), userId: z.uuid(), services: z.array(z.enum(['sheets', 'drive', 'gmail'])), verifier: z.string() });
 const MAX_CONNECTIONS = 30;
 
@@ -44,6 +44,8 @@ export class IntegrationsService {
     try { return JSON.parse(decryptSecret(c.secret, this.key(), `integration:${c.id}`)) as Secrets[K]; } catch (e) { throw e instanceof AppError ? e : new IntegrationError('CONNECTION_KEY'); }
   }
   get redirectUrl() { return `${this.env.APP_URL}/api/v1/integrations/google/callback`; }
+
+  get loginRedirectUrl() { return `${this.env.APP_URL}/api/v1/auth/google/callback`; }
 
   // --- The list ---
 
@@ -161,6 +163,16 @@ export class IntegrationsService {
     if (!s) throw new IntegrationError('GOOGLE_NOT_READY');
     return { clientId: s.clientId, clientSecret: decryptSecret(s.ciphertext, this.key(), GOOGLE_CONTEXT) };
   }
+  /** Its own switch: the second address has to be entered at Google first, or people would end on an error page there. */
+  async googleLoginApp(): Promise<GoogleApp> { if (!(await this.savedGoogle())?.login) throw new IntegrationError('GOOGLE_NOT_READY'); return this.googleApp(); }
+  async setGoogleLogin(ctx: AuthedContext, on: boolean) {
+    const s = await this.savedGoogle();
+    if (!s) throw new AppError(409, 'GOOGLE_NOT_READY');
+    await this.db.system.$transaction(async (tx) => {
+      await tx.systemSetting.update({ where: { key: GOOGLE_SETTING }, data: { value: { ...s, login: on } } });
+      await this.audit.record(tx, ctx, on ? 'admin.google_login_on' : 'admin.google_login_off', null);
+    });
+  }
   async googleStart(ctx: OrgContext, services: GoogleService[]) {
     const app = await this.googleApp().catch(asAppError);
     const state = randomToken(), verifier = randomToken();
@@ -187,9 +199,9 @@ export class IntegrationsService {
     }
   }
 
-  async adminGoogle(): Promise<AdminGoogleOverview> { const s = await this.savedGoogle(); return { clientId: s?.clientId ?? null, hint: s?.hint ?? null, redirectUrl: this.redirectUrl, encryptionReady: !!this.env.AI_ENCRYPTION_KEY }; }
+  async adminGoogle(): Promise<AdminGoogleOverview> { const s = await this.savedGoogle(); return { login: s?.login ?? false, loginRedirectUrl: this.loginRedirectUrl, clientId: s?.clientId ?? null, hint: s?.hint ?? null, redirectUrl: this.redirectUrl, encryptionReady: !!this.env.AI_ENCRYPTION_KEY }; }
   async saveGoogle(ctx: AuthedContext, input: { clientId: string; clientSecret: string }) {
-    const value = { clientId: input.clientId, ciphertext: encryptSecret(input.clientSecret, this.key(), GOOGLE_CONTEXT), hint: `…${input.clientSecret.slice(-4)}` };
+    const value = { clientId: input.clientId, ciphertext: encryptSecret(input.clientSecret, this.key(), GOOGLE_CONTEXT), hint: `…${input.clientSecret.slice(-4)}`, login: (await this.savedGoogle())?.login ?? false };
     await this.db.system.$transaction(async (tx) => {
       await tx.systemSetting.upsert({ where: { key: GOOGLE_SETTING }, create: { key: GOOGLE_SETTING, value }, update: { value } });
       await this.audit.record(tx, ctx, 'admin.google_saved', null, { clientId: input.clientId, hint: value.hint });

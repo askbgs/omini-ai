@@ -35,9 +35,9 @@ export class PlatformService implements OnApplicationShutdown {
 
   /** Of the seller only what belongs on the terms: no street, no phone number. */
   async open(): Promise<PlatformPublic> {
-    const [{ registration }, row] = await Promise.all([this.switches.settings(), this.db.system.systemSetting.findUnique({ where: { key: 'billing' } })]), seller = ((row?.value ?? {}) as { seller?: Record<string, unknown> }).seller ?? {};
+    const setting = (key: string) => this.db.system.systemSetting.findUnique({ where: { key } }), [{ registration }, row, google] = await Promise.all([this.switches.settings(), setting('billing'), setting('google')]), seller = ((row?.value ?? {}) as { seller?: Record<string, unknown> }).seller ?? {};
     const text = (k: string) => (typeof seller[k] === 'string' ? seller[k] : '');
-    return { registration, seller: { name: text('name'), email: text('email'), city: text('city'), country: text('country') } };
+    return { registration, google: (google?.value as { login?: boolean } | undefined)?.login === true, seller: { name: text('name'), email: text('email'), city: text('city'), country: text('country') } };
   }
 
   async overview(): Promise<AdminOverview> {

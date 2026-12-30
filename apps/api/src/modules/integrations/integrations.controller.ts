@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
-import { connectionSchema, googleAppSchema, googleStartSchema, microsoftAppSchema } from '@omniai/shared';
+import { connectionSchema, googleAppSchema, googleLoginSchema, googleStartSchema, microsoftAppSchema } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { Ctx, PlatformAdmin, RateLimit, RequirePermission, type AuthedContext, type OrgContext } from '../../common/context.js';
@@ -84,6 +84,10 @@ export class AdminGoogleController {
   @Delete()
   @HttpCode(204)
   remove(@Ctx() ctx: AuthedContext) { return this.integrations.removeGoogle(ctx); }
+  @Put('login')
+  @HttpCode(204)
+  @DocBody(googleLoginSchema)
+  login(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(googleLoginSchema)) { on }: z.output<typeof googleLoginSchema>) { return this.integrations.setGoogleLogin(ctx, on); }
 }
 
 @ApiTags('admin')

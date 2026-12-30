@@ -2,7 +2,8 @@
 import { LOCALES, type Locale } from '@omniai/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { LANGUAGE_NAMES, useSwitchLanguage } from '@/components/language';
+import { useSwitchLanguage } from '@/components/language';
+import { LANGUAGE_NAMES } from '@/lib/languages';
 import { LegalLinks } from '@/components/legal-links';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';

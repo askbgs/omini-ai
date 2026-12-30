@@ -27,7 +27,7 @@ the tenant helper and the credit ledger.
 | No separate scheduler service | BullMQ keeps schedules in Redis and runs each once, however many workers there are |
 | Credits are whole millicredits (1 credit = 1000) | No rounding errors, and small AI calls can cost a fraction of a credit |
 | Starting credits once per person, after email confirmation | Stops people farming free credits with many workspaces |
-| Language in a cookie and on the account, not in the URL | Everything is behind a login. A public marketing site would want `/ta` and `/si` addresses |
+| Language in a cookie and on the account. In the address only on the pages for visitors (`/ta`, `/si/pricing`) | Search engines need one address for each language. Behind the login nobody searches |
 | Prisma 7, TypeScript 5.9 | Prisma 8 was released days before this build. TypeScript 7 is untested here with Nest's decorators |
 | Own migration runner | Uses Prisma's format, so `prisma migrate deploy` also works, without downloading an engine at deploy time |
 
@@ -247,6 +247,7 @@ each call. The web app hides what a person may not do, but nothing relies on tha
 | Part | What it does |
 |---|---|
 | Two-step login | Authenticator app (RFC 6238). Each code works once, ten tries in a quarter of an hour per person, ten recovery codes stored as hashes. After the password the browser holds only a ticket for five minutes, not a session. General settings can demand it from staff |
+| Sign in with Google | Off until an administrator turns it on. State in Redis and in a cookie of the same browser, PKCE, nonce. People are known by their number at Google, not by the address. An existing account is joined by address only if Google runs that mailbox (Gmail or Workspace). If its address was never confirmed, the old password and all logins end, because a stranger may have opened it; staff accounts and those with two-step login are not joined in that case. Two-step login still asks for its code. A first password can be set within 15 minutes of a login |
 | Own roles | Per workspace, with plans that have `custom_roles`. Nobody can give, build, change or remove a role with more rights than their own |
 | Suspending | A person loses all sessions. A workspace answers nothing but help, and its schedules, WhatsApp replies and waiting runs stop. Payments are separate and go on |
 | Switches | Each module is on for everyone, for chosen workspaces, or off. Read again every five seconds. Off means menu, API (`@OfFeature`) and background work (`mayWork`) |
@@ -297,3 +298,12 @@ taken (it is rate limited). Queued email jobs hold their link in Redis until sen
 4. **Video cost.** One clip can cost more than a month of chat. The 500 free credits pay for about 12 images or 3 short silent clips, and every credit
    used costs the platform real money. The plan editor shows what an allowance costs at most.
 5. **Translations.** Tamil and Sinhala were written for this build and need a native reader's review before launch.
+
+## Pages for visitors
+
+`/` has two faces: without a session cookie the proxy (`apps/web/src/proxy.ts`, `lib/site.ts`) shows `/home`, otherwise the dashboard. `/ta`, `/si`,
+`/ta/pricing` and `/si/pricing` lead to the same two pages with the language fixed. These pages load only their own texts, so every link on them is a plain
+one. Prices come from `GET /billing/prices`, which is public. They are shown as soon as they are set; the buttons to buy only appear when a gateway for that currency works.
+
+Only these two pages and the legal ones ask to be listed; everything else says `noindex`. `robots.txt` and `sitemap.xml` take the address from `APP_URL` at run
+time. The preview pictures (`src/assets/previews`) and the screens (`src/assets/screens`) are files made from the app itself with example data.

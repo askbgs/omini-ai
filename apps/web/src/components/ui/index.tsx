@@ -1,5 +1,5 @@
 'use client';
-import { cva, type VariantProps } from 'class-variance-authority';
+import type { VariantProps } from 'class-variance-authority';
 import { CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -7,22 +7,8 @@ import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive, Slot } from '
 import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { buttonStyles } from './button-styles';
 
-export const buttonStyles = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:cursor-default aria-busy:opacity-70 [&_svg]:size-4',
-  {
-    variants: {
-      variant: {
-        primary: 'bg-fill text-on-fill hover:bg-fill-hover disabled:bg-raised disabled:text-muted',
-        secondary: 'bg-raised hover:bg-line',
-        ghost: 'text-muted hover:bg-raised hover:text-ink',
-        danger: 'border border-bad/40 text-bad hover:bg-bad/10',
-      },
-      size: { md: 'min-h-11 px-5 py-2', sm: 'min-h-8 px-3 py-1', icon: 'size-10' },
-    },
-    defaultVariants: { variant: 'primary', size: 'md' },
-  },
-);
 
 type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonStyles> & { asChild?: boolean; busy?: boolean };
 

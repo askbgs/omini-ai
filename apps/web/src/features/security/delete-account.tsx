@@ -6,17 +6,20 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button, Card, Dialog, ErrorNote, Field, Skeleton } from '@/components/ui';
 import { PasswordField } from '@/features/auth/forms';
+import { useWorkspace } from '@/features/shell/workspace';
+import { SetPassword } from './set-password';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
 
 export function DeleteAccountCard() {
   const t = useTranslations('deleteAccount');
+  const { me } = useWorkspace();
   const [open, setOpen] = useState(false);
   return (
     <Card title={t('title')}>
       <p className="mb-5 max-w-prose text-sm text-muted">{t('body')}</p>
       <Button variant="danger" onClick={() => setOpen(true)}><Trash2 />{t('button')}</Button>
-      <Dialog open={open} onOpenChange={setOpen} title={t('ask')}>{open && <Confirm close={() => setOpen(false)} />}</Dialog>
+      <Dialog open={open} onOpenChange={setOpen} title={t('ask')}>{open && (me.user.hasPassword ? <Confirm close={() => setOpen(false)} /> : <SetPassword />)}</Dialog>
     </Card>
   );
 }

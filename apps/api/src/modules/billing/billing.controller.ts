@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, type RawBodyRequest } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { CreditsService } from '@omniai/database';
-import { billingProfileSchema, checkoutSchema, claimSchema, MILLICREDITS, pageSchema, quoteSchema, trialSchema, usageSchema, type CreditTransactionItem, type Page, type UsageReport } from '@omniai/shared';
+import { billingProfileSchema, checkoutSchema, claimSchema, MILLICREDITS, pageSchema, quoteSchema, trialSchema, usageSchema, type CreditTransactionItem, type Page, type PublicPrices, type UsageReport } from '@omniai/shared';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { Ctx, Public, RateLimit, RequirePermission, type OrgContext } from '../../common/context.js';
@@ -112,5 +112,17 @@ export class BillingController {
         byProvider: providers.map((r) => ({ provider: r.provider, credits: of(r._sum.millicredits) })), days: daily.map((d) => ({ date: d.date, credits: of(d.m) })),
       };
     });
+  }
+}
+
+/** For the page with prices, which visitors read before they have an account. */
+@ApiTags('billing')
+@Public()
+@Controller('billing/prices')
+export class PricesController {
+  constructor(private readonly billing: BillingService, private readonly settings: BillingSettings) {}
+  @Get() async prices(): Promise<PublicPrices> {
+    const [plans, packs, ways] = await Promise.all([this.billing.plans(), this.billing.packs(), this.settings.ways({ platformRole: 'USER' })]);
+    return { plans, packs, payable: { LKR: ways.LKR.length > 0, USD: ways.USD.length > 0 } };
   }
 }

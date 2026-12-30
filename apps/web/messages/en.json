@@ -115,7 +115,10 @@
     "closed": {
       "title": "New accounts need an invitation",
       "body": "OmniAI is not taking new sign-ups at the moment. If someone invited you, open the link they sent you."
-    }
+    },
+    "google": "Continue with Google",
+    "or": "or with email",
+    "agree": "By continuing you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>."
   },
   "validation": {
     "required": "Fill this in.",
@@ -280,7 +283,11 @@
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
     "EMAIL_CODE": "This code is not right. Check the newest email.",
     "EMAIL_CODE_EXPIRED": "This code is too old, or was tried too often. Ask for a new one.",
-    "ACCOUNT_OWNER": "You are the only owner of a workspace that others still use. Make somebody else an owner first."
+    "ACCOUNT_OWNER": "You are the only owner of a workspace that others still use. Make somebody else an owner first.",
+    "GOOGLE_LOGIN": "Signing in with Google did not work. Please try again.",
+    "GOOGLE_PASSWORD": "There is already an account with this address. Please log in with your password.",
+    "PASSWORD_MISSING": "Your account has no password yet. Set one first, under Settings, Security.",
+    "LOGIN_AGAIN": "For your safety: log out, log in again, and set the password within 15 minutes."
   },
   "dashboard": {
     "greeting": "Welcome, {name}",
@@ -383,7 +390,9 @@
       "two_step_failed": "Login with a wrong code",
       "recovery_code_used": "{actor} used a recovery code",
       "recovery_codes_renewed": "{actor} made new recovery codes",
-      "deleted": "An account was deleted"
+      "deleted": "An account was deleted",
+      "google_linked": "{actor} joined the account with Google",
+      "password_set": "{actor} set a password"
     },
     "admin": {
       "role_granted": "{email} became an administrator",
@@ -409,7 +418,9 @@
       "staff_changed": "{role, select, ADMIN {{actor} made {email} an administrator} SUPPORT {{actor} made {email} support staff} other {{actor} removed {email} from the staff}}",
       "platform_changed": "{actor} changed the general settings",
       "activity_exported": "{actor} exported the activity log of the platform",
-      "failures_cleared": "{actor} cleared the failed jobs"
+      "failures_cleared": "{actor} cleared the failed jobs",
+      "google_login_on": "{actor} turned on signing in with Google",
+      "google_login_off": "{actor} turned off signing in with Google"
     },
     "support": {
       "opened": "{actor} asked support: {subject}",
@@ -2220,7 +2231,17 @@
     "kept": "A secret is saved ({x}). Enter it again to change something.",
     "remove": "Remove",
     "removeTitle": "Remove the Google keys?",
-    "removeBody": "All Google connections of all workspaces stop working until new keys are entered."
+    "removeBody": "All Google connections of all workspaces stop working until new keys are entered.",
+    "loginTitle": "Sign in with Google",
+    "loginBody": "Shows the button “Continue with Google” on the login and sign-up pages. People then need no password and no code from an email.",
+    "loginStep1": "Under <a>Clients</a>, open the same web application and add this second address as an authorised redirect URI:",
+    "loginStep2": "Under <a>Audience</a>, choose <b>Publish app</b>. Otherwise only your test users can sign in. Signing in alone needs no review by Google.",
+    "loginStep3": "Turn it on here and try it once in a private window.",
+    "loginOn": "People can sign in with Google",
+    "loginOff": "Switched off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "loginKeys": "Save the keys above first."
   },
   "asst": {
     "viewerOnly": "Your role in this workspace cannot use the assistant. Ask an owner to make you a member.",
@@ -2648,7 +2669,10 @@
     "saved": "I have kept them",
     "offBody": "Afterwards your password alone is enough to log in.",
     "newCodesBody": "The old recovery codes stop working.",
-    "wall": "First, two-step login"
+    "wall": "First, two-step login",
+    "setPassword": "Set a password",
+    "noPassword": "You sign in with Google and have no password here. With one, you can also log in by email, turn on two-step login and delete your account.",
+    "passwordSet": "Password set"
   },
   "audit": {
     "body": "Who did what in this workspace. No one can change or delete these entries.",
@@ -3046,5 +3070,133 @@
     "plan": "Your paid plan ends at once. Nothing more is charged, and the rest of the month is not paid back.",
     "kept": "Invoices are kept as long as the law requires. Copies in backups disappear within 6 months.",
     "now": "Delete for good"
+  },
+  "site": {
+    "meta": {
+      "homeTitle": "OmniAI: one platform for every AI, in Tamil, Sinhala and English",
+      "homeText": "Answer WhatsApp customers, write texts, make pictures and let routine work run by itself. One account and one balance. Start free.",
+      "pricesTitle": "Prices of OmniAI",
+      "pricesText": "Plans and credits of OmniAI in rupees and US dollars. The free plan needs no card."
+    },
+    "menu": "Pages",
+    "features": "Features",
+    "prices": "Prices",
+    "login": "Log in",
+    "start": "Start free",
+    "open": "Open OmniAI",
+    "hero": {
+      "title": "One platform. Every AI.",
+      "body": "OmniAI answers your customers, writes your texts, makes your pictures and does your routine work. You talk to it in Tamil, Sinhala or English.",
+      "free": "{credits} free credits every month. No card needed.",
+      "noCard": "The free plan needs no card."
+    },
+    "jobs": {
+      "title": "What do you want done?",
+      "note": "Real screens of OmniAI with example data.",
+      "whatsapp": {
+        "name": "Answer customers on WhatsApp",
+        "body": "An AI agent replies day and night from your own price list. When it does not know, it calls you, and you take over the same chat.",
+        "alt": "The WhatsApp inbox in OmniAI with an answered question about prices"
+      },
+      "chat": {
+        "name": "Write a letter, a post or an offer",
+        "body": "Say what you need in your own words. Attach a document or a photo if it helps, and choose from the AI models of many makers.",
+        "alt": "A chat in OmniAI that writes a letter"
+      },
+      "images": {
+        "name": "Make a picture for my shop",
+        "body": "Describe the picture and choose its shape. You see the price before it is made. Plans with the Video Studio make short videos in the same way.",
+        "alt": "The Image Studio of OmniAI with a description of a picture"
+      },
+      "workflows": {
+        "name": "Let routine work run by itself",
+        "body": "Join steps on a canvas: a form comes in, AI writes the answer, you approve it, the email goes out and the row lands in Google Sheets.",
+        "alt": "A workflow with joined steps on the canvas of OmniAI"
+      },
+      "assistant": {
+        "name": "Plan my day and remind me",
+        "body": "Your personal assistant keeps your tasks, reminds you in time and learns what matters to you. It asks before it sends or changes anything outside.",
+        "alt": "The day plan of the personal assistant in OmniAI"
+      }
+    },
+    "all": {
+      "title": "Eight tools, one account",
+      "body": "They work together. A document you upload once can answer in a chat, on WhatsApp and in a workflow.",
+      "chat": "Ask, write, translate, and read documents and photos.",
+      "agents": "Helpers with a task of their own, for you or the whole team.",
+      "images": "Make pictures, and change your own photos.",
+      "videos": "Short videos from a text or a picture.",
+      "whatsapp": "One inbox for the team, with AI answers.",
+      "workflows": "Work that runs by itself, by form, time or message.",
+      "assistant": "Tasks, reminders and your calendar.",
+      "knowledge": "Your price lists and handbooks, as the source of answers."
+    },
+    "uses": {
+      "title": "How people like you could use it",
+      "shop": {
+        "who": "A shop",
+        "when": "At eleven at night a customer asks on WhatsApp whether the blue saree is still there.",
+        "then": "Your agent answers from your list, and asks for the address if the customer wants it."
+      },
+      "class": {
+        "who": "A tuition class",
+        "when": "You have forty pages of notes and need a question paper by tomorrow.",
+        "then": "Upload the notes and ask for thirty questions with answers, in the language of the class."
+      },
+      "travel": {
+        "who": "A travel office",
+        "when": "A family fills in your form for four days in Trincomalee.",
+        "then": "A workflow writes the offer. You read it, press approve, and it is sent."
+      },
+      "office": {
+        "who": "An office",
+        "when": "A long circular arrives in Sinhala, and half the team reads Tamil.",
+        "then": "Attach it and ask for a one-page summary in Tamil."
+      }
+    },
+    "languages": {
+      "title": "It speaks your language",
+      "body": "Menus, answers and emails come in all three languages, and you can switch at any time. AI can make mistakes, so read important texts before you send them."
+    },
+    "pay": {
+      "title": "Pay for what you use",
+      "body": "Everything runs on one balance of credits. How many a task takes depends on the AI model. You see the price before each picture and video, and the cost after each answer.",
+      "all": "All plans and credits",
+      "soon": "Price follows soon"
+    },
+    "faq": {
+      "title": "Questions before you start",
+      "card": {
+        "q": "Do I need a card to begin?",
+        "a": "No. You only need an email address. The free plan stays free, and nothing is charged unless you buy a plan or credits yourself."
+      },
+      "models": {
+        "q": "Which AI is behind it?",
+        "a": "Models from many makers. In a chat you can change the model, and each one shows what it costs. OmniAI reaches them through OpenRouter, so you need no account with any of them."
+      },
+      "data": {
+        "q": "What happens to my data?",
+        "a": "Your chats and files belong to your workspace. We do not sell them, show advertising or train AI with them. What you send to a model goes to its maker. You can delete your account with everything in it at any time."
+      },
+      "whatsapp": {
+        "q": "What do I need for WhatsApp?",
+        "a": "A plan that includes WhatsApp, and a WhatsApp Business number at Meta. OmniAI shows the steps for connecting it. Meta may charge for some messages; you pay that to Meta directly."
+      },
+      "end": {
+        "q": "Can I stop at any time?",
+        "a": "Yes. Cancel in the app under Usage & Billing. A paid plan stays until the end of the month you paid for, and what you made is kept."
+      }
+    },
+    "last": "Give it one task today",
+    "pricing": {
+      "title": "Prices",
+      "body": "Start free. Take a plan when you need more, or only buy credits. Credits you buy do not end with the month.",
+      "notYet": "Paid plans cannot be bought in this currency yet. You can already use the free plan.",
+      "choose": "Choose {plan}",
+      "packs": "Credits without a plan",
+      "packsBody": "Pay once. They are used after the credits of your plan and stay until you have used them.",
+      "how": "What is a credit?",
+      "trouble": "The prices could not be loaded. Please reload the page."
+    }
   }
 }

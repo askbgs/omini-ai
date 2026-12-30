@@ -88,7 +88,13 @@ Needs no variables, only `AI_ENCRYPTION_KEY` on omniai-api and a public https ad
 
 Need no variables, only `AI_ENCRYPTION_KEY` on omniai-api. Documents that workflows make also need the storage. Forms live at `APP_URL/f/<code>`,
 webhooks at `APP_URL/api/v1/hooks/<code>`. For Google, a platform administrator enters an OAuth client under **Administration → Google**; the page
-lists the steps and the redirect address. If `APP_URL` changes, add the new redirect address at Google.
+lists the steps and the redirect address. If `APP_URL` changes, add the new redirect addresses at Google.
+
+**Sign in with Google** uses the same client and is off at first. Add the second redirect address, `APP_URL/api/v1/auth/google/callback`, publish the app at Google under
+*Audience*, then turn it on under **Administration → Google**. This needs no review by Google.
+
+**Google Search.** Open [Search Console](https://search.google.com/search-console), add the domain, enter the TXT record it shows at your DNS provider, and
+submit `APP_URL/sitemap.xml` under *Sitemaps*. Pages usually appear after some days.
 
 ## Personal assistant
 

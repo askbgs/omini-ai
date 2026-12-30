@@ -61,7 +61,7 @@ describe('errors', () => {
     await mine.stop();
     const [row] = await t.prisma.errorGroup.findMany();
     expect(JSON.stringify(row)).not.toMatch(/Secret Name|secret-person/);
-    expect(row!.message).toContain('is missing');
+    expect(row!.message).toContain('Unknown argument');
   });
 
   it('wait while the database is away, and open again when they return after being solved', async () => {

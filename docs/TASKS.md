@@ -140,6 +140,13 @@
 - [x] All tests on GitHub at every push; packages in production without known weaknesses
 - [x] OPERATIONS.md
 
+## After phase 10
+
+- [x] Paddle; terms, privacy and refund pages; code by email; deleting an account
+- [x] Home page and prices for visitors in three languages, with an address for each
+- [x] Sitemap, robots, language links, preview pictures for WhatsApp and Facebook
+- [x] Sign in with Google (tested against a stand-in)
+
 ## Acceptance
 
 The brief's definition of done. "Real" means tried with the real service. "Stand-in" means the whole way was tested by programs against a copy of the service that
@@ -161,6 +168,7 @@ answers as its documentation says; the real one has not been tried yet.
 | Plans and credits | ✅ | Real |
 | Payment messages are verified | ◐ | Stand-in. Needs PayHere's sandbox, then its approval |
 | Administration | ✅ | Real |
+| Sign in with Google | ◐ | Stand-in. Needs the second redirect address at Google and the switch |
 | Security tests, browser tests | ✅ | At every push |
 | Live on Railway | ✅ | |
 | Documentation | ✅ | |

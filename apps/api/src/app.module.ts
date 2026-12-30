@@ -30,10 +30,11 @@ import { ChatController, SharedChatController } from './modules/chat/chat.contro
 import { ChatService } from './modules/chat/chat.service.js';
 import { GenerationService } from './modules/chat/generation.service.js';
 import { AdminBillingController } from './modules/billing/admin-billing.controller.js';
+import { GoogleLoginController } from './modules/google-login/google-login.controller.js';
 import { AccountClock } from './modules/account/clock.js';
 import { AccountController } from './modules/account/account.controller.js';
 import { AccountService } from './modules/account/account.service.js';
-import { BillingController, BillingWebhookController, PaddlePageController } from './modules/billing/billing.controller.js';
+import { BillingController, BillingWebhookController, PaddlePageController, PricesController } from './modules/billing/billing.controller.js';
 import { BillingService } from './modules/billing/billing.service.js';
 import { BillingClock } from './modules/billing/clock.js';
 import { PlansService } from './modules/billing/plans.service.js';
@@ -117,8 +118,11 @@ export class WorkflowsModule {}
 @Module({ imports: [CoreModule, AiModule, KnowledgeModule, AgentsModule, IntegrationsModule], controllers: [AssistantController], providers: [AssistantService, AssistantClock] })
 export class AssistantModule {}
 
-@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, PaddlePageController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock], exports: [BillingService] })
+@Module({ imports: [CoreModule, AiModule], controllers: [BillingWebhookController, PaddlePageController, PricesController, BillingController, AdminBillingController], providers: [BillingService, BillingSettings, BillingClock], exports: [BillingService] })
 export class BillingModule {}
+
+@Module({ imports: [CoreModule, IntegrationsModule], controllers: [GoogleLoginController] })
+export class GoogleLoginModule {}
 
 /** Knows all the others, because everything of a person has to go. */
 @Module({ imports: [CoreModule, BillingModule, IntegrationsModule, WhatsappModule], controllers: [AccountController], providers: [AccountService, AccountClock] })
@@ -127,5 +131,5 @@ export class AccountModule {}
 @Module({ imports: [CoreModule, AiModule], controllers: [PlatformController, PlatformAdminController, StatusController, MonitoringController], providers: [PlatformService, MonitoringService, Watch] })
 export class PlatformModule {}
 
-@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, AccountModule, PlatformModule] })
+@Module({ imports: [InfraModule, SwitchModule, CoreModule, AiModule, ChatModule, KnowledgeModule, AgentsModule, MediaModule, WhatsappModule, IntegrationsModule, WorkflowsModule, AssistantModule, BillingModule, AccountModule, GoogleLoginModule, PlatformModule] })
 export class AppModule {}

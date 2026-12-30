@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
-  changePasswordSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, twoStepConfirmSchema, twoStepEnableSchema, twoStepSetupSchema, type AuditItem, registerSchema, resetPasswordSchema, emailCodeSchema, sendCodeSchema, type SessionItem,
+  changePasswordSchema, forgotPasswordSchema, loginCodeSchema, loginSchema, twoStepConfirmSchema, twoStepEnableSchema, twoStepSetupSchema, type AuditItem, registerSchema, resetPasswordSchema, emailCodeSchema, sendCodeSchema, setPasswordSchema, type SessionItem,
 } from '@omniai/shared';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
@@ -115,6 +115,12 @@ export class AuthController {
   reset(@Ctx() ctx: RequestContext, @Body(new ZodPipe(resetPasswordSchema)) body: z.output<typeof resetPasswordSchema>) {
     return this.auth.resetPassword(ctx, body.token, body.password);
   }
+
+  @Post('set-password')
+  @HttpCode(204)
+  @RateLimit(10, 900)
+  @DocBody(setPasswordSchema)
+  setPassword(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(setPasswordSchema)) { newPassword }: z.output<typeof setPasswordSchema>) { return this.auth.setPassword(ctx, newPassword); }
 
   @Post('change-password')
   @HttpCode(204)

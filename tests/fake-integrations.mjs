@@ -132,7 +132,7 @@ export async function handleOutside(req, res, url, state, json) {
     const back = new URL(url.searchParams.get('redirect_uri'));
     back.searchParams.set('state', url.searchParams.get('state'));
     if (g.refused) back.searchParams.set('error', 'access_denied'); else back.searchParams.set('code', 'good-code');
-    g.scope = url.searchParams.get('scope');
+    g.scope = url.searchParams.get('scope'); g.nonce = url.searchParams.get('nonce'); g.clientId = url.searchParams.get('client_id');
     return res.writeHead(302, { location: back.href }).end();
   }
   if (path === 'token') {
@@ -141,6 +141,8 @@ export async function handleOutside(req, res, url, state, json) {
     if (body.grant_type === 'refresh_token') { g.refreshes++; return json(200, { access_token: 'ga-fresh', expires_in: 3599 }); }
     const { createHash } = await import('node:crypto');
     if (body.code !== 'good-code' || createHash('sha256').update(body.code_verifier).digest('base64url') !== g.challenge) return json(400, { error: 'invalid_grant', error_description: 'Bad code' });
+    // Signing in: who it is, and nothing lasting.
+    if (g.scope === 'openid email profile') return json(200, { access_token: 'ga-login', expires_in: 3599, id_token: `x.${Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: g.clientId, nonce: g.nonce, exp: Math.floor(Date.now() / 1000) + 3600, sub: '1001', email: 'nimal@gmail.com', email_verified: true, name: 'Nimal Perera', ...g.person })).toString('base64url')}.y` });
     return json(200, { access_token: 'ga-first', refresh_token: 'gr-1', expires_in: 3599, scope: g.services ?? g.scope });
   }
   if (path === 'revoke') { g.revoked.push(url.searchParams.get('token')); return json(200, {}); }

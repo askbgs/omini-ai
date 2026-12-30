@@ -6,9 +6,11 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button, ErrorNote, Field, Skeleton } from '@/components/ui';
+import mark from '@/assets/google.svg';
 import { api } from '@/lib/api';
 import { useApiForm } from '@/lib/use-api-form';
 import { setCookie } from '@/lib/utils';
@@ -39,6 +41,21 @@ export function PasswordField(props: Omit<ComponentProps<typeof Field>, 'trailin
   );
 }
 
+/** A plain link, because Google's page takes over from here. */
+function GoogleButton({ next }: { next: string }) {
+  const t = useTranslations('auth'), locale = useLocale();
+  return (
+    <div className="mb-6">
+      <Button asChild variant="secondary" className="w-full"><a href={`/api/v1/auth/google/start?locale=${locale}${next === '/' ? '' : `&next=${encodeURIComponent(next)}`}`}><Image src={mark} alt="" unoptimized className="size-5" />{t('google')}</a></Button>
+      <p className="mt-3 text-sm text-muted"><Agree text="agree" /></p>
+      <p className="mt-6 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{t('or')}</p>
+    </div>
+  );
+}
+function Agree({ text }: { text: 'agree' | 'register.agree' }) {
+  return useTranslations('auth').rich(text, { terms: (c) => <TextLink href="/terms">{c}</TextLink>, privacy: (c) => <TextLink href="/privacy">{c}</TextLink> });
+}
+
 /** The second step: a code from the app, or a recovery code. */
 function LoginCode({ ticket, next, back }: { ticket: string; next: string; back: () => void }) {
   const t = useTranslations('auth');
@@ -57,9 +74,13 @@ function LoginCode({ ticket, next, back }: { ticket: string; next: string; back:
   );
 }
 
-export function LoginForm({ next, deleted = false }: { next: string; deleted?: boolean }) {
+const PROBLEMS = ['GOOGLE_NOT_READY', 'GOOGLE_PASSWORD', 'REGISTRATION_CLOSED', 'ACCOUNT_SUSPENDED', 'RATE_LIMITED'] as const;
+export function LoginForm({ next, deleted = false, google = false, problem }: { next: string; deleted?: boolean; google?: boolean; /** What went wrong on the way back from Google. */ problem?: string }) {
   const t = useTranslations('auth');
+  const errors = useTranslations('errors');
   const [ticket, setTicket] = useState<string | null>(null);
+  // Back from Google, and this account also asks for a code.
+  useEffect(() => { const m = /^#code=([\w.-]{20,200})$/.exec(location.hash)?.[1]; if (m) { history.replaceState(null, '', location.pathname + location.search); setTicket(m); } }, []);
   const form = useApiForm<LoginInput>({
     schema: loginSchema, defaultValues: { email: '', password: '' },
     submit: async (body) => { const r = await api<{ ticket: string } | undefined>('/auth/login', { method: 'POST', body }); if (r) setTicket(r.ticket); else await enter(next); },
@@ -69,6 +90,8 @@ export function LoginForm({ next, deleted = false }: { next: string; deleted?: b
     <>
       <Title>{t('login.title')}</Title>
       {deleted && <p role="status" className="mb-5 rounded-2xl bg-panel p-4 text-sm">{t('login.deleted')}</p>}
+      {problem && <p role="alert" className="mb-5 rounded-2xl bg-bad/10 p-4 text-sm">{errors(PROBLEMS.find((p) => p === problem) ?? 'GOOGLE_LOGIN')}</p>}
+      {google && <GoogleButton next={next} />}
       <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
         {form.mutation.error && <ErrorNote error={form.mutation.error} />}
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
@@ -87,7 +110,7 @@ export function Closed({ next }: { next: string }) {
   return <><Title>{t('closed.title')}</Title><p className="mb-6 text-muted">{t('closed.body')}</p><Button asChild className="w-full"><Link href={withNext('/login', next)}>{t('login.submit')}</Link></Button></>;
 }
 
-export function RegisterForm({ next, email = '' }: { next: string; email?: string }) {
+export function RegisterForm({ next, email = '', google = false }: { next: string; email?: string; google?: boolean }) {
   const t = useTranslations('auth');
   const locale = useLocale();
   const form = useApiForm<RegisterInput>({
@@ -97,13 +120,14 @@ export function RegisterForm({ next, email = '' }: { next: string; email?: strin
   return (
     <>
       <Title>{t('register.title')}</Title>
+      {google && <GoogleButton next={next} />}
       <form method="post" onSubmit={form.onSubmit} noValidate className="space-y-4">
         {form.mutation.error && <ErrorNote error={form.mutation.error} />}
         <Field label={t('name')} autoComplete="name" {...form.field('name')} />
         <Field label={t('email')} type="email" autoComplete="email" {...form.field('email')} />
         <PasswordField label={t('password')} autoComplete="new-password" hint={t('passwordHint')} {...form.field('password')} />
         <Button type="submit" className="w-full" busy={form.mutation.isPending || form.mutation.isSuccess}>{t('register.submit')}</Button>
-        <p className="text-sm text-muted">{t.rich('register.agree', { terms: (c) => <TextLink href="/terms">{c}</TextLink>, privacy: (c) => <TextLink href="/privacy">{c}</TextLink> })}</p>
+        {!google && <p className="text-sm text-muted"><Agree text="register.agree" /></p>}
       </form>
       <p className="mt-5 text-sm text-muted">{t('register.other')} <TextLink href={withNext('/login', next)}>{t('login.submit')}</TextLink></p>
     </>

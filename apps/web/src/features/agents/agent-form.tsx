@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Button, Card, CheckRow, ErrorNote, Field, PageTitle, SelectField, Skeleton, TextArea } from '@/components/ui';
-import { LANGUAGE_NAMES } from '@/components/language';
+import { LANGUAGE_NAMES } from '@/lib/languages';
 import { useToast } from '@/components/ui/toast';
 import { useOrgQuery, useWorkspace } from '@/features/shell/workspace';
 import { api } from '@/lib/api';

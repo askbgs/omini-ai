@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { siteRoute } from '@/lib/site';
 
 /**
  * Forwards /api to the private API service, so browser and API share one origin: cookies stay
@@ -34,10 +35,17 @@ export function proxy(request: NextRequest) {
     ...(paddle ? [`frame-src https://buy.paddle.com https://sandbox-buy.paddle.com ${stand}`.trim()] : []),
     "object-src 'none'", "base-uri 'self'", `form-action 'self' https://*.payhere.lk ${process.env.INTEGRATIONS_TEST_URL ?? ''}`.trim(), "frame-ancestors 'none'",
   ].join('; ');
+  // Pages for visitors have an address in each language, so that search engines find all of them. Whoever is signed in gets the dashboard at "/".
+  const signedIn = request.cookies.has('omniai_session') || request.cookies.has('__Host-omniai_session'), site = siteRoute(pathname, signedIn);
   const headers = new Headers(request.headers);
+  // Only from here, never from outside.
+  headers.delete('x-locale'); headers.delete('x-site');
+  if (site) { headers.set('x-site', site.page); if (site.locale) headers.set('x-locale', site.locale); }
   headers.set('x-path', pathname + search); // for the way back after confirming the address
   headers.set('content-security-policy', csp); // Next reads the nonce from here
-  const response = NextResponse.next({ request: { headers } });
+  const response = site ? NextResponse.rewrite(new URL(site.page + search, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
+  // So that signing up goes on in the language of the page.
+  if (site?.locale && request.cookies.get('locale')?.value !== site.locale) response.cookies.set('locale', site.locale, { path: '/', maxAge: 31_536_000, sameSite: 'lax', secure: !!home && home.protocol === 'https:' });
   response.headers.set('content-security-policy', csp);
   return response;
 }
