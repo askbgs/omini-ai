@@ -6,6 +6,7 @@ generated
 .env.*
 !.env.example
 .outbox
+.speech
 test-results
 playwright-report
 *.tsbuildinfo

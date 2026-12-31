@@ -1,8 +1,11 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { TinyAsr } from '@omniai/ai';
+import type { Env } from '@omniai/shared/server';
+import type { Logger } from 'pino';
 import { AccessGuard } from './common/access.guard.js';
 import { ErrorFilter } from './common/http.js';
-import { InfraModule } from './common/infra.module.js';
+import { ENV, InfraModule, LOGGER } from './common/infra.module.js';
 import { RateLimiter } from './common/rate-limiter.js';
 import { AgentRunner } from './modules/agents/agent-runner.js';
 import { AgentExecutionsController, AgentsController } from './modules/agents/agents.controller.js';
@@ -89,7 +92,7 @@ export class SwitchModule {}
 })
 export class CoreModule {}
 
-@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService, TextService], exports: [AiService, TextService] })
+@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService, TextService, { provide: TinyAsr, inject: [ENV, LOGGER], useFactory: (env: Env, logger: Logger) => new TinyAsr(env.SPEECH_DIR, (err) => logger.error({ err }, 'speech recognition stopped')) }], exports: [AiService, TextService, TinyAsr] })
 export class AiModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ChatController, SharedChatController], providers: [ChatService, GenerationService] })

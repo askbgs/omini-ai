@@ -1,8 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { AiError, getSpeechModel, toMillicredits } from '@omniai/ai';
+import { AiError, getSpeechModel, readSpeech, TinyAsr, TINYASR, toMillicredits, type Heard } from '@omniai/ai';
 import { CreditsService, type Assistant, type AssistantRoutine, type PersonalMemory, type PersonalTask, type Reminder, type Tx } from '@omniai/database';
 import {
-  fromWall, MAX_PERSONAL_MEMORIES, MAX_ROUTINES, MAX_SPEECH_SECONDS, MILLICREDITS, nextRoutine, toWall, type AgentConfig, type assistantSettingsSchema, type AssistantOverview, type ErrorCode, type MemoryKind, type PersonalMemoryItem, type personalTaskSchema,
+  fromWall, LOCALES, MAX_PERSONAL_MEMORIES, MAX_ROUTINES, MAX_SPEECH_SECONDS, MILLICREDITS, nextRoutine, toWall, type AgentConfig, type assistantSettingsSchema, type AssistantOverview, type ErrorCode, type Locale, type MemoryKind, type PersonalMemoryItem, type personalTaskSchema,
   type personalTaskUpdateSchema, type PersonalTaskItem, type ReminderItem, type Repeat, type RoutineItem, type routineSchema, type RoutineSchedule, type routineUpdateSchema,
 } from '@omniai/shared';
 import type { Env } from '@omniai/shared/server';
@@ -31,7 +31,7 @@ const KIND_NAMES: Record<MemoryKind, string> = { PREFERENCE: 'Preferences', WORK
 export class AssistantService implements OnModuleInit, PersonalAgent {
   constructor(
     private readonly db: Database, private readonly runner: AgentRunner, private readonly ai: AiService, private readonly text: TextService, private readonly credits: CreditsService, private readonly accounts: AccountsService,
-    private readonly knowledge: KnowledgeService, private readonly mail: MailService, private readonly audit: AuditService, @Inject(ENV) private readonly env: Env,
+    private readonly knowledge: KnowledgeService, private readonly mail: MailService, private readonly audit: AuditService, private readonly tinyAsr: TinyAsr, @Inject(ENV) private readonly env: Env,
   ) {}
   onModuleInit() { this.runner.personal = this; }
 
@@ -239,7 +239,9 @@ export class AssistantService implements OnModuleInit, PersonalAgent {
   async transcribe(ctx: OrgContext, mimeType: string, data: Buffer): Promise<{ text: string }> {
     const format = SPEECH_FORMATS[mimeType.split(';')[0]!.trim().toLowerCase()];
     if (!format) throw new AppError(415, 'FILE_UNSUPPORTED');
-    const startedAt = performance.now(), [provider, settings, model, language] = await Promise.all([this.ai.provider(), this.ai.settings(), getSpeechModel(this.db.system), this.db.tenant(ctx.org.id, async (tx) => (await this.row(tx, ctx)).language)]);
+    const startedAt = performance.now(), [model, language] = await Promise.all([getSpeechModel(this.db.system), this.db.tenant(ctx.org.id, async (tx) => (await this.row(tx, ctx)).language)]);
+    if (model === TINYASR) return this.hear(ctx, data, language, startedAt);
+    const [provider, settings] = await Promise.all([this.ai.provider(), this.ai.settings()]);
     const most = toMillicredits(MAX_SPEECH_SECONDS * USD_PER_SECOND, settings) || 1n;
     const hold = await this.db.tenant(ctx.org.id, (tx) => this.credits.reserve(tx, ctx.org.id, { amount: most, module: 'assistant', idempotencyKey: `speech:${randomUUID()}` }));
     let result: Awaited<ReturnType<typeof provider.transcribe>> | null = null, failure: AiError | null = null;
@@ -253,6 +255,20 @@ export class AssistantService implements OnModuleInit, PersonalAgent {
     if (failure) throw new AppError(503, ['MODEL_UNAVAILABLE', 'AI_REJECTED'].includes(failure.code) ? 'SPEECH_UNAVAILABLE' : this.ai.shownCode(failure.code, ctx.user.platformRole));
     if (!result!.text) throw new AppError(422, 'SPEECH_EMPTY');
     return { text: result!.text.slice(0, 20_000) };
+  }
+
+  /** On our own server: nothing leaves it, and nobody pays. */
+  private async hear(ctx: OrgContext, data: Buffer, language: string, startedAt: number): Promise<{ text: string }> {
+    const sound = readSpeech(data);
+    if (!sound) throw new AppError(415, 'FILE_UNSUPPORTED');
+    if (sound.length > (MAX_SPEECH_SECONDS + 5) * 16_000) throw new AppError(413, 'FILE_TOO_LARGE');
+    const own = (LOCALES as readonly string[]).includes(language) ? (language as Locale) : null;
+    let heard: Heard | null = null, failure: AiError | null = null;
+    try { heard = await this.tinyAsr.hear({ sound, language: own, fallback: ctx.user.locale }); } catch (e) { failure = e instanceof AiError ? e : new AiError('AI_UNAVAILABLE', (e as Error).message); }
+    await this.db.tenant(ctx.org.id, (tx) => tx.usageRecord.create({ data: { organizationId: ctx.org.id, userId: ctx.user.id, module: 'assistant', provider: 'TINYASR', model: TINYASR, status: failure ? 'FAILED' : 'COMPLETE', errorCode: failure?.code ?? null, inputTokens: 0, outputTokens: 0, costUsd: '0', costExact: true, millicredits: 0n, durationMs: Math.round(performance.now() - startedAt), requestId: ctx.requestId } }));
+    if (failure) throw new AppError(503, failure.code === 'AI_BUSY' ? 'AI_BUSY' : 'SPEECH_UNAVAILABLE');
+    if (!heard!.text) throw new AppError(422, 'SPEECH_EMPTY');
+    return { text: heard!.text.slice(0, 20_000) };
   }
 
   personalDocuments(ctx: OrgContext) { return this.knowledge.personal(ctx); }

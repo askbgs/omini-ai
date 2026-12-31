@@ -135,7 +135,7 @@ function SpeechModel() {
         {(save.error ?? error) && <ErrorNote error={save.error ?? error} />}
         <SelectField label={t('admin.speechModelLabel')} hint={t('admin.speechModelHint')} value={now} disabled={!data} onChange={(e) => setModel(e.target.value)}>
           {data && !data.models.some((m) => m.externalId === data.model) && <option value={data.model}>{data.model}</option>}
-          {data?.models.map((m) => <option key={m.externalId} value={m.externalId}>{m.name}</option>)}
+          {data?.models.map((m) => <option key={m.externalId} value={m.externalId}>{m.own ? t('admin.speechOwn', { name: m.name }) : m.name}</option>)}
         </SelectField>
         <Button type="submit" busy={save.isPending} disabled={!data || now === data.model}>{t('common.save')}</Button>
       </form>

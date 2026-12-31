@@ -901,11 +901,12 @@
     "tabMicrosoft": "Microsoft",
     "speechModel": "Voice",
     "speechModelLabel": "Model that turns speech into text",
-    "speechModelHint": "Used when people talk to their assistant. Try it with Tamil and Sinhala before you decide.",
+    "speechModelHint": "Used when people talk to their assistant. TinyASR runs on your own server: recordings go to nobody, and nobody pays credits for them. The others run at OpenRouter and cost credits.",
     "tabBilling": "Billing",
     "tabPayments": "Payments",
     "tabWorkspaces": "Workspaces",
-    "tabGateways": "Payment set-up"
+    "tabGateways": "Payment set-up",
+    "speechOwn": "{name} (on your own server, free)"
   },
   "adminEmail": {
     "title": "Email settings",

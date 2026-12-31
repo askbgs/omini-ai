@@ -98,7 +98,8 @@ submit `APP_URL/sitemap.xml` under *Sitemaps*. Pages usually appear after some d
 
 ## Personal assistant
 
-Tasks, reminders, memory, scheduled tasks, voice and calendar links work at once. Voice uses the OpenRouter key; the model is chosen under
+Tasks, reminders, memory, scheduled tasks, voice and calendar links work at once. Voice runs on the API service itself (TinyASR; `api.Dockerfile`
+fetches 120 MB of fixed, checksummed files with `scripts/fetch-speech.mjs`) and needs no key. While people speak it adds up to 400 MB of memory. The model is chosen under
 Administration → AI. For Google Calendar and Gmail, switch on the Google Calendar API and the Gmail API in the project entered under Administration →
 Google (the redirect address stays the same). For Outlook, enter an app under Administration → Microsoft; the page lists the steps.
 

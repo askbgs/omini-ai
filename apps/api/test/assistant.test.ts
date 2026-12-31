@@ -1,7 +1,11 @@
-import { resolveProvider, syncModels } from '@omniai/ai';
+import { resolveProvider, syncModels, TinyAsr } from '@omniai/ai';
 import { addDays, fromWall, nextReminder, toWall, type AgentRunEvent, type AssistantOverview, type CalendarEvents, type PersonalAccounts, type PersonalMemoryItem, type PersonalTaskItem, type ReminderItem, type RoutineItem, type RunItem } from '@omniai/shared';
 import { aiConfig, loadEnv, QUEUES, type EmailJob } from '@omniai/shared/server';
 import { Queue } from 'bullmq';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript, shared with the browser tests
 import { calendarFile, newOutside } from '../../../tests/fake-integrations.mjs';
@@ -212,7 +216,8 @@ describe('conversation', () => {
 
 describe('voice', () => {
   const say = (content: string, type = 'audio/webm;codecs=opus', who = me()) => t.api('post', '/assistant/transcribe', who).attach('file', Buffer.from(content), { filename: 'speech', contentType: type });
-  it('turns speech into text and charges what it cost', async () => {
+  it('turns speech into text at OpenRouter and charges what it cost', async () => {
+    await t.prisma.systemSetting.upsert({ where: { key: 'speech' }, create: { key: 'speech', value: { model: 'openai/gpt-4o-transcribe' } }, update: {} });
     const before = await t.prisma.creditWallet.findUniqueOrThrow({ where: { organizationId: boss.org } });
     expect((await say('sound').expect(200)).body).toEqual({ text: 'Remind me to call Kumar' });
     expect(fake.state.speech.at(-1)).toMatchObject({ model: 'openai/gpt-4o-transcribe', input_audio: { format: 'webm' } });
@@ -231,11 +236,57 @@ describe('voice', () => {
   });
   it('lets the administrator choose the model', async () => {
     await t.api('get', '/admin/ai/speech', { cookie: nila.cookie }).expect(403);
-    expect((await get<{ models: unknown[] }>('/admin/ai/speech', { cookie: boss.cookie } as never)).models).toHaveLength(2);
+    expect((await get<{ models: unknown[] }>('/admin/ai/speech', { cookie: boss.cookie } as never)).models.filter((m) => !(m as { own?: true }).own)).toHaveLength(2);
     await t.api('put', '/admin/ai/speech', { cookie: boss.cookie, body: { model: 'nobody/none' } }).expect(409);
     await t.api('put', '/admin/ai/speech', { cookie: boss.cookie, body: { model: 'openai/whisper-1' } }).expect(204);
     await say('sound').expect(200);
     expect(fake.state.speech.at(-1)!.model).toBe('openai/whisper-1');
+  });
+});
+
+describe.skipIf(!existsSync(process.env.SPEECH_DIR!))('voice on our own server', () => {
+  const speech = readFileSync(fileURLToPath(new URL('../../../tests/files/speech.wav', import.meta.url))), at = speech.indexOf('data') + 8;
+  const wav = (sound: Buffer) => { const b = Buffer.concat([speech.subarray(0, at), sound]); b.writeUInt32LE(sound.length, at - 4); return b; };
+  const say = (content: Buffer, type = 'audio/wav') => t.api('post', '/assistant/transcribe', me()).attach('file', content, { filename: 'speech', contentType: type });
+  const balance = async () => (await t.prisma.creditWallet.findUniqueOrThrow({ where: { organizationId: boss.org } })).balance;
+  const heard = 'And so my fellow Americans. Ask not what your country can do for you. Ask what you can do for your country.';
+
+  it('is what everybody gets unless an administrator chooses otherwise, and costs nothing', async () => {
+    await t.prisma.systemSetting.deleteMany({ where: { key: 'speech' } });
+    const before = await balance(), asked = fake.state.speech.length;
+    expect((await say(speech).expect(200)).body).toEqual({ text: heard });
+    expect(await balance()).toBe(before);
+    expect(fake.state.speech).toHaveLength(asked); // OpenRouter heard nothing
+    expect(await t.prisma.usageRecord.findFirst({ where: { organizationId: boss.org, provider: 'TINYASR' }, orderBy: { createdAt: 'desc' } })).toMatchObject({ status: 'COMPLETE', millicredits: 0n, module: 'assistant' });
+  });
+  it('hears several people one after the other', async () => {
+    const all = await Promise.all([say(speech), say(wav(speech.subarray(at, at + 32_000 * 3))), say(speech)]);
+    expect(all.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect([all[0]!.body.text, all[2]!.body.text]).toEqual([heard, heard]);
+    expect(all[1]!.body.text).toContain('fellow Americans');
+  });
+  it('says so when nobody speaks, and refuses what it cannot read', async () => {
+    expect((await say(wav(Buffer.alloc(64_000))).expect(422)).body.error.code).toBe('SPEECH_EMPTY');
+    expect((await say(wav(Buffer.alloc(0))).expect(422)).body.error.code).toBe('SPEECH_EMPTY');
+    await say(Buffer.from('RIFF but not really a sound file at all, only words')).expect(415);
+    await say(Buffer.from('x'), 'audio/webm').expect(415);
+    const wide = Buffer.from(speech); wide.writeUInt32LE(44_100, 24); await say(wide).expect(415);
+    await say(speech).expect(200); // still well afterwards
+  });
+  it('can be chosen again by the administrator, even while OpenRouter is away', async () => {
+    const view = await get<{ model: string; models: { externalId: string; own?: true }[] }>('/admin/ai/speech', { cookie: boss.cookie } as never);
+    expect(view).toMatchObject({ model: 'telegram/tinyasr' });
+    expect(view.models[0]).toMatchObject({ externalId: 'telegram/tinyasr', own: true });
+    await t.api('put', '/admin/ai/speech', { cookie: boss.cookie, body: { model: 'telegram/tinyasr' } }).expect(204);
+  });
+  it('survives a broken installation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'speech-')); writeFileSync(join(dir, 'tinyasr-relaxed.wasm'), 'broken');
+    const errors: string[] = [], bad = new TinyAsr(dir, (e) => errors.push(e.message)), job = { sound: new Float32Array(16_000), language: null, fallback: 'en' as const };
+    const both = await Promise.allSettled([bad.hear(job), bad.hear(job)]);
+    expect(both.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    expect(errors).toHaveLength(2);
+    await bad.close();
+    await expect(new TinyAsr(undefined).hear(job)).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
   });
 });
 

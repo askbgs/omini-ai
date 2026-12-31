@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { newEmail, register } from './helpers';
 
-// A pretended microphone, so that speaking is tested with a real recording.
-test.use({ launchOptions: { executablePath: process.env.CHROME_PATH, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
+// A pretended microphone that plays a real voice, so that speaking is tested from the browser to the words.
+test.use({ launchOptions: { executablePath: process.env.CHROME_PATH, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${resolve('tests/files/speech.wav')}`] } });
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const email = newEmail('nila');
@@ -24,9 +25,9 @@ test('speak, and let the assistant add a task and remember something', async () 
   await page.getByRole('link', { name: 'Personal Assistant' }).click();
   await expect(page.getByRole('heading', { name: 'Hello, Nila' })).toBeVisible();
   await page.getByRole('button', { name: 'Speak', exact: true }).click();
-  await expect(page.getByRole('timer')).toHaveText(/0:0[1-3]/);
+  await expect(page.getByRole('timer')).toHaveText(/0:0[4-6]/);
   await page.getByRole('button', { name: 'Stop and use what I said' }).click();
-  await expect(box()).toHaveValue('Remind me to call Kumar');
+  await expect(box()).toHaveValue(/fellow Americans/, { timeout: 15_000 });
 
   await say(`<<add_task {"title":"Order tea cups","due":"${day(0)}","priority":"HIGH"}>><<remember {"kind":"PREFERENCE","fact":"Likes short answers"}>>`);
   const card = page.getByRole('alert').filter({ hasText: 'May I do this?' });

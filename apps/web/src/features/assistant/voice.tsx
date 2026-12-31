@@ -8,6 +8,19 @@ import { useToast } from '@/components/ui/toast';
 import { useWorkspace } from '@/features/shell/workspace';
 import { ApiError } from '@/lib/api';
 
+/** One plain kind of sound for every browser: WAV, one channel, 16 kHz, which is all that speech needs. */
+async function plain(recording: Blob): Promise<Blob> {
+  try {
+    const sound = await new OfflineAudioContext(1, 1, 16_000).decodeAudioData(await recording.arrayBuffer()), n = sound.length, view = new DataView(new ArrayBuffer(44 + n * 2));
+    const word = (at: number, s: string) => { for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); };
+    word(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); word(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, 16_000, true); view.setUint32(28, 32_000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); word(36, 'data'); view.setUint32(40, n * 2, true);
+    const channels = Array.from({ length: sound.numberOfChannels }, (_, c) => sound.getChannelData(c));
+    for (let i = 0; i < n; i++) { let v = 0; for (const c of channels) v += c[i]!; view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v / channels.length)) * 32_767, true); }
+    return new Blob([view], { type: 'audio/wav' });
+  } catch { return recording; } // an old browser: the server decides whether it can read it
+}
+
 /** Records, stops by itself after two minutes, and hands over the words. */
 export function MicButton({ disabled, onText }: { disabled: boolean; onText: (text: string) => void }) {
   const t = useTranslations('asst');
@@ -29,7 +42,7 @@ export function MicButton({ disabled, onText }: { disabled: boolean; onText: (te
     setState('sending');
     try {
       const body = new FormData();
-      body.append('file', sound, 'speech');
+      body.append('file', await plain(sound), 'speech');
       const res = await fetch('/api/v1/assistant/transcribe', { method: 'POST', body, headers: { 'x-organization-id': org.id } }).catch(() => { throw new ApiError('NETWORK'); });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new ApiError(json?.error?.code ?? 'SERVICE_UNAVAILABLE');

@@ -17,6 +17,8 @@ Integration tests use a real Postgres and Redis. They **delete and recreate** th
 (default `omniai_test` on localhost:5432; the name must end in `_test`) and clear the Redis database in `TEST_REDIS_URL`
 (default `localhost:6379/15`).
 
+Speech is recognised for real in tests: `node scripts/fetch-speech.mjs .speech` once (120 MB); without it the server tests of it are left out.
+`tests/files/speech.wav` is a public domain recording (John F. Kennedy, 1961). To speak in development, set `SPEECH_DIR`.
 Tests never call OpenRouter: `tests/fake-openrouter.mjs` speaks the same protocol, including errors, stops and missing costs.
 The API tests start it themselves. For the browser tests, run it and start the stack with
 `OPENROUTER_BASE_URL=http://localhost:4555/api/v1`, an `AI_ENCRYPTION_KEY`, and an empty database; `DATABASE_URL` and the `psql` command must

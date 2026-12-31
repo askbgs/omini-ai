@@ -32,6 +32,8 @@ const envSchema = z
     AI_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64 (openssl rand -base64 32)').optional(),
     OPENROUTER_API_KEY: z.string().optional(),
     OPENROUTER_BASE_URL: z.url().optional(),
+    /** Folder with TinyASR, made by scripts/fetch-speech.mjs. Without it, only OpenRouter can turn speech into text. */
+    SPEECH_DIR: z.string().optional(),
     /** Tests only: comma-separated host:port pairs that agents and knowledge bases may read although they are private. */
     PRIVATE_FETCH_HOSTS: z.string().default('').transform((v) => v.split(',').filter(Boolean)),
     /** Where pictures and videos are kept. Without all four, the studios say that storage is not set up. */

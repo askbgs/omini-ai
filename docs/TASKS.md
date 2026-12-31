@@ -84,6 +84,8 @@
 - [x] Scheduled tasks with ideas for a daily summary, the week ahead and a mail check
 - [x] Google Calendar, Outlook calendar, any iCal link; Gmail and Outlook mail, each person for themselves
 - [x] Speaking and reading aloud; the administrator chooses the voice model
+- [x] Speech to text on our own server (TinyASR), free of credits. Measured: a clear English recording word for word, clear Tamil nearly perfect,
+      studio Sinhala 6% wrong letters. Not measured: noisy rooms, and Tamil mixed with English
 - [x] Personal documents
 - [ ] First run with real Google and Microsoft accounts and a real voice model (everything so far used stand-ins)
 - [ ] Google's review, and its yearly security assessment before customers can let the assistant read Gmail

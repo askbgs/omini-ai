@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 // Tests run against the compiled app (`pnpm build` first), a real Postgres and a real Redis.
@@ -15,6 +16,8 @@ export default defineConfig({
       APP_URL: 'http://localhost:3000',
       EMAIL_TRANSPORT: 'file',
       LOG_LEVEL: 'silent',
+      // Made by scripts/fetch-speech.mjs. The tests that need it are left out when it is not there.
+      SPEECH_DIR: fileURLToPath(new URL('../../.speech', import.meta.url)),
       TRUST_PROXY_HOPS: '1',
       AI_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
       RESEND_BASE_URL: 'http://localhost:4556/resend',

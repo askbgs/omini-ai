@@ -12,7 +12,8 @@ logs="$(mktemp -d)"
 export DATABASE_URL="$admin/omniai_e2e" REDIS_URL="$redis" APP_URL=http://localhost:3000 EMAIL_TRANSPORT=file EMAIL_OUTBOX_DIR="$logs/outbox" PRIVATE_FETCH_HOSTS=localhost:4555 \
   OPENROUTER_API_KEY=sk-test AI_ENCRYPTION_KEY="$(printf 'k%.0s' {1..32} | base64)" OPENROUTER_BASE_URL=http://localhost:4555/api/v1 RESEND_BASE_URL=http://localhost:4555/resend \
   S3_ENDPOINT=http://localhost:4555/s3 S3_BUCKET=test-media S3_ACCESS_KEY_ID=test-key S3_SECRET_ACCESS_KEY=test-secret S3_PATH_STYLE=true MEDIA_ORIGIN=http://localhost:4555 \
-  INTEGRATIONS_TEST_URL=http://localhost:4555 META_GRAPH_URL=http://localhost:4555/graph
+  SPEECH_DIR="$PWD/.speech" INTEGRATIONS_TEST_URL=http://localhost:4555 META_GRAPH_URL=http://localhost:4555/graph
+node scripts/fetch-speech.mjs .speech # speech is recognised for real, by the engine that everybody gets
 pids=()
 stop() { [ ${#pids[@]} -gt 0 ] && kill "${pids[@]}" 2>/dev/null; wait 2>/dev/null; pids=(); }
 trap 'stop || true' EXIT

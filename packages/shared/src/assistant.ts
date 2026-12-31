@@ -74,7 +74,7 @@ export interface PersonalAccounts { accounts: PersonalAccountItem[]; googleReady
 export interface CalendarEvent { id: string; connectionId: string; calendar: string; title: string; allDay: boolean; /** Whole days are plain dates, and the end is the last day itself. */ starts: string; ends: string; location: string; notes: string; canWrite: boolean }
 export interface CalendarEvents { events: CalendarEvent[]; /** Calendars that could not be read just now. */ problems: { name: string; errorCode: ErrorCode }[] }
 export interface AdminMicrosoftOverview { clientId: string | null; hint: string | null; redirectUrl: string; encryptionReady: boolean }
-export interface AdminSpeech { model: string; models: { externalId: string; name: string }[] }
+export interface AdminSpeech { model: string; models: { externalId: string; name: string; /** Runs on our own server: no recording leaves it, and it costs nothing. */ own?: true }[] }
 
 // --- Time ---
 

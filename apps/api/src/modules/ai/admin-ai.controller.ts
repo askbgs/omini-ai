@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, estimateImageCost, estimateVideoCost, getEmbeddingSettings, getSpeechModel, SPEECH_SETTING, syncMediaModels, syncModels, type AiProvider, type ImageCapabilities, type ImagePricing, type VideoCapabilities, type VideoPricing } from '@omniai/ai';
+import { createProvider, credentialContext, EMBEDDING_SETTING, encryptSecret, estimateImageCost, estimateVideoCost, getEmbeddingSettings, getSpeechModel, SPEECH_SETTING, syncMediaModels, syncModels, TinyAsr, TINYASR, TINYASR_NAME, type AiProvider, type ImageCapabilities, type ImagePricing, type VideoCapabilities, type VideoPricing } from '@omniai/ai';
 import { adminModelsSchema, aiSettingsInputSchema, embeddingModelSchema, providerKeySchema, speechModelSchema, updateModelSchema, type AdminAiOverview, type AdminSpeech, type AdminMediaModelItem, type AdminModelItem, type EmbeddingModelItem } from '@omniai/shared';
 import { aiConfig, type Env } from '@omniai/shared/server';
 import type { Logger } from 'pino';
@@ -20,6 +20,7 @@ export class AdminAiController {
     private readonly db: Database,
     private readonly ai: AiService,
     private readonly audit: AuditService,
+    private readonly tinyAsr: TinyAsr,
     @Inject(ENV) private readonly env: Env,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
@@ -194,8 +195,10 @@ export class AdminAiController {
 
   @Get('speech')
   async speech(): Promise<AdminSpeech> {
-    const [model, provider] = await Promise.all([getSpeechModel(this.db.system), this.ai.provider()]);
-    return { model, models: (await provider.listSpeechModels()).sort((a, b) => a.name.localeCompare(b.name)) };
+    const model = await getSpeechModel(this.db.system), own = this.tinyAsr.installed ? [{ externalId: TINYASR, name: TINYASR_NAME, own: true as const }] : [];
+    // Our own needs no key, so it stays on the list when OpenRouter does not answer.
+    const others = await this.ai.provider().then((p) => p.listSpeechModels()).catch((e: unknown) => { if (own.length) return []; throw e; });
+    return { model, models: [...own, ...others.sort((a, b) => a.name.localeCompare(b.name))] };
   }
 
   /** Turns what people say to their assistant into text. */
@@ -203,7 +206,7 @@ export class AdminAiController {
   @HttpCode(204)
   @DocBody(speechModelSchema)
   async saveSpeech(@Ctx() ctx: AuthedContext, @Body(new ZodPipe(speechModelSchema)) value: z.output<typeof speechModelSchema>) {
-    if (!(await (await this.ai.provider()).listSpeechModels()).some((m) => m.externalId === value.model)) throw new AppError(409, 'MODEL_UNAVAILABLE');
+    if (value.model === TINYASR ? !this.tinyAsr.installed : !(await (await this.ai.provider()).listSpeechModels()).some((m) => m.externalId === value.model)) throw new AppError(409, 'MODEL_UNAVAILABLE');
     await this.db.system.$transaction(async (tx) => {
       await tx.systemSetting.upsert({ where: { key: SPEECH_SETTING }, create: { key: SPEECH_SETTING, value }, update: { value } });
       await this.audit.record(tx, ctx, 'admin.speech_changed', null, value);

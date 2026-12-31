@@ -190,7 +190,9 @@ and the keys to their mailbox out of it. Owners and administrators see none of i
 - **Calendars and mail.** Adapters in `integrations/personal-clients.ts`: Google Calendar, Outlook calendar, any iCal link (read only); Gmail, Outlook mail.
   Another calendar is one more object with `list` and, if it can write, `create`, `change` and `remove`. Each purpose is connected on its own, so a
   calendar never comes with the mail. Keys are encrypted and tied to their row. Microsoft replaces its key with every use, and the new one is stored.
-- **Voice.** The browser records up to two minutes, OpenRouter's transcription endpoint turns it into text, and the recording is not stored. The text goes
+- **Voice.** The browser records up to two minutes and sends WAV (16 kHz, one channel). TinyASR (Apache-2.0) turns it into text in a worker thread of the API, one
+  recording at a time, so it reaches no other company and costs no credits. It finds out by itself whether English, Tamil or Sinhala is spoken. The thread stops after
+  ten quiet minutes. An administrator can choose an OpenRouter model instead, which costs credits. The recording is never stored. The text goes
   into the box and is only sent by the person. Reading aloud uses a voice of the device, so it is free but depends on the device; many have none for Sinhala.
 - **Documents.** A knowledge base with an owner. Nobody else can find, open or share it.
 

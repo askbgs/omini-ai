@@ -30,6 +30,10 @@ jobs:
       - name: pg_dump for the backup test (not older than the database)
         run: sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y --no-install-recommends postgresql-client-18
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with: { path: .speech, key: "speech-${{ hashFiles('scripts/fetch-speech.mjs') }}" }
+      - name: Speech recognition
+        run: node scripts/fetch-speech.mjs .speech
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
