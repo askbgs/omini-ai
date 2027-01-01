@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { AiError, type ChatMessage } from '@omniai/ai';
 import { Prisma, type AiModel, type Tx, type WhatsappConnection, type WhatsappContact, type WhatsappMessage } from '@omniai/database';
-import { agentConfigSchema, type AgentConfig } from '@omniai/shared';
+import { agentConfigSchema, type AgentConfig, type Locale } from '@omniai/shared';
 import { forProvider, QUEUES, sha256, Storage, type Env, type WhatsappJob } from '@omniai/shared/server';
 import { Queue, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
@@ -11,6 +11,7 @@ import { AppError } from '../../common/errors.js';
 import { Database, ENV, LOGGER, REDIS } from '../../common/infra.module.js';
 import { Switchboard } from '../platform/switchboard.js';
 import { customerPrompt, HANDOVER } from '../agents/customer-prompt.js';
+import { SpeechService } from '../ai/speech.service.js';
 import { TextService } from '../ai/text.service.js';
 import { KnowledgeService } from '../knowledge/knowledge.service.js';
 import { WorkflowStarter } from '../workflows/starter.js';
@@ -47,7 +48,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
   private readonly storage: Storage | null;
 
   constructor(
-    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly knowledge: KnowledgeService, private readonly workflows: WorkflowStarter, private readonly switches: Switchboard,
+    private readonly db: Database, private readonly channel: ChannelService, private readonly text: TextService, private readonly speech: SpeechService, private readonly knowledge: KnowledgeService, private readonly workflows: WorkflowStarter, private readonly switches: Switchboard,
     @Inject(ENV) env: Env, @Inject(REDIS) private readonly redis: Redis, @Inject(LOGGER) private readonly logger: Logger,
   ) {
     this.queue = new Queue(QUEUES.whatsapp, { connection: redis, defaultJobOptions: { attempts: 6, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: true, removeOnFail: true } });
@@ -168,11 +169,18 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       return { row, contact, numberId: number.id, answer: content.answer };
     });
     if (!saved) return;
-    if (content.media) await this.fetchFile(c, saved.row);
+    let text = content.text;
+    if (content.kind === 'audio') {
+      // Answers wait for the words, also when the customer goes on typing meanwhile.
+      await this.redis.set(hearing(saved.row.id), '1', 'PX', LEASE_MS).catch(() => null);
+      const file = await this.fetchFile(c, saved.row);
+      if (file) text = await this.hear(c, saved.row, file);
+      await this.redis.del(hearing(saved.row.id)).catch(() => 0);
+    } else if (content.media) await this.fetchFile(c, saved.row);
     if (!saved.answer) return;
     // STOP and START are between the customer and the business, never the start of something automatic.
     const taken = content.kind === 'text' && optWord(content.text) ? false : await this.workflows.whatsapp(orgId, saved.numberId, {
-      text: content.text.slice(0, 20_000), name: saved.contact.name, phone: saved.contact.phone ? `+${saved.contact.phone}` : '', contact_id: saved.contact.id, conversation_id: saved.row.conversationId, kind: content.kind, message_id: saved.row.id,
+      text: text.slice(0, 20_000), name: saved.contact.name, phone: saved.contact.phone ? `+${saved.contact.phone}` : '', contact_id: saved.contact.id, conversation_id: saved.row.conversationId, kind: content.kind, message_id: saved.row.id,
     }).catch((e: Error) => { this.logger.error({ err: e.message }, 'could not look for WhatsApp workflows'); return false; });
     // Marked as answered, so neither the assistant nor the sweep speaks as well.
     if (taken) { await this.db.tenant(orgId, (tx) => tx.whatsappConversation.update({ where: { id: saved.row.conversationId }, data: { answeredUntil: saved.row.createdAt } })); return; }
@@ -189,10 +197,39 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
     return Object.keys(data).length ? tx.whatsappContact.update({ where: { id: found.id }, data }) : found;
   }
 
-  private async fetchFile(c: WhatsappConnection, row: WhatsappMessage) {
-    if (!this.storage) return;
+  /** Writes down what a voice message says. When that fails, it stays a recording that people can play. */
+  private async hear(c: WhatsappConnection, row: WhatsappMessage, file: { bytes: Buffer; type: string }): Promise<string> {
     try {
-      const { bytes, type } = await this.channel.client(c).download(row.mediaId!, MAX_FILE);
+      if (!(await this.switches.mayWork(c.organizationId, 'whatsapp'))) return '';
+      // A model that costs credits only listens for the assistant, and within its limit for the day.
+      if (await this.speech.costs()) {
+        const t = await this.db.tenant(c.organizationId, (tx) => tx.whatsappConversation.findUnique({ where: { id: row.conversationId }, include: withThread }));
+        if (t?.handler !== 'AI' || (await this.spentToday(t)) >= BigInt(this.channel.settings(t.number).dailyCredits) * 1000n) return '';
+      }
+      const payer = await this.payer(c.organizationId, c.createdById);
+      const { locale } = await this.db.system.user.findUniqueOrThrow({ where: { id: payer }, select: { locale: true } });
+      const { text, millicredits } = await this.speech.transcribe({ organizationId: c.organizationId, userId: payer, module: 'whatsapp', requestId: `wa-${row.id}`, mimeType: file.type, data: file.bytes, language: 'auto', fallback: locale as Locale, patient: true });
+      await this.db.tenant(c.organizationId, async (tx) => {
+        await tx.whatsappMessage.update({ where: { id: row.id }, data: { text, millicredits } });
+        const last = await tx.whatsappMessage.findFirst({ where: { conversationId: row.conversationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } });
+        if (last?.id === row.id) await tx.whatsappConversation.update({ where: { id: row.conversationId }, data: { preview: text.slice(0, 200) } });
+      });
+      return text;
+    } catch (error) {
+      // Silence, music, a strange format or a very long message are nobody's fault.
+      const code = error instanceof AppError ? error.code : null;
+      this.logger[code && code !== 'SPEECH_UNAVAILABLE' ? 'info' : 'error']({ messageId: row.id, code, err: (error as Error).message }, 'could not write down a voice message');
+      return '';
+    }
+  }
+
+  private async fetchFile(c: WhatsappConnection, row: WhatsappMessage): Promise<{ bytes: Buffer; type: string } | null> {
+    if (!this.storage && row.kind !== 'audio') return null;
+    let file: { bytes: Buffer; type: string } | null = null;
+    try {
+      file = await this.channel.client(c).download(row.mediaId!, MAX_FILE);
+      if (!this.storage) return file;
+      const { bytes, type } = file;
       const key = `${c.organizationId}/whatsapp/${row.id}`;
       await this.storage.put(key, bytes, type);
       await this.db.tenant(c.organizationId, (tx) => tx.whatsappMessage.update({ where: { id: row.id }, data: { mediaKey: key, mediaType: type, mediaSize: bytes.length } }));
@@ -201,6 +238,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn({ messageId: row.id, err: (error as Error).message }, 'could not fetch a WhatsApp file');
       if (error instanceof MetaError) await this.channel.note(c, error);
     }
+    return file;
   }
 
   private async status(c: WhatsappConnection, s: IncomingStatus, attempts: number) {
@@ -234,6 +272,8 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
     // Only the newest message's job does anything. The others leave at once, so they never stand in its way.
     const newest = await this.db.tenant(orgId, (tx) => tx.whatsappMessage.findFirst({ where: { conversationId, direction: 'IN', kind: { notIn: SILENT } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } }));
     if (newest?.id !== job.messageId) return;
+    const voices = await this.db.tenant(orgId, (tx) => tx.whatsappMessage.findMany({ where: { conversationId, direction: 'IN', kind: 'audio', text: '', createdAt: { gt: new Date(Date.now() - LEASE_MS) } }, select: { id: true } }));
+    if (voices.length && (await this.redis.exists(...voices.map((v) => hearing(v.id))))) { await this.queue.add('reply', job, { delay: 1000 }); return; }
     // Never talks over someone: only one answer at a time, and it covers everything written so far.
     const { count } = await this.db.system.whatsappConversation.updateMany({ where: { id: conversationId, OR: [{ busyUntil: null }, { busyUntil: { lt: new Date() } }] }, data: { busyUntil: new Date(Date.now() + LEASE_MS) } });
     if (!count) { await this.queue.add('reply', job, { delay: 1500 }); return; }
@@ -265,11 +305,8 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       return this.callPerson(t, null, !assistant, attended);
     }
 
-    const [recent, today] = await this.db.tenant(t.organizationId, (tx) => Promise.all([
-      tx.whatsappMessage.count({ where: { conversationId: t.id, author: 'AI', sentAt: { gte: new Date(Date.now() - 60 * MINUTE) } } }),
-      tx.whatsappMessage.aggregate({ where: { conversation: { numberId: t.numberId }, sentAt: { gte: startOfDay(settings.timezone) } }, _sum: { millicredits: true } }),
-    ]));
-    if (recent >= MAX_REPLIES_PER_HOUR || (today._sum.millicredits ?? 0n) >= BigInt(settings.dailyCredits) * 1000n) return this.callPerson(t, settings.handover);
+    const recent = await this.db.tenant(t.organizationId, (tx) => tx.whatsappMessage.count({ where: { conversationId: t.id, author: 'AI', sentAt: { gte: new Date(Date.now() - 60 * MINUTE) } } }));
+    if (recent >= MAX_REPLIES_PER_HOUR || (await this.spentToday(t)) >= BigInt(settings.dailyCredits) * 1000n) return this.callPerson(t, settings.handover);
 
     const client = this.channel.client(t.number.connection);
     await client.read(t.number.metaId, lastIn.metaId!, true).catch(() => undefined); // a courtesy, not worth failing for
@@ -298,6 +335,12 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
     // Handled by the assistant, so nobody has to look at it.
     else await this.db.tenant(t.organizationId, (tx) => tx.whatsappConversation.updateMany({ where: { id: t.id, handler: 'AI' }, data: { unread: 0, needsPerson: false } }));
   }
+
+  private async spentToday(t: Thread): Promise<bigint> {
+    const { _sum } = await this.db.tenant(t.organizationId, (tx) => tx.whatsappMessage.aggregate({ where: { conversation: { numberId: t.numberId }, sentAt: { gte: startOfDay(this.channel.settings(t.number).timezone) } }, _sum: { millicredits: true } }));
+    return _sum.millicredits ?? 0n;
+  }
+  private async payer(organizationId: string, createdById: string | null) { return createdById ?? (await this.db.system.organizationMember.findFirstOrThrow({ where: { organizationId, role: { key: 'OWNER' } } })).userId; }
 
   private auto(t: Thread, text: string, changes = {}) { return this.channel.deliver(t, { author: 'AUTO', kind: 'text', text }, (c, n, to) => c.text(n, to, text), changes); }
 
@@ -344,7 +387,7 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
       const picture = pictures.get(m.id);
       return m.direction === 'OUT' ? { role: 'assistant', content: [{ type: 'text', text: m.text || `[${m.kind}]` }] } : { role: 'user', content: [{ type: 'text', text: spoken(m, !!picture) }, ...(picture ? [{ type: 'image' as const, mimeType: picture.mimeType, data: picture.data }] : [])] };
     })];
-    const payer = t.number.connection.createdById ?? (await this.db.system.organizationMember.findFirstOrThrow({ where: { organizationId: orgId, role: { key: 'OWNER' } } })).userId;
+    const payer = await this.payer(orgId, t.number.connection.createdById);
     return this.text.complete({ organizationId: orgId, userId: payer, module: 'whatsapp', requestId: `wa-${written.at(-1)!.id}`, model: a.model, messages, maxOutput: 900, temperature: a.config.temperature ?? undefined, endUser: t.contactId, extra: found.calls });
   }
 
@@ -366,11 +409,12 @@ export class IncomingService implements OnModuleInit, OnApplicationShutdown {
   }
 }
 
+const hearing = (messageId: string) => `wa:hearing:${messageId}`;
 const same = (a: string, b: string) => { const x = Buffer.from(sha256(a)), y = Buffer.from(sha256(b)); return timingSafeEqual(x, y); };
 const later = (a: Date | null, b: Date) => (a && a > b ? a : b);
 /** How a message reads to a model that cannot open everything. */
 const spoken = (m: WhatsappMessage, seen: boolean) =>
-  m.kind === 'text' ? m.text : [{ image: seen ? '[picture]' : '[The customer sent a picture that you cannot see. Ask what it shows.]', audio: '[The customer sent a voice message. You cannot listen to it. Ask them to write instead.]', video: '[The customer sent a video that you cannot watch.]', document: `[The customer sent a file${m.mediaName ? ` named ${JSON.stringify(m.mediaName)}` : ''} that you cannot open.]`, location: '[location]' }[m.kind] ?? '[message]', m.text].filter(Boolean).join(' ');
+  m.kind === 'text' ? m.text : m.kind === 'audio' && m.text ? `[A voice message, written down by a computer, so some words may be wrong. If it makes no sense, ask.] ${m.text}` : [{ image: seen ? '[picture]' : '[The customer sent a picture that you cannot see. Ask what it shows.]', audio: '[The customer sent a voice message. You could not understand it. Ask them to write instead.]', video: '[The customer sent a video that you cannot watch.]', document: `[The customer sent a file${m.mediaName ? ` named ${JSON.stringify(m.mediaName)}` : ''} that you cannot open.]`, location: '[location]' }[m.kind] ?? '[message]', m.text].filter(Boolean).join(' ');
 /** WhatsApp takes 4,096 letters at a time. */
 function pieces(text: string): string[] {
   const out: string[] = [];

@@ -62,7 +62,8 @@
 - [x] Contacts with tags, notes and permission; STOP and START in three languages; people who hide their number
 - [x] Templates: list, create, send; figures for 7, 30 and 90 days
 - [ ] First run with a real number (everything so far used a stand-in for Meta)
-- [ ] Voice messages as text; templates with pictures; bulk campaigns; one-click signup through Meta
+- [x] Voice messages as text (WhatsApp's own Ogg/Opus, up to 3 minutes), for the team and for the assistant. Forwarded MP3 and M4A files are only played
+- [ ] Templates with pictures; bulk campaigns; one-click signup through Meta
 
 ## Phase 6: Workflows and integrations ✅ (28 December 2026)
 
@@ -84,6 +85,7 @@
 - [x] Scheduled tasks with ideas for a daily summary, the week ahead and a mail check
 - [x] Google Calendar, Outlook calendar, any iCal link; Gmail and Outlook mail, each person for themselves
 - [x] Speaking and reading aloud; the administrator chooses the voice model
+- [x] Microphone in AI Chat as well
 - [x] Speech to text on our own server (TinyASR), free of credits. Measured: a clear English recording word for word, clear Tamil nearly perfect,
       studio Sinhala 6% wrong letters. Not measured: noisy rooms, and Tamil mixed with English
 - [x] Personal documents

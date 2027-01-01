@@ -7,11 +7,16 @@ import { AiError } from './types.js';
 export const TINYASR = 'telegram/tinyasr';
 export const TINYASR_NAME = 'TinyASR';
 export type SpeechLanguage = 'en' | 'ta' | 'si';
-/** `sound`: one channel, 16,000 samples a second, -1 to 1. Without a language it finds out itself; `fallback` decides when it is not sure. */
-export interface SpeechJob { sound: Float32Array; language: SpeechLanguage | null; fallback: SpeechLanguage }
+/**
+ * `sound`: one channel, 16,000 samples a second, -1 to 1, or an Ogg file with Opus, which is unpacked in the thread. Without a language it finds out
+ * itself; `fallback` decides when it is not sure. `patient`: nobody sits in front of it, so it lets others go first and may wait longer.
+ */
+export interface SpeechJob { sound: Float32Array | { ogg: Uint8Array }; language: SpeechLanguage | null; fallback: SpeechLanguage; patient?: boolean }
 export interface Heard { text: string; language: SpeechLanguage | null }
 
-const WAITING = 8, PATIENCE = 90_000, REST = 10 * 60_000;
+/** Longer voice notes are not turned into text: somebody else may be waiting. */
+export const MAX_VOICE_SECONDS = 180;
+const WAITING = 8, PATIENT = 50, PATIENCE = 90_000, REST = 10 * 60_000;
 type Job = SpeechJob & { id: number; done: (h: Heard) => void; failed: (e: Error) => void };
 
 /** One recording at a time. The thread and its memory (up to 400 MB with all three languages) go away after ten quiet minutes. */
@@ -27,8 +32,15 @@ export class TinyAsr {
 
   hear(job: SpeechJob): Promise<Heard> {
     if (!this.installed) return Promise.reject(new AiError('MODEL_UNAVAILABLE', 'TinyASR is not installed'));
-    if (this.jobs.length >= WAITING) return Promise.reject(new AiError('AI_BUSY', 'too many recordings at once'));
-    return new Promise((done, failed) => { this.jobs.push({ ...job, id: ++this.count, done, failed }); this.next(); });
+    const inFront = this.jobs.filter((j) => !j.patient).length;
+    if (job.patient ? this.jobs.length >= PATIENT : inFront >= WAITING) return Promise.reject(new AiError('AI_BUSY', 'too many recordings at once'));
+    return new Promise((done, failed) => {
+      // Before the patient ones, but never before the one it is working on.
+      let place = this.jobs.length;
+      if (!job.patient) while (place > (this.busy ? 1 : 0) && this.jobs[place - 1]!.patient) place--;
+      this.jobs.splice(place, 0, { ...job, id: ++this.count, done, failed });
+      this.next();
+    });
   }
   async close() { clearTimeout(this.timer); const w = this.worker; this.worker = null; await w?.terminate(); }
 

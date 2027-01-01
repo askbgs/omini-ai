@@ -7,4 +7,5 @@ export * from './pricing.js';
 export * from './registry.js';
 export * from './speech.js';
 export * from './tinyasr.js';
+export * from './ogg.js';
 export * from './types.js';

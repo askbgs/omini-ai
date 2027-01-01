@@ -101,6 +101,11 @@ test('the inbox: assistant, take over, files, hand back, close', async ({ page }
   await expect(chat.getByText('The assistant is answering.')).toBeVisible();
   await customer(kumar, 'thanks, one more question');
   await expect(chat.getByText('You asked: thanks, one more question')).toBeVisible({ timeout: 15_000 });
+  await customer(kumar, '', { text: undefined, message: { type: 'audio', audio: { id: 'voice-1', mime_type: 'audio/ogg; codecs=opus' } } });
+  await expect(chat.getByText('Written down automatically. Some words may be wrong.')).toBeVisible({ timeout: 20_000 });
+  await expect(chat.getByText(/^And so my fellow Americans/)).toBeVisible();
+  await expect(chat.locator('audio')).toBeVisible();
+  await expect(chat.getByText(/You asked: .*fellow Americans/)).toBeVisible({ timeout: 15_000 });
   await chat.getByRole('button', { name: 'Close' }).click();
   await expect(inbox(page).getByRole('button', { name: /^Kumar/ })).toHaveCount(0);
 });
@@ -149,7 +154,7 @@ test('contacts, permission, templates and figures', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Figures' }).click();
   await page.getByText('Show as a table').click();
-  await expect(page.getByRole('table')).toContainText('4');
+  await expect(page.getByRole('row').nth(1)).toContainText(/5\d+$/); // four written messages and one spoken
   await expect(page.getByText('By the assistant')).toBeVisible();
 });
 

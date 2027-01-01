@@ -43,6 +43,7 @@ function Bubble({ m }: { m: WaMessageItem }) {
     <div className={cn('flex', mine && 'justify-end')}>
       <div className={cn('max-w-[85%] space-y-1.5 rounded-2xl px-4 py-2.5 sm:max-w-[70%]', mine ? 'rounded-br-md bg-raised' : 'rounded-bl-md border bg-panel', m.status === 'FAILED' && 'border border-bad/50')}>
         <Media m={m} />
+        {m.kind === 'audio' && m.text && <p className="text-xs text-muted">{t('writtenDown')}</p>}
         {m.text ? <Text>{m.text}</Text> : !m.media && !m.mediaMissing && <p className="italic text-muted">{t(m.kind === 'location' ? 'kinds.location' : 'kinds.unsupported')}</p>}
         <p className={cn('flex flex-wrap items-center gap-x-1.5 text-xs text-muted', mine && 'justify-end')}>
           {mine && who && <span>{who}{m.templateName && `, ${m.templateName}`}</span>}<time dateTime={m.sentAt}>{format.time(m.sentAt)}</time>

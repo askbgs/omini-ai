@@ -1,4 +1,4 @@
-import { resolveProvider, syncModels, TinyAsr } from '@omniai/ai';
+import { resolveProvider, readOgg, syncModels, TinyAsr } from '@omniai/ai';
 import { addDays, fromWall, nextReminder, toWall, type AgentRunEvent, type AssistantOverview, type CalendarEvents, type PersonalAccounts, type PersonalMemoryItem, type PersonalTaskItem, type ReminderItem, type RoutineItem, type RunItem } from '@omniai/shared';
 import { aiConfig, loadEnv, QUEUES, type EmailJob } from '@omniai/shared/server';
 import { Queue } from 'bullmq';
@@ -264,6 +264,24 @@ describe.skipIf(!existsSync(process.env.SPEECH_DIR!))('voice on our own server',
     expect(all.map((r) => r.status)).toEqual([200, 200, 200]);
     expect([all[0]!.body.text, all[2]!.body.text]).toEqual([heard, heard]);
     expect(all[1]!.body.text).toContain('fellow Americans');
+  });
+  it('works in the chat as well, and reads Opus', async () => {
+    const res = await t.api('post', '/chat/transcribe', me()).attach('file', readFileSync(fileURLToPath(new URL('../../../tests/files/speech.ogg', import.meta.url))), { filename: 'speech', contentType: 'audio/ogg;codecs=opus' }).expect(200);
+    expect(res.body).toEqual({ text: heard });
+    expect(await t.prisma.usageRecord.findFirst({ where: { organizationId: boss.org, provider: 'TINYASR' }, orderBy: { createdAt: 'desc' } })).toMatchObject({ module: 'chat' });
+    await t.api('post', '/chat/transcribe', me()).expect(400);
+  });
+  it('lets people at the microphone go before messages that came in, and survives broken files', async () => {
+    const asr = new TinyAsr(process.env.SPEECH_DIR), ogg = new Uint8Array(readFileSync(fileURLToPath(new URL('../../../tests/files/speech.ogg', import.meta.url)))), order: string[] = [];
+    const ask = (name: string, patient: boolean, data = ogg) => asr.hear({ sound: { ogg: data }, language: 'en', fallback: 'en', patient }).then((h) => { order.push(name); return h.text; });
+    const broken = ogg.slice(); for (let i = 400; i < broken.length; i += 97) if (broken[i] !== 0x4f) broken[i] = (broken[i]! * 7 + 13) & 255;
+    const all = await Promise.all([ask('first', true), ask('later', true), ask('last', true, broken), ask('person', false), ask('second person', false)]);
+    expect(order).toEqual(['first', 'person', 'second person', 'later', 'last']);
+    expect(all[0]).toBe(heard);
+    expect(readOgg(ogg)).toMatchObject({ channels: 1 });
+    expect(readOgg(ogg)!.seconds).toBeCloseTo(11, 0);
+    for (const bad of [new Uint8Array(), new Uint8Array(100), ogg.slice(0, 40), ogg.slice(0, 200), speech]) expect(readOgg(bad)?.packets.length ?? 0).toBeLessThan(3);
+    await asr.close();
   });
   it('says so when nobody speaks, and refuses what it cannot read', async () => {
     expect((await say(wav(Buffer.alloc(64_000))).expect(422)).body.error.code).toBe('SPEECH_EMPTY');

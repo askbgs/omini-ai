@@ -1,8 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { AiError, getSpeechModel, readSpeech, TinyAsr, TINYASR, toMillicredits, type Heard } from '@omniai/ai';
 import { CreditsService, type Assistant, type AssistantRoutine, type PersonalMemory, type PersonalTask, type Reminder, type Tx } from '@omniai/database';
 import {
-  fromWall, LOCALES, MAX_PERSONAL_MEMORIES, MAX_ROUTINES, MAX_SPEECH_SECONDS, MILLICREDITS, nextRoutine, toWall, type AgentConfig, type assistantSettingsSchema, type AssistantOverview, type ErrorCode, type Locale, type MemoryKind, type PersonalMemoryItem, type personalTaskSchema,
+  fromWall, MAX_PERSONAL_MEMORIES, MAX_ROUTINES, MILLICREDITS, nextRoutine, toWall, type AgentConfig, type assistantSettingsSchema, type AssistantOverview, type ErrorCode, type MemoryKind, type PersonalMemoryItem, type personalTaskSchema,
   type personalTaskUpdateSchema, type PersonalTaskItem, type ReminderItem, type Repeat, type RoutineItem, type routineSchema, type RoutineSchedule, type routineUpdateSchema,
 } from '@omniai/shared';
 import type { Env } from '@omniai/shared/server';
@@ -14,6 +13,7 @@ import { Database, ENV } from '../../common/infra.module.js';
 import { AgentRunner } from '../agents/agent-runner.js';
 import type { PersonalAgent, ToolRun } from '../agents/tools.js';
 import { AiService } from '../ai/ai.service.js';
+import { SpeechService } from '../ai/speech.service.js';
 import { TextService } from '../ai/text.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccountsService, ownerOf } from '../integrations/accounts.service.js';
@@ -23,7 +23,6 @@ import { personalTools, type Desk } from './tools.js';
 
 const MAX_TASKS = 2000;
 const MAX_REMINDERS = 300;
-const SPEECH_FORMATS: Record<string, string> = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav' };
 const KIND_NAMES: Record<MemoryKind, string> = { PREFERENCE: 'Preferences', WORK: 'Work', PROJECT: 'Projects', FACT: 'Facts', SUMMARY: 'Earlier conversations' };
 
 /** Everything here is limited to one person in one workspace: the workspace by row-level security, the person by `userId` in every query. */
@@ -31,7 +30,7 @@ const KIND_NAMES: Record<MemoryKind, string> = { PREFERENCE: 'Preferences', WORK
 export class AssistantService implements OnModuleInit, PersonalAgent {
   constructor(
     private readonly db: Database, private readonly runner: AgentRunner, private readonly ai: AiService, private readonly text: TextService, private readonly credits: CreditsService, private readonly accounts: AccountsService,
-    private readonly knowledge: KnowledgeService, private readonly mail: MailService, private readonly audit: AuditService, private readonly tinyAsr: TinyAsr, @Inject(ENV) private readonly env: Env,
+    private readonly knowledge: KnowledgeService, private readonly mail: MailService, private readonly audit: AuditService, private readonly speech: SpeechService, @Inject(ENV) private readonly env: Env,
   ) {}
   onModuleInit() { this.runner.personal = this; }
 
@@ -235,48 +234,15 @@ export class AssistantService implements OnModuleInit, PersonalAgent {
 
   // --- Voice ---
 
-  /** The recording is passed on and never stored. */
-  async transcribe(ctx: OrgContext, mimeType: string, data: Buffer): Promise<{ text: string }> {
-    const format = SPEECH_FORMATS[mimeType.split(';')[0]!.trim().toLowerCase()];
-    if (!format) throw new AppError(415, 'FILE_UNSUPPORTED');
-    const startedAt = performance.now(), [model, language] = await Promise.all([getSpeechModel(this.db.system), this.db.tenant(ctx.org.id, async (tx) => (await this.row(tx, ctx)).language)]);
-    if (model === TINYASR) return this.hear(ctx, data, language, startedAt);
-    const [provider, settings] = await Promise.all([this.ai.provider(), this.ai.settings()]);
-    const most = toMillicredits(MAX_SPEECH_SECONDS * USD_PER_SECOND, settings) || 1n;
-    const hold = await this.db.tenant(ctx.org.id, (tx) => this.credits.reserve(tx, ctx.org.id, { amount: most, module: 'assistant', idempotencyKey: `speech:${randomUUID()}` }));
-    let result: Awaited<ReturnType<typeof provider.transcribe>> | null = null, failure: AiError | null = null;
-    try { result = await provider.transcribe({ model, data, format, ...(language !== 'auto' && { language }), allowDataCollection: settings.allowDataCollection }, AbortSignal.timeout(80_000)); } catch (e) { failure = e instanceof AiError ? e : new AiError('AI_UNAVAILABLE', (e as Error).message); }
-    const costUsd = result ? (result.usage.costUsd ?? (result.seconds ?? MAX_SPEECH_SECONDS) * USD_PER_SECOND) : 0, charge = toMillicredits(costUsd, settings);
-    await this.db.tenant(ctx.org.id, async (tx) => {
-      if (charge > 0n) await this.credits.settle(tx, ctx.org.id, hold.id, charge); else await this.credits.release(tx, ctx.org.id, hold.id);
-      await tx.usageRecord.create({ data: { organizationId: ctx.org.id, userId: ctx.user.id, module: 'assistant', provider: 'OPENROUTER', model, status: failure ? 'FAILED' : 'COMPLETE', errorCode: failure?.code ?? null, inputTokens: result?.usage.inputTokens ?? 0, outputTokens: result?.usage.outputTokens ?? 0, costUsd: costUsd.toFixed(9), costExact: !result || result.usage.costUsd !== null, millicredits: charge, durationMs: Math.round(performance.now() - startedAt), requestId: ctx.requestId } });
-    });
-    // The chosen model or its hosts may be gone; an administrator can pick another one.
-    if (failure) throw new AppError(503, ['MODEL_UNAVAILABLE', 'AI_REJECTED'].includes(failure.code) ? 'SPEECH_UNAVAILABLE' : this.ai.shownCode(failure.code, ctx.user.platformRole));
-    if (!result!.text) throw new AppError(422, 'SPEECH_EMPTY');
-    return { text: result!.text.slice(0, 20_000) };
-  }
-
-  /** On our own server: nothing leaves it, and nobody pays. */
-  private async hear(ctx: OrgContext, data: Buffer, language: string, startedAt: number): Promise<{ text: string }> {
-    const sound = readSpeech(data);
-    if (!sound) throw new AppError(415, 'FILE_UNSUPPORTED');
-    if (sound.length > (MAX_SPEECH_SECONDS + 5) * 16_000) throw new AppError(413, 'FILE_TOO_LARGE');
-    const own = (LOCALES as readonly string[]).includes(language) ? (language as Locale) : null;
-    let heard: Heard | null = null, failure: AiError | null = null;
-    try { heard = await this.tinyAsr.hear({ sound, language: own, fallback: ctx.user.locale }); } catch (e) { failure = e instanceof AiError ? e : new AiError('AI_UNAVAILABLE', (e as Error).message); }
-    await this.db.tenant(ctx.org.id, (tx) => tx.usageRecord.create({ data: { organizationId: ctx.org.id, userId: ctx.user.id, module: 'assistant', provider: 'TINYASR', model: TINYASR, status: failure ? 'FAILED' : 'COMPLETE', errorCode: failure?.code ?? null, inputTokens: 0, outputTokens: 0, costUsd: '0', costExact: true, millicredits: 0n, durationMs: Math.round(performance.now() - startedAt), requestId: ctx.requestId } }));
-    if (failure) throw new AppError(503, failure.code === 'AI_BUSY' ? 'AI_BUSY' : 'SPEECH_UNAVAILABLE');
-    if (!heard!.text) throw new AppError(422, 'SPEECH_EMPTY');
-    return { text: heard!.text.slice(0, 20_000) };
+  /** The recording is never stored. */
+  async transcribe(ctx: OrgContext, mimeType: string, data: Buffer) {
+    return this.speech.said(ctx, 'assistant', mimeType, data, await this.db.tenant(ctx.org.id, async (tx) => (await this.row(tx, ctx)).language));
   }
 
   personalDocuments(ctx: OrgContext) { return this.knowledge.personal(ctx); }
   get appUrl() { return this.env.APP_URL; }
 }
 
-/** What a second of speech costs at most when the provider does not say. */
-const USD_PER_SECOND = 0.0002;
 const date = (day: string | null | undefined) => (day ? new Date(`${day}T00:00:00Z`) : null);
 const moment = (at: string, zone: string) => ({ remindAt: fromWall(at, zone), anchorDay: Number(at.slice(8, 10)) });
 const gone = ({ count }: { count: number }) => { if (!count) throw new AppError(404, 'NOT_FOUND'); };

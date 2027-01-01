@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, useErrorText } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
+import { MicButton } from '@/features/assistant/voice';
 import { useWorkspace } from '@/features/shell/workspace';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -111,6 +112,7 @@ export function Composer(props: {
         <Button variant="ghost" size="icon" aria-label={t('attach')} onClick={() => input.current?.click()}><Paperclip className="size-[18px]!" /></Button>
         <ModelPicker models={props.models} value={props.model} onChange={props.onModel} />
         <div className="flex-1" />
+        <MicButton to="chat" onText={(said) => { onDraft((d) => ({ ...d, content: d.content.trim() ? `${d.content.trim()} ${said}` : said })); box.current?.focus(); }} />
         {busy
           ? <Button size="icon" variant="secondary" aria-label={t('stop')} onClick={props.onStop}><Square className="size-3.5! fill-current" /></Button>
           : <Button type="submit" size="icon" aria-label={t('send')} disabled={!ready}><ArrowUp className="size-5!" /></Button>}

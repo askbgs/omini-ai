@@ -3,6 +3,7 @@
  * Behaviour is picked by words in a message: [closed] [undeliverable] [expired] [slowdown].
  */
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { picture } from './fake-media.mjs';
 
 export const META = { secret: 'a'.repeat(32), appId: '555000', waba: '102290129340398', phone: '106540352242922' };
@@ -21,6 +22,8 @@ export async function handleMeta(req, res, url, state, json) {
   const raw = Buffer.concat(chunks), isForm = (req.headers['content-type'] ?? '').startsWith('multipart/');
   const body = raw.length && !isForm ? JSON.parse(raw) : {};
   state.calls.push({ method: req.method, path, body });
+  if (path === 'file/voice') return token.startsWith('EAAG-good') ? res.writeHead(200, { 'content-type': 'audio/ogg' }).end(readFileSync(new URL('./files/speech.ogg', import.meta.url))) : fail(190, 'no', 401);
+  if (path === 'file/song') return res.writeHead(200, { 'content-type': 'audio/mpeg' }).end(Buffer.from('ID3 a song, not a voice'));
   if (path === 'file/1') return token.startsWith('EAAG-good') ? res.writeHead(200, { 'content-type': 'image/png' }).end(picture(3, 300, 300)) : fail(190, 'no', 401);
 
   const isApp = token === `${META.appId}|${META.secret}`;
@@ -67,6 +70,8 @@ export async function handleMeta(req, res, url, state, json) {
   }
   if (id === META.waba && !edge) return json(200, { id, name: 'Trinco Tea Shop' });
   if (id === 'media-1') return json(200, { url: `http://${req.headers.host}/graph/file/1`, mime_type: 'image/png', id });
+  if (id === 'voice-1') return json(200, { url: `http://${req.headers.host}/graph/file/voice`, mime_type: 'audio/ogg; codecs=opus', id });
+  if (id === 'song-1') return json(200, { url: `http://${req.headers.host}/graph/file/song`, mime_type: 'audio/mpeg', id });
   if (id === 'media-evil') return json(200, { url: 'https://evil.example/file', mime_type: 'image/png', id });
   return fail(100, `Unsupported request ${path}`);
 }

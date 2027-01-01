@@ -117,6 +117,8 @@ webhook itself (`modules/whatsapp/meta.ts` is the only code that talks to Meta).
 1. **Receive.** `/whatsapp/webhook/:connection` checks the signature over the raw body, stores the event and answers at once.
 2. **Work through.** A queue in the API process turns events into contacts, conversations, messages and delivery states. Repeated and unordered
    deliveries change nothing. Every minute a sweep picks up what a crash or a Redis outage left behind.
+   A voice message is written down first (free with TinyASR, its text is kept with the message). Answers wait for the words, even when the customer goes on
+   typing. A speech model that costs credits only listens while the assistant is in charge, within the number's daily limit.
 3. **Decide.** STOP and START, welcome, opening hours, who is in charge, limits (30 answers an hour per conversation, credits per day per number).
 4. **Answer.** Quick messages are answered together, one answer at a time. If a person writes meanwhile, the assistant's text is dropped.
 
@@ -134,7 +136,7 @@ People can hide their number behind a WhatsApp username (since 2026). Then Meta 
 a user id, or both, and are joined when the missing one shows up.
 
 Not built: the unofficial Evolution API adapter (it breaks WhatsApp's terms for most uses), Meta's embedded signup (needs Meta's approval as a
-provider), bulk campaigns, voice transcription, and templates with pictures or special buttons. The CRM is the contact list with tags and notes;
+provider), bulk campaigns, and templates with pictures or special buttons. The CRM is the contact list with tags and notes;
 links to outside systems go through workflows.
 
 ## Workflows and integrations
@@ -193,7 +195,8 @@ and the keys to their mailbox out of it. Owners and administrators see none of i
 - **Voice.** The browser records up to two minutes and sends WAV (16 kHz, one channel). TinyASR (Apache-2.0) turns it into text in a worker thread of the API, one
   recording at a time, so it reaches no other company and costs no credits. It finds out by itself whether English, Tamil or Sinhala is spoken. The thread stops after
   ten quiet minutes. An administrator can choose an OpenRouter model instead, which costs credits. The recording is never stored. The text goes
-  into the box and is only sent by the person. Reading aloud uses a voice of the device, so it is free but depends on the device; many have none for Sinhala.
+  into the box and is only sent by the person, in the assistant and in the chat (`SpeechService`, with the module that asked). People at a microphone go before
+  messages that came in. Reading aloud uses a voice of the device, so it is free but depends on the device; many have none for Sinhala.
 - **Documents.** A knowledge base with an owner. Nobody else can find, open or share it.
 
 Text in mails, events, documents and web pages is a stranger's. It can ask the assistant for anything, but what could be felt outside needs a yes.

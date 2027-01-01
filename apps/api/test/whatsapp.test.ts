@@ -3,6 +3,7 @@ import { withTenant } from '@omniai/database';
 import { waPhone, waSettingsSchema, waTemplateSchema } from '@omniai/shared';
 import { aiConfig, loadEnv, Storage } from '@omniai/shared/server';
 import { resolveProvider, syncModels } from '@omniai/ai';
+import { existsSync } from 'node:fs';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript, shared with the browser tests
@@ -403,6 +404,63 @@ describe('sending rules', () => {
     await file('menu.pdf', Buffer.from('%PDF-1.4 test')).expect(201);
     expect(fake.state.meta.sent.at(-1)).toMatchObject({ type: 'document', document: { filename: 'menu.pdf' } });
     await file('virus.exe', Buffer.from('MZ')).expect(415);
+  });
+
+  describe.skipIf(!existsSync(process.env.SPEECH_DIR!))('voice messages', () => {
+    const voice = (phone: string, id = 'voice-1') => post(incoming({ from: phone, message: { type: 'audio', audio: { id, mime_type: 'audio/ogg; codecs=opus', voice: true } } })).expect(200);
+    const asked = () => JSON.stringify(fake.state.requests.at(-1)!.messages.at(-1)!.content);
+    const words = 'And so my fellow Americans. Ask not what your country can do for you. Ask what you can do for your country.';
+    it('writes down what was said, shows it to the team, and lets the assistant answer', async () => {
+      await configure().expect(204);
+      const phone = newPhone();
+      await voice(phone);
+      const c_ = await thread(phone);
+      const all = await until(async () => { const m = await messages(c_.id); return m.some((x) => x.author === 'AI' && x.status !== 'PENDING') && m; }, 15_000);
+      expect(all.find((m) => m.kind === 'audio')).toMatchObject({ text: words, credits: 0, media: { type: 'audio/ogg' } });
+      expect(asked()).toContain('some words may be wrong');
+      expect(asked()).toContain(words);
+      expect(await t.prisma.usageRecord.findFirst({ where: { organizationId: owner.org, provider: 'TINYASR' }, orderBy: { createdAt: 'desc' } })).toMatchObject({ module: 'whatsapp', status: 'COMPLETE', millicredits: 0n });
+    });
+    it('answers once when more is typed while it still listens', async () => {
+      const phone = newPhone();
+      await voice(phone); await voice(phone);
+      await say(phone, 'and one more thing');
+      const c_ = await thread(phone);
+      await until(async () => (await messages(c_.id)).some((m) => m.author === 'AI' && m.status !== 'PENDING'), 20_000);
+      await settle();
+      const all = await messages(c_.id);
+      expect(all.filter((m) => m.author === 'AI')).toHaveLength(1);
+      expect(all.filter((m) => m.kind === 'audio').map((m) => m.text)).toEqual([words, words]);
+      expect((await detail(c_.id))).toMatchObject({ handler: 'AI', needsPerson: false });
+    });
+    it('shows the words in the list when nobody has written since', async () => {
+      await configure({}, null).expect(204);
+      const phone = newPhone();
+      await voice(phone);
+      await until(async () => (await inbox(`q=${phone}`))[0]?.preview === words, 15_000);
+      await configure().expect(204);
+    });
+    it('asks for text when it cannot read the recording', async () => {
+      const phone = newPhone();
+      await voice(phone, 'song-1');
+      const c_ = await thread(phone);
+      await answers(c_.id);
+      expect((await messages(c_.id)).find((m) => m.kind === 'audio')).toMatchObject({ text: '' });
+      expect(asked()).toContain('Ask them to write instead');
+    });
+    it('uses a model that costs credits only for the assistant, and counts it in its limit', async () => {
+      await t.prisma.systemSetting.upsert({ where: { key: 'speech' }, create: { key: 'speech', value: { model: 'openai/gpt-4o-transcribe' } }, update: { value: { model: 'openai/gpt-4o-transcribe' } } });
+      const heard = async () => { const phone = newPhone(); await voice(phone); const c_ = await thread(phone); await until(async () => (await detail(c_.id)).needsPerson || (await messages(c_.id)).some((m) => m.author === 'AI' && m.status !== 'PENDING')); await settle(); return (await messages(c_.id)).find((m) => m.kind === 'audio')!; };
+      const paid = await heard();
+      expect(paid.text).toBe('Remind me to call Kumar');
+      expect(paid.credits).toBeGreaterThan(0);
+      await configure({}, null).expect(204);
+      expect(await heard()).toMatchObject({ text: '', credits: 0 });
+      await configure({ dailyCredits: 1 }).expect(204);
+      expect(await heard()).toMatchObject({ text: '', credits: 0 });
+      await configure({}, null).expect(204);
+      await t.prisma.systemSetting.deleteMany({ where: { key: 'speech' } });
+    });
   });
 
   it('waits when Meta says slow down', async () => {

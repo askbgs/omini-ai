@@ -88,6 +88,7 @@ set `API_DOCS_ENABLED=true` to browse them at `/api/docs`.
 | chat | `DELETE` | `/api/v1/chat/conversations/{id}` |
 | chat | `POST` | `/api/v1/chat/conversations/{id}/messages` |
 | chat | `POST` | `/api/v1/chat/conversations/{id}/messages/{messageId}/regenerate` |
+| chat | `POST` | `/api/v1/chat/transcribe` |
 | chat | `POST` | `/api/v1/chat/conversations/{id}/stop` |
 | chat | `GET` | `/api/v1/chat/conversations/{id}/export` |
 | chat | `PUT` | `/api/v1/chat/conversations/{id}/share` |

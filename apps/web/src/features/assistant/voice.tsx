@@ -22,7 +22,7 @@ async function plain(recording: Blob): Promise<Blob> {
 }
 
 /** Records, stops by itself after two minutes, and hands over the words. */
-export function MicButton({ disabled, onText }: { disabled: boolean; onText: (text: string) => void }) {
+export function MicButton({ disabled, onText, to = 'assistant' }: { disabled?: boolean; to?: 'assistant' | 'chat'; onText: (text: string) => void }) {
   const t = useTranslations('asst');
   const toast = useToast(), errorText = useErrorText();
   const { org } = useWorkspace();
@@ -43,7 +43,7 @@ export function MicButton({ disabled, onText }: { disabled: boolean; onText: (te
     try {
       const body = new FormData();
       body.append('file', await plain(sound), 'speech');
-      const res = await fetch('/api/v1/assistant/transcribe', { method: 'POST', body, headers: { 'x-organization-id': org.id } }).catch(() => { throw new ApiError('NETWORK'); });
+      const res = await fetch(`/api/v1/${to}/transcribe`, { method: 'POST', body, headers: { 'x-organization-id': org.id } }).catch(() => { throw new ApiError('NETWORK'); });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new ApiError(json?.error?.code ?? 'SERVICE_UNAVAILABLE');
       onText((json as { text: string }).text);

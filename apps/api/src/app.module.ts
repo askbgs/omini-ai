@@ -13,6 +13,7 @@ import { AgentsService } from './modules/agents/agents.service.js';
 import { AdminAiController } from './modules/ai/admin-ai.controller.js';
 import { AiController } from './modules/ai/ai.controller.js';
 import { AiService } from './modules/ai/ai.service.js';
+import { SpeechService } from './modules/ai/speech.service.js';
 import { TextService } from './modules/ai/text.service.js';
 import { AdminAuditController, AuditController } from './modules/audit/audit.controller.js';
 import { AuditReader } from './modules/audit/audit-reader.service.js';
@@ -92,7 +93,7 @@ export class SwitchModule {}
 })
 export class CoreModule {}
 
-@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService, TextService, { provide: TinyAsr, inject: [ENV, LOGGER], useFactory: (env: Env, logger: Logger) => new TinyAsr(env.SPEECH_DIR, (err) => logger.error({ err }, 'speech recognition stopped')) }], exports: [AiService, TextService, TinyAsr] })
+@Module({ imports: [CoreModule], controllers: [AiController, AdminAiController], providers: [AiService, TextService, SpeechService, { provide: TinyAsr, inject: [ENV, LOGGER], useFactory: (env: Env, logger: Logger) => new TinyAsr(env.SPEECH_DIR, (err) => logger.error({ err }, 'speech recognition stopped')) }], exports: [AiService, TextService, SpeechService, TinyAsr] })
 export class AiModule {}
 
 @Module({ imports: [CoreModule, AiModule], controllers: [ChatController, SharedChatController], providers: [ChatService, GenerationService] })

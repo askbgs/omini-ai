@@ -46,6 +46,18 @@ test('speak, and let the assistant add a task and remember something', async () 
   await expect(note).toBeHidden();
 });
 
+test('speak in the chat as well', async () => {
+  await page.goto('/chat');
+  const message = page.getByRole('textbox', { name: 'Message', exact: true });
+  await message.fill('Translate this:');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await expect(page.getByRole('timer')).toHaveText(/0:0[4-6]/);
+  await page.getByRole('button', { name: 'Stop and use what I said' }).click();
+  await expect(message).toHaveValue(/^Translate this: .*fellow Americans/, { timeout: 15_000 });
+  await expect(message).toBeFocused();
+  await page.goto('/assistant');
+});
+
 test('see, change and forget what is remembered', async () => {
   await page.getByRole('link', { name: 'Memory', exact: true }).click();
   await expect(page.getByText('We talked about tea cups.')).toBeVisible();

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiHeader, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
-  conversationListSchema, createConversationSchema, exportSchema, MAX_FILE_BYTES, organizationSchema, regenerateSchema, sendMessageSchema, shareSchema, tokenSchema, updateConversationSchema,
+  conversationListSchema, createConversationSchema, exportSchema, MAX_FILE_BYTES, MAX_SPEECH_BYTES, organizationSchema, regenerateSchema, sendMessageSchema, shareSchema, tokenSchema, updateConversationSchema,
 } from '@omniai/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -10,6 +10,7 @@ import { Ctx, OfFeature, OptionalUser, RateLimit, RequirePermission, type OrgCon
 import { AppError } from '../../common/errors.js';
 import { DocBody, ZodPipe } from '../../common/http.js';
 import { stream } from '../../common/sse.js';
+import { SpeechService } from '../ai/speech.service.js';
 import { ChatService } from './chat.service.js';
 import { GenerationService } from './generation.service.js';
 
@@ -21,7 +22,7 @@ const Id = () => Param('id', ParseUUIDPipe);
 @OfFeature('chat')
 @Controller('chat')
 export class ChatController {
-  constructor(private readonly chat: ChatService, private readonly generation: GenerationService) {}
+  constructor(private readonly chat: ChatService, private readonly generation: GenerationService, private readonly speech: SpeechService) {}
 
   @Get('conversations')
   list(@Ctx() ctx: OrgContext, @Query(new ZodPipe(conversationListSchema)) query: z.output<typeof conversationListSchema>) {
@@ -66,6 +67,15 @@ export class ChatController {
   @DocBody(regenerateSchema)
   async regenerate(@Ctx() ctx: OrgContext, @Id() id: string, @Param('messageId', ParseUUIDPipe) messageId: string, @Body(new ZodPipe(regenerateSchema)) { modelId }: z.output<typeof regenerateSchema>, @Res() res: Response) {
     await stream(res, await this.generation.prepare(ctx, id, { modelId, regenerate: messageId }));
+  }
+
+  /** Speech to text. The recording is not stored. */
+  @Post('transcribe') @HttpCode(200) @RateLimit(60, 600) @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_SPEECH_BYTES, files: 1 } }))
+  transcribe(@Ctx() ctx: OrgContext, @UploadedFile() file?: { mimetype: string; buffer: Buffer }) {
+    if (!file?.buffer.length) throw new AppError(400, 'VALIDATION_FAILED');
+    return this.speech.said(ctx, 'chat', file.mimetype, file.buffer);
   }
 
   @Post('conversations/:id/stop')

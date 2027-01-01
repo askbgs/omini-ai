@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { gunzipSync } from 'node:zlib';
-import type { SpeechJob, SpeechLanguage } from './tinyasr.js';
+import { OpusDecoder } from 'opus-decoder';
+import { readOgg } from './ogg.js';
+import { MAX_VOICE_SECONDS, type SpeechJob, type SpeechLanguage } from './tinyasr.js';
 
 interface Engine {
   memory: { buffer: ArrayBuffer };
@@ -73,9 +75,27 @@ function recognise(sound: Float32Array, language: SpeechLanguage): string {
   return words.join('').trim();
 }
 
-parentPort!.on('message', ({ id, sound, language, fallback }: SpeechJob & { id: number }) => {
+/** Opus can give 16 kHz itself. Never more than the longest voice note, whatever the file says about itself. */
+async function unpackVoice(ogg: Uint8Array): Promise<Float32Array> {
+  const file = readOgg(ogg);
+  if (!file) return new Float32Array();
+  const decoder = new OpusDecoder({ sampleRate: RATE, channels: 1 });
+  await decoder.ready;
   try {
-    const spoken = language ?? listen(sound, fallback);
+    const parts: Float32Array[] = [];
+    let samples = 0;
+    for (let i = 0; i < file.packets.length && samples < MAX_VOICE_SECONDS * RATE; i += 250) { const part = decoder.decodeFrames(file.packets.slice(i, i + 250)).channelData[0]; if (part) { parts.push(part); samples += part.length; } }
+    const sound = new Float32Array(samples);
+    let at = 0;
+    for (const p of parts) { sound.set(p, at); at += p.length; }
+    return sound;
+  } finally { decoder.free(); }
+}
+
+parentPort!.on('message', async ({ id, sound: given, language, fallback }: SpeechJob & { id: number }) => {
+  try {
+    const sound = 'ogg' in given ? await unpackVoice(given.ogg) : given;
+    const spoken = !sound.length ? null : language ?? listen(sound, fallback);
     parentPort!.postMessage({ id, language: spoken, text: spoken ? recognise(sound, spoken) : '' });
   } catch (error) { parentPort!.postMessage({ id, error: (error as Error).message }); }
 });

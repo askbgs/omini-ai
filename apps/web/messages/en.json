@@ -901,7 +901,7 @@
     "tabMicrosoft": "Microsoft",
     "speechModel": "Voice",
     "speechModelLabel": "Model that turns speech into text",
-    "speechModelHint": "Used when people talk to their assistant. TinyASR runs on your own server: recordings go to nobody, and nobody pays credits for them. The others run at OpenRouter and cost credits.",
+    "speechModelHint": "Used when people speak in the chat or to their assistant, and for voice messages on WhatsApp. TinyASR runs on your own server: recordings go to no other AI company, and nobody pays credits for them. The others run at OpenRouter and cost credits.",
     "tabBilling": "Billing",
     "tabPayments": "Payments",
     "tabWorkspaces": "Workspaces",
@@ -1603,7 +1603,8 @@
     "notActive": "This number is not active yet.",
     "notActiveBody": "Choose six digits as its PIN at Meta, and write them down. If it already has a PIN, enter that one. OmniAI passes it on and does not keep it.",
     "pin": "Six-digit PIN",
-    "activate": "Activate number"
+    "activate": "Activate number",
+    "writtenDown": "Written down automatically. Some words may be wrong."
   },
   "wf": {
     "title": "Workflows",
